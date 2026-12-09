@@ -36,6 +36,7 @@ body { background:
 [data-g="film"]      { --g: #ff6b8b; --g2: #8b7cff; }
 [data-g="musica"]    { --g: #5ad1ff; --g2: #8b7cff; }
 [data-g="fumetti"]   { --g: #ffd23f; --g2: #ff6b6b; }
+[data-g="manga"]     { --g: #ff7eb6; --g2: #ff4d5e; }
 [data-g="giochi"]    { --g: #7bd88f; --g2: #ffb547; }
 
 /* ---------- Testata ---------- */
@@ -45,10 +46,11 @@ body { background:
   padding: calc(env(safe-area-inset-top) + 10px) 14px 0; }
 .top-inner { max-width: 1200px; margin: 0 auto; }
 .top-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.top h1 { font-size: 1.25rem; margin: 0; letter-spacing: .2px; flex: 1;
-  background: linear-gradient(90deg, #fff, #c9c2ff 60%, var(--brand2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 1.1rem;
-  background: linear-gradient(135deg, var(--brand), var(--brand2)); box-shadow: 0 4px 14px rgba(139,124,255,.4); }
+.top h1 { margin: 0; flex: 1; display: flex; align-items: center; }
+.top h1 img { height: 24px; width: auto; display: block; }
+.logo { width: 40px; height: 40px; border-radius: 11px; overflow: hidden; flex: none; background: #ecebe6;
+  box-shadow: 0 4px 14px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.08); }
+.logo img { width: 100%; height: 100%; display: block; }
 .top .icon-btn { color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; width: 38px; height: 38px; padding: 0; }
 .search-row { display: flex; gap: 8px; }
 #portfolio { flex: 0 0 auto; width: auto; max-width: 42%; background: var(--card); color: var(--ink); border: 1px solid var(--line); font-weight: 600; border-radius: 12px; }

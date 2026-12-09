@@ -57,6 +57,20 @@ const TYPES = {
     ],
     sub: f => [f.series && f.issue ? `${f.series} #${f.issue}` : f.series, f.publisher],
   },
+  manga: {
+    label: 'Manga', icon: '🎌', creator: 'author',
+    fields: [
+      { key: 'series', label: 'Series', wide: true },
+      { key: 'issue', label: 'Volume' },
+      { key: 'author', label: 'Mangaka' },
+      { key: 'publisher', label: 'Publisher' },
+      { key: 'language', label: 'Language' },
+      { key: 'edition', label: 'Edition', options: ['Regular', 'Variant', 'Limited', 'Box set', 'Deluxe', 'Other'] },
+      { key: 'year', label: 'Year', type: 'number' },
+      { key: 'isbn', label: 'ISBN / barcode', code: true },
+    ],
+    sub: f => [f.series && f.issue ? `${f.series} vol. ${f.issue}` : f.series, f.publisher],
+  },
   carte: {
     label: 'Cards', icon: '🃏', creator: 'game',
     fields: [
