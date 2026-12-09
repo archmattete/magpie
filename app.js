@@ -269,7 +269,7 @@ function render() {
   list = sorted(list);
 
   const qty = list.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
-  $('#count').textContent = `${list.length} collected ${list.length === 1 ? 'card' : 'cards'} · ${qty} ${qty === 1 ? 'item' : 'items'}`;
+  $('#count').textContent = `${list.length} ${list.length === 1 ? 'item' : 'items'} · ${qty} ${qty === 1 ? 'copy' : 'copies'}`;
   $('#empty').hidden = list.length > 0;
 
   renderHero(list);
@@ -366,8 +366,8 @@ function renderHero(list) {
     <div class="hero-label">${esc(label)} · ${esc(where)}</div>
     <div class="hero-value">${money(total)}</div>
     <div class="hero-row">
-      <span class="chip"><b>${list.length}</b> collected ${list.length === 1 ? 'card' : 'cards'}</span>
-      <span class="chip"><b>${pieces}</b> ${pieces === 1 ? 'item' : 'items'}</span>
+      <span class="chip"><b>${list.length}</b> ${list.length === 1 ? 'item' : 'items'}</span>
+      <span class="chip"><b>${pieces}</b> ${pieces === 1 ? 'copy' : 'copies'}</span>
       ${withCost.length ? `<span class="chip">${isSold ? 'Profit' : 'Potential profit'} <b class="${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}${money(gain)}</b></span>` : ''}
       ${top && top.value ? `<span class="chip">Top: <b>${esc(top.title)}</b> ${money(top.value)}</span>` : ''}
     </div>`;
@@ -450,7 +450,7 @@ function updateProfit() {
   let html = '';
   if (paid == null) html = '';
   else if (f.sold.checked && soldPrice != null) html = line('Profit on sale', soldPrice - paid * qty, paid * qty);
-  else if (value != null) html = line('Potential profit', (value - paid) * qty, paid * qty) + (qty > 1 ? ` <span class="hint">on ${qty} items</span>` : '');
+  else if (value != null) html = line('Potential profit', (value - paid) * qty, paid * qty) + (qty > 1 ? ` <span class="hint">on ${qty} copies</span>` : '');
   box.innerHTML = html;
   box.hidden = !html;
 }
@@ -564,10 +564,11 @@ function renderStats() {
   }).join('');
   $('#stats-title').textContent = 'Summary: ' + (currentPortfolio === 'tutti' ? 'all portfolios' : pfName(currentPortfolio));
   $('#stats').innerHTML = `<div class="stats">
-    <div class="stat"><b>${owned.length}</b><span>Collected cards</span></div>
+    <div class="stat"><b>${owned.length}</b><span>Items</span></div>
+    <div class="stat"><b>${owned.reduce((s, i) => s + qty(i), 0)}</b><span>Copies</span></div>
     <div class="stat"><b>${money(value)}</b><span>Current estimated value</span></div>
     <div class="stat"><b>${money(spent)}</b><span>Total spent</span></div>
-    <div class="stat">${signed(potential)}<span>Potential profit (on cards with a purchase price)</span></div>
+    <div class="stat">${signed(potential)}<span>Potential profit (on items with a purchase price)</span></div>
     <div class="stat"><b>${money(cashed)}</b><span>💰 Earned from ${sold.length} ${sold.length === 1 ? 'sale' : 'sales'}</span></div>
     <div class="stat">${signed(realized)}<span>Realized profit on sales</span></div>
     ${per}
@@ -582,7 +583,7 @@ function renderPortfolioManager() {
     const n = items.filter(i => pf(i) === p.id).length;
     return `<div class="pf-row" data-pf="${esc(p.id)}">
       <input value="${esc(p.name)}" aria-label="Portfolio name">
-      <span class="pf-n">${n} cards</span>
+      <span class="pf-n">${n} items</span>
       ${portfolios.length > 1 ? '<button type="button" class="icon-btn" data-pf-del aria-label="Delete">🗑️</button>' : ''}
     </div>`;
   }).join('');
@@ -591,7 +592,7 @@ function renderPortfolioManager() {
 async function deletePortfolio(id) {
   const others = portfolios.filter(p => p.id !== id);
   const moved = items.filter(i => pf(i) === id);
-  if (!confirm(`Delete the portfolio "${pfName(id)}"?` + (moved.length ? `\nIts ${moved.length} cards will be moved to "${others[0].name}".` : ''))) return;
+  if (!confirm(`Delete the portfolio "${pfName(id)}"?` + (moved.length ? `\nIts ${moved.length} items will be moved to "${others[0].name}".` : ''))) return;
   moved.forEach(i => { i.portfolio = others[0].id; i.updatedAt = Date.now(); });
   await DB.putMany(moved);
   portfolios = others;
@@ -649,7 +650,7 @@ async function importJSON(file) {
   const data = JSON.parse(await file.text());
   const list = Array.isArray(data) ? data : data.items;
   if (!Array.isArray(list)) throw new Error('Unrecognized file');
-  if (!confirm(`This backup contains ${list.length} collected cards. They will be added or updated (nothing you already have will be deleted). Continue?`)) return;
+  if (!confirm(`This backup contains ${list.length} items. They will be added or updated (nothing you already have will be deleted). Continue?`)) return;
   const valid = list.filter(i => i && i.id && i.type && i.title).map(migrateItem);
   for (const p of data.portfolios || []) if (p?.id && !portfolios.some(x => x.id === p.id)) portfolios.push({ id: p.id, name: p.name });
   savePortfolios();
@@ -657,7 +658,7 @@ async function importJSON(file) {
   await DB.putMany(valid);
   items = await DB.all();
   render();
-  toast(`${valid.length} collected cards restored`);
+  toast(`${valid.length} items restored`);
 }
 
 function csvCell(v) {
