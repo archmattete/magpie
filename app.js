@@ -415,16 +415,16 @@ function openItem(item) {
     form.quantity.value = item.quantity ?? 1;
     form.value.value = item.value ?? '';
     form.paid.value = item.paid ?? '';
-    form.paidDate.value = item.paidDate || '';
+    form.paidDate.value = showDate(item.paidDate);
     form.location.value = item.location || '';
     form.tags.value = (item.tags || []).join(', ');
     form.wishlist.checked = !!item.wishlist;
     form.loanedTo.value = item.loanedTo || '';
-    form.loanedDate.value = item.loanedDate || '';
+    form.loanedDate.value = showDate(item.loanedDate);
     form.notes.value = item.notes || '';
     form.sold.checked = !!item.sold;
     form.soldPrice.value = item.soldPrice ?? '';
-    form.soldDate.value = item.soldDate || '';
+    form.soldDate.value = showDate(item.soldDate);
   } else {
     form.wishlist.checked = currentTab === 'wishlist';
   }
@@ -472,17 +472,17 @@ function readForm() {
     quantity: num(form.quantity.value) ?? 1,
     value: num(form.value.value),
     paid: num(form.paid.value),
-    paidDate: form.paidDate.value,
+    paidDate: readDate(form.paidDate.value),
     location: form.location.value.trim(),
     tags: form.tags.value.split(',').map(t => t.trim()).filter(Boolean),
     wishlist: form.wishlist.checked,
     loanedTo: form.loanedTo.value.trim(),
-    loanedDate: form.loanedDate.value,
+    loanedDate: readDate(form.loanedDate.value),
     notes: form.notes.value.trim(),
     portfolio: form.portfolio.value,
     sold: form.sold.checked,
     soldPrice: num(form.soldPrice.value),
-    soldDate: form.soldDate.value || (form.sold.checked ? today() : ''),
+    soldDate: readDate(form.soldDate.value) || (form.sold.checked ? today() : ''),
   };
 }
 
@@ -496,6 +496,8 @@ function findDuplicate(data, exceptId) {
 
 async function saveItem(e) {
   e.preventDefault();
+  const bad = ['paidDate', 'loanedDate', 'soldDate'].find(n => { const v = e.target[n].value.trim(); return v && !readDate(v); });
+  if (bad) { toast('Please write dates as yyyy/mm/dd, e.g. 2026/12/09'); e.target[bad].focus(); return; }
   const data = readForm();
   if (!data.title) return;
   if (!editing) {
@@ -608,7 +610,36 @@ function download(name, text, mime) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// Le date sono salvate come yyyy-mm-dd e mostrate come yyyy/mm/dd
+const showDate = iso => (iso ? String(iso).replace(/-/g, '/') : '');
+function readDate(v) {
+  const m = String(v || '').trim().match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);
+  if (!m) return '';
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function bindDateFields() {
+  document.querySelectorAll('.date-field').forEach(box => {
+    const text = box.querySelector('.date'), nat = box.querySelector('.date-native');
+    // Inserisce le barre mentre scrivi: 20261209 → 2026/12/09
+    text.addEventListener('input', e => {
+      if (e.inputType && e.inputType.startsWith('delete')) return;
+      const digits = text.value.replace(/\D/g, '').slice(0, 8);
+      text.value = [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join('/');
+    });
+    text.addEventListener('blur', () => { const iso = readDate(text.value); if (iso) text.value = showDate(iso); });
+    box.querySelector('.date-pick').addEventListener('click', () => {
+      nat.value = readDate(text.value) || today();
+      try { nat.showPicker(); } catch { nat.focus(); nat.click(); }
+    });
+    nat.addEventListener('change', () => { if (nat.value) { text.value = showDate(nat.value); text.dispatchEvent(new Event('input', { bubbles: true })); } });
+  });
+}
 
 function exportJSON() {
   download(`collections-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 2, exportedAt: new Date().toISOString(), portfolios, items }, null, 1), 'application/json');
@@ -638,7 +669,7 @@ function exportCSV() {
   const fieldKeys = [...new Set(Object.values(TYPES).flatMap(t => t.fields.map(f => f.key)))];
   const head = ['portfolio', 'collection', 'title', ...fieldKeys, 'condition', 'quantity', 'value_each', 'paid_each', 'location', 'tags', 'wanted', 'loaned_to', 'loaned_since', 'sold', 'sold_price_total', 'sold_date', 'notes'];
   const rows = items.filter(inPortfolio).map(i => [pfName(pf(i)), TYPES[i.type]?.label, i.title, ...fieldKeys.map(k => i.fields?.[k]), i.condition, i.quantity, i.value, i.paid,
-    i.location, (i.tags || []).join(', '), i.wishlist ? 'yes' : '', i.loanedTo, i.loanedDate, i.sold ? 'yes' : '', i.soldPrice, i.soldDate, i.notes]);
+    i.location, (i.tags || []).join(', '), i.wishlist ? 'yes' : '', i.loanedTo, showDate(i.loanedDate), i.sold ? 'yes' : '', i.soldPrice, showDate(i.soldDate), i.notes]);
   // Punto e virgola + BOM: Excel in italiano lo apre correttamente
   download(`collections-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n'), 'text/csv');
 }
@@ -838,7 +869,7 @@ function bindEvents() {
     renderPortfolioSelect();
   });
   $('#item-form').sold.addEventListener('change', e => {
-    if (e.target.checked && !$('#item-form').soldDate.value) $('#item-form').soldDate.value = today();
+    if (e.target.checked && !$('#item-form').soldDate.value) $('#item-form').soldDate.value = showDate(today());
   });
   $('#type-select').addEventListener('change', e => renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}));
   $('#item-form').addEventListener('submit', saveItem);
@@ -875,6 +906,7 @@ async function init() {
   savePortfolios();
   renderPortfolioSelect();
   bindEvents();
+  bindDateFields();
   await DB.open();
   items = await DB.all();
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));

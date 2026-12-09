@@ -201,3 +201,11 @@ h3 { font-size: .8rem; margin: 6px 0 0; text-transform: uppercase; letter-spacin
 /* Filtro per gioco */
 .tabs.games { padding: 0 0 12px; margin-top: -2px; }
 .tab.game.active { background: color-mix(in srgb, var(--g) 22%, var(--card)); color: #fff; border-color: var(--g); box-shadow: 0 4px 14px color-mix(in srgb, var(--g) 30%, transparent); }
+
+/* Campi data yyyy/mm/dd */
+.date-field { position: relative; display: block; }
+.date-field .date { width: 100%; padding-right: 40px; font-variant-numeric: tabular-nums; }
+.date-pick { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-size: 1.05rem; line-height: 1; }
+.date-pick:hover { background: var(--card2); }
+.date-native { position: absolute; right: 0; bottom: 0; width: 40px; height: 100%; opacity: 0; pointer-events: none; }
