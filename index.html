@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0f14">
-  <title>Le mie collezioni</title>
+  <title>My Collections</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -14,12 +14,12 @@
    <div class="top-inner">
     <div class="top-row">
       <div class="logo">🃏</div>
-      <h1>Le mie collezioni</h1>
+      <h1>My Collections</h1>
       <button class="icon-btn" id="btn-menu" aria-label="Menu">⋯</button>
     </div>
     <div class="search-row">
       <select id="portfolio" aria-label="Portfolio"></select>
-      <input type="search" id="search" placeholder="Cerca nome, set, codice…" autocomplete="off">
+      <input type="search" id="search" placeholder="Search name, set, number…" autocomplete="off">
     </div>
     <nav class="tabs" id="tabs"></nav>
    </div>
@@ -27,92 +27,94 @@
 
   <main>
     <section class="hero" id="hero"></section>
+    <nav class="tabs games" id="games" hidden></nav>
     <div class="toolbar">
       <span id="count"></span>
-      <select id="sort" aria-label="Ordina">
-        <option value="updated">Ultimi modificati</option>
-        <option value="title">Titolo A-Z</option>
-        <option value="creator">Autore / artista</option>
-        <option value="year">Anno</option>
-        <option value="value">Valore</option>
+      <select id="sort" aria-label="Sort">
+        <option value="game">By game</option>
+        <option value="value">Value (high to low)</option>
+        <option value="updated">Recently edited</option>
+        <option value="title">Name A-Z</option>
+        <option value="creator">Author / artist</option>
+        <option value="year">Year</option>
       </select>
     </div>
     <div id="list" class="grid"></div>
-    <p id="empty" class="empty" hidden>Nessun oggetto qui.<br>Premi <b>+</b> per aggiungerne uno.</p>
+    <p id="empty" class="empty" hidden>Nothing here yet.<br>Tap <b>+</b> to add something.</p>
   </main>
 
-  <button class="fab" id="btn-add" aria-label="Aggiungi">+</button>
+  <button class="fab" id="btn-add" aria-label="Add">+</button>
 
-  <!-- Scheda oggetto -->
+  <!-- Item card -->
   <dialog id="dlg-item">
     <form id="item-form" method="dialog">
       <div class="dlg-head">
-        <h2 id="item-title">Nuovo oggetto</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Chiudi">✕</button>
+        <h2 id="item-title">New entry</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
       </div>
       <div class="dlg-body">
         <div class="photo-box">
           <img id="photo-preview" alt="" hidden>
-          <label class="btn">📷 Foto
+          <label class="btn">📷 Photo
             <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
           </label>
-          <button type="button" class="btn ghost" id="photo-remove" hidden>Rimuovi foto</button>
+          <button type="button" class="btn ghost" id="photo-remove" hidden>Remove photo</button>
         </div>
-        <label>Collezione
+        <label>Collection
           <select name="type" id="type-select" required></select>
         </label>
-        <label>Titolo / nome <input name="title" required></label>
+        <label>Name / title <input name="title" required></label>
         <div id="type-fields"></div>
         <fieldset>
-          <legend>Il mio esemplare</legend>
+          <legend>My copy</legend>
           <div class="row2">
-            <label>Condizione
+            <label>Condition
               <select name="condition">
                 <option value="">—</option>
-                <option>Nuovo / sigillato</option>
-                <option>Come nuovo</option>
-                <option>Ottimo</option>
-                <option>Buono</option>
-                <option>Discreto</option>
-                <option>Rovinato</option>
+                <option>New / sealed</option>
+                <option>Near mint</option>
+                <option>Excellent</option>
+                <option>Good</option>
+                <option>Played</option>
+                <option>Damaged</option>
               </select>
             </label>
-            <label>Quantità <input name="quantity" type="number" min="0" step="1" value="1"></label>
+            <label>Quantity <input name="quantity" type="number" min="0" step="1" value="1"></label>
           </div>
           <label>Portfolio <select name="portfolio"></select></label>
           <div class="row2">
-            <label>Prezzo di acquisto (€ cad.) <input name="paid" type="number" min="0" step="0.01" inputmode="decimal"></label>
-            <label>Data di acquisto <input name="paidDate" type="date"></label>
+            <label>Purchase price (€ each) <input name="paid" type="number" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Purchase date <input name="paidDate" type="date"></label>
           </div>
-          <label>Valore stimato attuale (€ cad.) <input name="value" type="number" min="0" step="0.01" inputmode="decimal"></label>
-          <label>Dove si trova <input name="location" placeholder="es. Studio, scaffale 2" list="locations"></label>
+          <label>Current estimated value (€ each) <input name="value" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>Location <input name="location" placeholder="e.g. Binder 2, shelf" list="locations"></label>
           <datalist id="locations"></datalist>
-          <label>Tag <input name="tags" placeholder="separati da virgola"></label>
-          <label class="check"><input type="checkbox" name="wishlist"> Non ce l'ho ancora: è nella lista desideri</label>
+          <label>Tags <input name="tags" placeholder="comma separated"></label>
+          <label class="check"><input type="checkbox" name="wishlist"> I don't own it yet: it's on my wishlist</label>
         </fieldset>
         <fieldset>
-          <legend>Prestito</legend>
+          <legend>Loan</legend>
           <div class="row2">
-            <label>Prestato a <input name="loanedTo"></label>
-            <label>Dal <input name="loanedDate" type="date"></label>
+            <label>Loaned to <input name="loanedTo"></label>
+            <label>Since <input name="loanedDate" type="date"></label>
           </div>
         </fieldset>
         <fieldset>
-          <legend>Vendita</legend>
-          <label class="check"><input type="checkbox" name="sold"> Venduto</label>
+          <legend>Sale</legend>
+          <label class="check"><input type="checkbox" name="sold"> Sold</label>
           <div class="row2">
-            <label>Prezzo di vendita (€ totale) <input name="soldPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
-            <label>Data di vendita <input name="soldDate" type="date"></label>
+            <label>Sale price (€ total) <input name="soldPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Sale date <input name="soldDate" type="date"></label>
           </div>
         </fieldset>
         <div id="profit" class="profit" hidden></div>
-        <label>Note <textarea name="notes" rows="3"></textarea></label>
+        <label>Notes <textarea name="notes" rows="3"></textarea></label>
       </div>
       <div class="dlg-foot">
-        <button type="button" class="btn danger" id="btn-delete" hidden>Elimina</button>
+        <button type="button" class="btn danger" id="btn-delete" hidden>Delete</button>
         <span class="spacer"></span>
-        <button type="button" class="btn ghost" data-close>Annulla</button>
-        <button type="submit" class="btn primary">Salva</button>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
       </div>
     </form>
   </dialog>
@@ -121,38 +123,38 @@
   <dialog id="dlg-menu">
     <div class="dlg-head">
       <h2>Menu</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Chiudi">✕</button>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
     </div>
     <div class="dlg-body">
-      <h3 id="stats-title">Riepilogo</h3>
+      <h3 id="stats-title">Summary</h3>
       <div id="stats"></div>
-      <h3>Dati</h3>
+      <h3>Data</h3>
       <div class="menu-actions">
-        <button class="btn" id="btn-export">⬇️ Esporta backup (JSON)</button>
-        <label class="btn">⬆️ Ripristina backup (JSON)
+        <button class="btn" id="btn-export">⬇️ Export backup (JSON)</button>
+        <label class="btn">⬆️ Import / restore backup (JSON)
           <input type="file" id="import-json" accept=".json,application/json" hidden>
         </label>
-        <label class="btn">🃏 Importa da Collectr (CSV)
+        <label class="btn">🃏 Import from Collectr (CSV)
           <input type="file" id="import-csv" accept=".csv,text/csv" hidden>
         </label>
-        <button class="btn" id="btn-export-csv">📄 Esporta tabella (CSV)</button>
+        <button class="btn" id="btn-export-csv">📄 Export spreadsheet (CSV)</button>
       </div>
-      <p class="hint">I dati per ora sono salvati solo su questo dispositivo. La sincronizzazione tra PC e telefono arriverà nella prossima versione.</p>
+      <p class="hint">For now your data is saved only on this device. Sync between PC and phone is coming in a future version.</p>
     </div>
   </dialog>
 
-  <!-- Gestione portfolio -->
+  <!-- Portfolio manager -->
   <dialog id="dlg-pf">
     <div class="dlg-head">
       <h2>Portfolio</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Chiudi">✕</button>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
     </div>
     <div class="dlg-body">
-      <p class="hint">Dividi gli oggetti in gruppi, per esempio "Personale" e "Da rivendere". Tocca un nome per rinominarlo.</p>
+      <p class="hint">Split your collection into groups, e.g. "Personal" and "To resell". Tap a name to rename it.</p>
       <div id="pf-list"></div>
       <form id="pf-add" class="pf-row">
-        <input id="pf-new" placeholder="Nuovo portfolio, es. Da rivendere">
-        <button class="btn primary" type="submit">Aggiungi</button>
+        <input id="pf-new" placeholder="New portfolio, e.g. To resell">
+        <button class="btn primary" type="submit">Add</button>
       </form>
     </div>
   </dialog>

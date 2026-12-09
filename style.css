@@ -197,3 +197,7 @@ h3 { font-size: .8rem; margin: 6px 0 0; text-transform: uppercase; letter-spacin
 @media (min-width: 900px) {
   .grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }
+
+/* Filtro per gioco */
+.tabs.games { padding: 0 0 12px; margin-top: -2px; }
+.tab.game.active { background: color-mix(in srgb, var(--g) 22%, var(--card)); color: #fff; border-color: var(--g); box-shadow: 0 4px 14px color-mix(in srgb, var(--g) 30%, transparent); }

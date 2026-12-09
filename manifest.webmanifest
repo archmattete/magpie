@@ -1,12 +1,12 @@
 {
-  "name": "Le mie collezioni",
-  "short_name": "Collezioni",
+  "name": "My Collections",
+  "short_name": "Collections",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0d0f14",
   "theme_color": "#0d0f14",
-  "lang": "it",
+  "lang": "en",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]

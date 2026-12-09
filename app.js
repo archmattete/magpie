@@ -2,108 +2,133 @@
 
 /* ===================== Configurazione delle collezioni ===================== */
 
-const CARD_GAMES = ['Magic', 'Pokémon', 'Yu-Gi-Oh!', 'Digimon', 'One Piece', 'Harry Potter', 'Altro'];
-const CARD_PRODUCTS = ['Carta singola', 'Busta', 'Box / display', 'Bundle / ETB', 'Mazzo precostruito', 'Collezione / tin', 'Altro sigillato'];
+const CARD_GAMES = ['Magic', 'Pokémon', 'Yu-Gi-Oh!', 'Digimon', 'One Piece', 'Harry Potter', 'Other'];
+const CARD_PRODUCTS = ['Single card', 'Booster pack', 'Booster box / display', 'Bundle / ETB', 'Precon deck', 'Collection box / tin', 'Other sealed'];
 
 // Per ogni collezione: icona, campi specifici, campo "autore" (per ordinare) e riga di sottotitolo.
 const TYPES = {
   libri: {
-    label: 'Libri', icon: '📚', creator: 'author',
+    label: 'Books', icon: '📚', creator: 'author',
     fields: [
-      { key: 'author', label: 'Autore', wide: true },
-      { key: 'publisher', label: 'Editore' },
-      { key: 'year', label: 'Anno', type: 'number' },
-      { key: 'series', label: 'Collana / serie' },
+      { key: 'author', label: 'Author', wide: true },
+      { key: 'publisher', label: 'Publisher' },
+      { key: 'year', label: 'Year', type: 'number' },
+      { key: 'series', label: 'Series' },
       { key: 'isbn', label: 'ISBN', code: true },
-      { key: 'language', label: 'Lingua' },
-      { key: 'pages', label: 'Pagine', type: 'number' },
+      { key: 'language', label: 'Language' },
+      { key: 'pages', label: 'Pages', type: 'number' },
     ],
     sub: f => [f.author, f.year],
   },
   film: {
-    label: 'Film', icon: '🎬', creator: 'director',
+    label: 'Movies', icon: '🎬', creator: 'director',
     fields: [
-      { key: 'director', label: 'Regista', wide: true },
-      { key: 'year', label: 'Anno', type: 'number' },
-      { key: 'format', label: 'Formato', options: ['DVD', 'Blu-ray', '4K UHD', 'VHS', 'Altro'] },
-      { key: 'edition', label: 'Edizione' },
-      { key: 'barcode', label: 'Codice a barre', code: true },
-      { key: 'duration', label: 'Durata (min)', type: 'number' },
+      { key: 'director', label: 'Director', wide: true },
+      { key: 'year', label: 'Year', type: 'number' },
+      { key: 'format', label: 'Format', options: ['DVD', 'Blu-ray', '4K UHD', 'VHS', 'Other'] },
+      { key: 'edition', label: 'Edition' },
+      { key: 'barcode', label: 'Barcode', code: true },
+      { key: 'duration', label: 'Runtime (min)', type: 'number' },
     ],
     sub: f => [f.format, f.director, f.year],
   },
   musica: {
-    label: 'Vinili e musica', icon: '💿', creator: 'artist',
+    label: 'Vinyl & music', icon: '💿', creator: 'artist',
     fields: [
-      { key: 'artist', label: 'Artista', wide: true },
-      { key: 'year', label: 'Anno', type: 'number' },
-      { key: 'format', label: 'Formato', options: ['LP', '45 giri', 'EP', 'CD', 'Cassetta', 'Box set', 'Altro'] },
-      { key: 'label', label: 'Etichetta' },
-      { key: 'catno', label: 'N. di catalogo' },
-      { key: 'pressing', label: 'Stampa / paese' },
-      { key: 'barcode', label: 'Codice a barre', code: true },
+      { key: 'artist', label: 'Artist', wide: true },
+      { key: 'year', label: 'Year', type: 'number' },
+      { key: 'format', label: 'Format', options: ['LP', '7" single', 'EP', 'CD', 'Cassette', 'Box set', 'Other'] },
+      { key: 'label', label: 'Label' },
+      { key: 'catno', label: 'Catalog no.' },
+      { key: 'pressing', label: 'Pressing / country' },
+      { key: 'barcode', label: 'Barcode', code: true },
     ],
     sub: f => [f.artist, f.format, f.year],
   },
   fumetti: {
-    label: 'Fumetti', icon: '💬', creator: 'author',
+    label: 'Comics', icon: '💬', creator: 'author',
     fields: [
-      { key: 'series', label: 'Serie', wide: true },
-      { key: 'issue', label: 'Numero / volume' },
-      { key: 'publisher', label: 'Editore' },
-      { key: 'author', label: 'Autori' },
-      { key: 'year', label: 'Anno', type: 'number' },
-      { key: 'barcode', label: 'Codice a barre', code: true },
+      { key: 'series', label: 'Series', wide: true },
+      { key: 'issue', label: 'Issue / volume' },
+      { key: 'publisher', label: 'Publisher' },
+      { key: 'author', label: 'Creators' },
+      { key: 'year', label: 'Year', type: 'number' },
+      { key: 'barcode', label: 'Barcode', code: true },
     ],
     sub: f => [f.series && f.issue ? `${f.series} #${f.issue}` : f.series, f.publisher],
   },
   carte: {
-    label: 'Carte', icon: '🃏', creator: 'game',
+    label: 'Cards', icon: '🃏', creator: 'game',
     fields: [
-      { key: 'game', label: 'Gioco', options: CARD_GAMES },
-      { key: 'product', label: 'Prodotto', options: CARD_PRODUCTS },
-      { key: 'set', label: 'Set / espansione', wide: true },
-      { key: 'number', label: 'Numero' },
-      { key: 'rarity', label: 'Rarità' },
-      { key: 'finish', label: 'Finitura', options: ['Normale', 'Foil / Holo', 'Reverse holo', 'Altro'] },
-      { key: 'edition', label: 'Edizione', options: ['1st Edition', 'Unlimited', 'Limited', 'Altro'] },
-      { key: 'language', label: 'Lingua' },
-      { key: 'grade', label: 'Gradazione (es. PSA 10)', wide: true },
+      { key: 'game', label: 'Game', options: CARD_GAMES },
+      { key: 'product', label: 'Product', options: CARD_PRODUCTS },
+      { key: 'set', label: 'Set / expansion', wide: true },
+      { key: 'number', label: 'Number' },
+      { key: 'rarity', label: 'Rarity' },
+      { key: 'finish', label: 'Finish', options: ['Normal', 'Foil / Holo', 'Reverse holo', 'Other'] },
+      { key: 'edition', label: 'Edition', options: ['1st Edition', 'Unlimited', 'Limited', 'Other'] },
+      { key: 'language', label: 'Language' },
+      { key: 'grade', label: 'Grade (e.g. PSA 10)', wide: true },
     ],
-    sub: f => [f.product && f.product !== 'Carta singola' && f.product, f.game, f.set, f.number && '#' + f.number],
+    sub: f => [f.product && f.product !== 'Single card' && f.product, f.game, f.set, f.number && '#' + f.number],
   },
   giochi: {
-    label: 'Giochi da tavola', icon: '🎲', creator: 'designer',
+    label: 'Board games', icon: '🎲', creator: 'designer',
     fields: [
-      { key: 'publisher', label: 'Editore' },
-      { key: 'designer', label: 'Autore' },
-      { key: 'year', label: 'Anno', type: 'number' },
-      { key: 'kind', label: 'Tipo', options: ['Gioco base', 'Espansione', 'Accessorio'] },
-      { key: 'players', label: 'Giocatori (es. 2-4)' },
-      { key: 'playtime', label: 'Durata (min)' },
-      { key: 'age', label: 'Età minima' },
-      { key: 'barcode', label: 'Codice a barre', code: true },
+      { key: 'publisher', label: 'Publisher' },
+      { key: 'designer', label: 'Designer' },
+      { key: 'year', label: 'Year', type: 'number' },
+      { key: 'kind', label: 'Type', options: ['Base game', 'Expansion', 'Accessory'] },
+      { key: 'players', label: 'Players (e.g. 2-4)' },
+      { key: 'playtime', label: 'Play time (min)' },
+      { key: 'age', label: 'Minimum age' },
+      { key: 'barcode', label: 'Barcode', code: true },
     ],
-    sub: f => [f.publisher, f.players && f.players + ' giocatori', f.year],
+    sub: f => [f.publisher, f.players && f.players + ' players', f.year],
   },
 };
 
 const SPECIAL_TABS = {
-  all: { label: 'Tutte', icon: '🗂️' },
-  wishlist: { label: 'Desideri', icon: '⭐' },
-  loans: { label: 'Prestiti', icon: '🤝' },
-  sold: { label: 'Venduti', icon: '💰' },
+  all: { label: 'All', icon: '🗂️' },
+  wishlist: { label: 'Wishlist', icon: '⭐' },
+  loans: { label: 'Loaned', icon: '🤝' },
+  sold: { label: 'Sold', icon: '💰' },
 };
+
+/* ===================== Conversione dati salvati in italiano → inglese ===================== */
+
+const VALUE_MAP = {
+  condition: { 'Nuovo / sigillato': 'New / sealed', 'Come nuovo': 'Near mint', 'Ottimo': 'Excellent', 'Buono': 'Good', 'Discreto': 'Played', 'Rovinato': 'Damaged' },
+  product: { 'Carta singola': 'Single card', 'Busta': 'Booster pack', 'Box / display': 'Booster box / display', 'Mazzo precostruito': 'Precon deck', 'Collezione / tin': 'Collection box / tin', 'Altro sigillato': 'Other sealed' },
+  finish: { 'Normale': 'Normal', 'Altro': 'Other' },
+  edition: { 'Altro': 'Other' },
+  game: { 'Altro': 'Other' },
+  format: { 'Altro': 'Other', '45 giri': '7" single', 'Cassetta': 'Cassette' },
+  kind: { 'Gioco base': 'Base game', 'Espansione': 'Expansion', 'Accessorio': 'Accessory' },
+};
+const NOTE_MAP = {
+  'Numero incompleto negli screenshot di Collectr: completalo controllando la carta': 'Incomplete number in the Collectr screenshots: complete it by checking the card',
+  'DA VERIFICARE: prezzo, rarità e finitura ricavati dal totale del portfolio (non visibili negli screenshot)': 'TO CHECK: price, rarity and finish worked out from the portfolio total (not visible in the screenshots)',
+  'DA VERIFICARE: prezzo e finitura ricavati dal totale del portfolio (non visibili negli screenshot)': 'TO CHECK: price and finish worked out from the portfolio total (not visible in the screenshots)',
+  'DA VERIFICARE: set, numero, finitura e prezzo non leggibili negli screenshot': 'TO CHECK: set, number, finish and price not readable in the screenshots',
+};
+function migrateItem(i) {
+  if (VALUE_MAP.condition[i.condition]) i.condition = VALUE_MAP.condition[i.condition];
+  if (NOTE_MAP[i.notes]) i.notes = NOTE_MAP[i.notes];
+  const f = i.fields || {};
+  for (const k of ['product', 'finish', 'edition', 'game', 'format', 'kind']) if (VALUE_MAP[k][f[k]]) f[k] = VALUE_MAP[k][f[k]];
+  return i;
+}
 
 /* ===================== Portfolio ===================== */
 
 // Ogni oggetto appartiene a un portfolio (es. "Personale", "Da rivendere").
-let portfolios = JSON.parse(localStorage.getItem('portfolios') || 'null') || [{ id: 'personale', name: 'Personale' }];
+let portfolios = JSON.parse(localStorage.getItem('portfolios') || 'null') || [{ id: 'personale', name: 'Personal' }];
 let currentPortfolio = localStorage.getItem('portfolio') || 'tutti';
 if (currentPortfolio !== 'tutti' && !portfolios.some(p => p.id === currentPortfolio)) currentPortfolio = 'tutti';
 const savePortfolios = () => localStorage.setItem('portfolios', JSON.stringify(portfolios));
 const pf = i => i.portfolio || 'personale';
-const pfName = id => portfolios.find(p => p.id === id)?.name || 'Personale';
+const pfName = id => portfolios.find(p => p.id === id)?.name || 'Personal';
 const inPortfolio = i => currentPortfolio === 'tutti' || pf(i) === currentPortfolio;
 
 function ensurePortfolio(name) {
@@ -146,6 +171,7 @@ const DB = {
 
 let items = [];
 let currentTab = 'all';
+let currentGame = '';    // filtro per gioco di carte ('' = tutti)
 let editing = null;      // oggetto in modifica (null = nuovo)
 let pendingPhoto;        // undefined = invariata, null = rimossa, stringa = nuova
 
@@ -153,7 +179,7 @@ const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-const money = n => (Number(n) || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+const money = n => (Number(n) || 0).toLocaleString('en-IE', { style: 'currency', currency: 'EUR' });
 
 function toast(msg, ms = 3000) {
   const t = $('#toast');
@@ -185,9 +211,9 @@ function tabFilter(tab) {
 }
 
 function renderPortfolioSelect() {
-  $('#portfolio').innerHTML = `<option value="tutti">Tutti i portfolio</option>` +
+  $('#portfolio').innerHTML = `<option value="tutti">All portfolios</option>` +
     portfolios.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') +
-    `<option value="__manage">⚙️ Gestisci portfolio…</option>`;
+    `<option value="__manage">⚙️ Manage portfolios…</option>`;
   $('#portfolio').value = currentPortfolio;
 }
 
@@ -201,13 +227,31 @@ function renderTabs() {
   }).join('');
 }
 
+const GAME_ORDER = ['magic', 'pokemon', 'yugioh', 'onepiece', 'digimon', 'hp', 'carte'];
+const gameRank = i => { const k = colorKey(i); const r = GAME_ORDER.indexOf(k); return r < 0 ? 99 : r; };
+const gameName = i => (i.type === 'carte' ? (i.fields?.game || 'Other') : '');
+
+function renderGames(list) {
+  const counts = {};
+  list.filter(i => i.type === 'carte').forEach(i => { counts[gameName(i)] = (counts[gameName(i)] || 0) + 1; });
+  const games = Object.keys(counts).sort((a, b) => gameRank({ type: 'carte', fields: { game: a } }) - gameRank({ type: 'carte', fields: { game: b } }));
+  if (currentGame && !counts[currentGame]) currentGame = '';
+  $('#games').hidden = games.length < 2;
+  $('#games').innerHTML = `<button class="tab${!currentGame ? ' active' : ''}" data-game="">All games<small>${list.length}</small></button>` +
+    games.map(g => {
+      const key = colorKey({ type: 'carte', fields: { game: g } });
+      return `<button class="tab game${g === currentGame ? ' active' : ''}" data-game="${esc(g)}" data-g="${key}">${GAME_ICONS[key] || '🃏'} ${esc(g)}<small>${counts[g]}</small></button>`;
+    }).join('');
+}
+
 function sorted(list) {
   const by = $('#sort').value;
   const creator = i => norm(i.fields?.[TYPES[i.type]?.creator]);
   const cmp = {
     updated: (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
-    title: (a, b) => norm(a.title).localeCompare(norm(b.title), 'it'),
-    creator: (a, b) => creator(a).localeCompare(creator(b), 'it') || norm(a.title).localeCompare(norm(b.title), 'it'),
+    title: (a, b) => norm(a.title).localeCompare(norm(b.title), 'en'),
+    creator: (a, b) => creator(a).localeCompare(creator(b), 'en') || norm(a.title).localeCompare(norm(b.title), 'en'),
+    game: (a, b) => gameRank(a) - gameRank(b) || (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
     year: (a, b) => (Number(b.fields?.year) || 0) - (Number(a.fields?.year) || 0),
     value: (a, b) => (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
   }[by];
@@ -219,11 +263,13 @@ function render() {
   const q = norm($('#search').value);
   const words = q.split(/\s+/).filter(Boolean);
   let list = items.filter(inPortfolio).filter(tabFilter(currentTab));
+  renderGames(list);
+  if (currentGame) list = list.filter(i => gameName(i) === currentGame);
   if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
   list = sorted(list);
 
   const qty = list.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
-  $('#count').textContent = `${list.length} ${list.length === 1 ? 'oggetto' : 'oggetti'}` + (qty !== list.length ? ` (${qty} pezzi)` : '');
+  $('#count').textContent = `${list.length} collected ${list.length === 1 ? 'card' : 'cards'} · ${qty} ${qty === 1 ? 'item' : 'items'}`;
   $('#empty').hidden = list.length > 0;
 
   renderHero(list);
@@ -237,7 +283,7 @@ function render() {
     const thumb = img
       ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">`
       : `<div class="ph">
-          <div class="ph-game">${esc(i.type === 'carte' ? (f.game || 'Carte') : def.label)}</div>
+          <div class="ph-game">${esc(i.type === 'carte' ? (f.game || 'Cards') : def.label)}</div>
           <div class="ph-icon">${GAME_ICONS[g] || def.icon}</div>
           <div class="ph-title">${esc(i.title)}</div>
           <div class="ph-set">${esc([f.set, f.number].filter(Boolean).join(' · '))}</div>
@@ -249,11 +295,11 @@ function render() {
 
     const badges = [];
     if (!TYPES[currentTab] && i.type !== 'carte') badges.push(`<span class="badge">${def.icon} ${esc(def.label)}</span>`);
-    if (i.wishlist) badges.push('<span class="badge wish">⭐ Desiderato</span>');
+    if (i.wishlist) badges.push('<span class="badge wish">⭐ Wanted</span>');
     if (i.loanedTo) badges.push(`<span class="badge loan">🤝 ${esc(i.loanedTo)}</span>`);
     if (currentPortfolio === 'tutti' && portfolios.length > 1) badges.push(`<span class="badge pf">${esc(pfName(pf(i)))}</span>`);
-    if (i.sold) badges.push(`<span class="badge sold">💰 Venduto</span>`);
-    if (/DA VERIFICARE|incomplet/i.test(i.notes || '')) badges.push('<span class="badge check">⚠ Da verificare</span>');
+    if (i.sold) badges.push(`<span class="badge sold">💰 Sold</span>`);
+    if (/TO CHECK|incomplete|DA VERIFICARE|incomplet/i.test(i.notes || '')) badges.push('<span class="badge check">⚠ To check</span>');
 
     let price;
     if (i.sold) {
@@ -263,7 +309,7 @@ function render() {
       price = `<span class="val">${money(i.value * q)}</span>`;
       if (i.paid != null) price += gainHTML((i.value - i.paid) * q, i.paid * q);
     } else {
-      price = '<span class="val none">senza valore</span>';
+      price = '<span class="val none">no value</span>';
     }
 
     return `<button class="item" data-id="${esc(i.id)}" data-g="${g}">
@@ -313,15 +359,16 @@ function renderHero(list) {
     ? withCost.filter(i => i.soldPrice != null).reduce((s, i) => s + i.soldPrice - i.paid * q(i), 0)
     : withCost.reduce((s, i) => s + ((Number(i.value) || 0) - i.paid) * q(i), 0);
   const top = [...list].filter(i => !isSold).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
-  const label = currentTab === 'wishlist' ? 'Valore lista desideri' : isSold ? 'Incassato' : 'Valore collezione';
-  const where = currentPortfolio === 'tutti' ? 'Tutti i portfolio' : pfName(currentPortfolio);
+  const label = currentTab === 'wishlist' ? 'Wishlist value' : isSold ? 'Total sold' : 'Collection value';
+  const where = (currentPortfolio === 'tutti' ? 'All portfolios' : pfName(currentPortfolio)) + (currentGame ? ' · ' + currentGame : '');
   $('#hero').hidden = !items.length;
   $('#hero').innerHTML = `
     <div class="hero-label">${esc(label)} · ${esc(where)}</div>
     <div class="hero-value">${money(total)}</div>
     <div class="hero-row">
-      <span class="chip"><b>${pieces}</b> ${pieces === 1 ? 'pezzo' : 'pezzi'}</span>
-      ${withCost.length ? `<span class="chip">Guadagno ${isSold ? '' : 'potenziale '}<b class="${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}${money(gain)}</b></span>` : ''}
+      <span class="chip"><b>${list.length}</b> collected ${list.length === 1 ? 'card' : 'cards'}</span>
+      <span class="chip"><b>${pieces}</b> ${pieces === 1 ? 'item' : 'items'}</span>
+      ${withCost.length ? `<span class="chip">${isSold ? 'Profit' : 'Potential profit'} <b class="${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}${money(gain)}</b></span>` : ''}
       ${top && top.value ? `<span class="chip">Top: <b>${esc(top.title)}</b> ${money(top.value)}</span>` : ''}
     </div>`;
 }
@@ -357,7 +404,7 @@ function openItem(item) {
   const form = $('#item-form');
   form.reset();
   const type = item?.type || (TYPES[currentTab] ? currentTab : 'libri');
-  $('#item-title').textContent = item ? 'Modifica' : 'Nuovo oggetto';
+  $('#item-title').textContent = item ? 'Edit' : 'New entry';
   form.type.value = type;
   form.portfolio.innerHTML = portfolios.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   form.portfolio.value = item ? pf(item) : (currentPortfolio !== 'tutti' ? currentPortfolio : portfolios[0].id);
@@ -402,8 +449,8 @@ function updateProfit() {
   };
   let html = '';
   if (paid == null) html = '';
-  else if (f.sold.checked && soldPrice != null) html = line('Guadagno sulla vendita', soldPrice - paid * qty, paid * qty);
-  else if (value != null) html = line('Guadagno potenziale', (value - paid) * qty, paid * qty) + (qty > 1 ? ` <span class="hint">su ${qty} pezzi</span>` : '');
+  else if (f.sold.checked && soldPrice != null) html = line('Profit on sale', soldPrice - paid * qty, paid * qty);
+  else if (value != null) html = line('Potential profit', (value - paid) * qty, paid * qty) + (qty > 1 ? ` <span class="hint">on ${qty} items</span>` : '');
   box.innerHTML = html;
   box.hidden = !html;
 }
@@ -453,7 +500,7 @@ async function saveItem(e) {
   if (!data.title) return;
   if (!editing) {
     const dup = findDuplicate(data);
-    if (dup && !confirm(`Attenzione: hai già "${dup.title}"${dup.wishlist ? ' nella lista desideri' : ''}. Aggiungerlo lo stesso?`)) return;
+    if (dup && !confirm(`Heads up: you already have "${dup.title}"${dup.wishlist ? ' in your wishlist' : ''}. Add it anyway?`)) return;
   }
   const now = Date.now();
   const item = { ...(editing || { id: uid(), createdAt: now }), ...data, updatedAt: now };
@@ -463,16 +510,16 @@ async function saveItem(e) {
   if (idx >= 0) items[idx] = item; else items.push(item);
   $('#dlg-item').close();
   render();
-  toast(editing ? 'Modifiche salvate' : 'Aggiunto alla collezione');
+  toast(editing ? 'Changes saved' : 'Added to collection');
 }
 
 async function deleteItem() {
-  if (!editing || !confirm(`Eliminare "${editing.title}"?`)) return;
+  if (!editing || !confirm(`Delete "${editing.title}"?`)) return;
   await DB.delete(editing.id);
   items = items.filter(i => i.id !== editing.id);
   $('#dlg-item').close();
   render();
-  toast('Eliminato');
+  toast('Deleted');
 }
 
 // Riduce la foto per non occupare troppo spazio (lato lungo max 800 px).
@@ -513,17 +560,17 @@ function renderStats() {
     const n = owned.filter(i => i.type === k).length;
     return n ? `<div class="stat"><b>${n}</b><span>${d.icon} ${esc(d.label)}</span></div>` : '';
   }).join('');
-  $('#stats-title').textContent = 'Riepilogo: ' + (currentPortfolio === 'tutti' ? 'tutti i portfolio' : pfName(currentPortfolio));
+  $('#stats-title').textContent = 'Summary: ' + (currentPortfolio === 'tutti' ? 'all portfolios' : pfName(currentPortfolio));
   $('#stats').innerHTML = `<div class="stats">
-    <div class="stat"><b>${owned.length}</b><span>Oggetti posseduti</span></div>
-    <div class="stat"><b>${money(value)}</b><span>Valore stimato attuale</span></div>
-    <div class="stat"><b>${money(spent)}</b><span>Spesa di acquisto</span></div>
-    <div class="stat">${signed(potential)}<span>Guadagno potenziale (sugli oggetti con prezzo di acquisto)</span></div>
-    <div class="stat"><b>${money(cashed)}</b><span>💰 Incassato da ${sold.length} ${sold.length === 1 ? 'vendita' : 'vendite'}</span></div>
-    <div class="stat">${signed(realized)}<span>Guadagno realizzato sulle vendite</span></div>
+    <div class="stat"><b>${owned.length}</b><span>Collected cards</span></div>
+    <div class="stat"><b>${money(value)}</b><span>Current estimated value</span></div>
+    <div class="stat"><b>${money(spent)}</b><span>Total spent</span></div>
+    <div class="stat">${signed(potential)}<span>Potential profit (on cards with a purchase price)</span></div>
+    <div class="stat"><b>${money(cashed)}</b><span>💰 Earned from ${sold.length} ${sold.length === 1 ? 'sale' : 'sales'}</span></div>
+    <div class="stat">${signed(realized)}<span>Realized profit on sales</span></div>
     ${per}
-    <div class="stat"><b>${scope.filter(i => i.wishlist && !i.sold).length}</b><span>⭐ Desideri</span></div>
-    <div class="stat"><b>${scope.filter(i => i.loanedTo && !i.sold).length}</b><span>🤝 In prestito</span></div>
+    <div class="stat"><b>${scope.filter(i => i.wishlist && !i.sold).length}</b><span>⭐ Wishlist</span></div>
+    <div class="stat"><b>${scope.filter(i => i.loanedTo && !i.sold).length}</b><span>🤝 Loaned out</span></div>
   </div>`;
 }
 
@@ -532,9 +579,9 @@ function renderPortfolioManager() {
   $('#pf-list').innerHTML = portfolios.map(p => {
     const n = items.filter(i => pf(i) === p.id).length;
     return `<div class="pf-row" data-pf="${esc(p.id)}">
-      <input value="${esc(p.name)}" aria-label="Nome portfolio">
-      <span class="pf-n">${n} ogg.</span>
-      ${portfolios.length > 1 ? '<button type="button" class="icon-btn" data-pf-del aria-label="Elimina">🗑️</button>' : ''}
+      <input value="${esc(p.name)}" aria-label="Portfolio name">
+      <span class="pf-n">${n} cards</span>
+      ${portfolios.length > 1 ? '<button type="button" class="icon-btn" data-pf-del aria-label="Delete">🗑️</button>' : ''}
     </div>`;
   }).join('');
 }
@@ -542,7 +589,7 @@ function renderPortfolioManager() {
 async function deletePortfolio(id) {
   const others = portfolios.filter(p => p.id !== id);
   const moved = items.filter(i => pf(i) === id);
-  if (!confirm(`Eliminare il portfolio "${pfName(id)}"?` + (moved.length ? `\nI suoi ${moved.length} oggetti passeranno in "${others[0].name}".` : ''))) return;
+  if (!confirm(`Delete the portfolio "${pfName(id)}"?` + (moved.length ? `\nIts ${moved.length} cards will be moved to "${others[0].name}".` : ''))) return;
   moved.forEach(i => { i.portfolio = others[0].id; i.updatedAt = Date.now(); });
   await DB.putMany(moved);
   portfolios = others;
@@ -564,22 +611,22 @@ function download(name, text, mime) {
 const today = () => new Date().toISOString().slice(0, 10);
 
 function exportJSON() {
-  download(`collezioni-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 2, exportedAt: new Date().toISOString(), portfolios, items }, null, 1), 'application/json');
+  download(`collections-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 2, exportedAt: new Date().toISOString(), portfolios, items }, null, 1), 'application/json');
 }
 
 async function importJSON(file) {
   const data = JSON.parse(await file.text());
   const list = Array.isArray(data) ? data : data.items;
-  if (!Array.isArray(list)) throw new Error('File non riconosciuto');
-  if (!confirm(`Il backup contiene ${list.length} oggetti. Verranno aggiunti o aggiornati (gli oggetti che hai già non vengono cancellati). Continuare?`)) return;
-  const valid = list.filter(i => i && i.id && i.type && i.title);
+  if (!Array.isArray(list)) throw new Error('Unrecognized file');
+  if (!confirm(`This backup contains ${list.length} collected cards. They will be added or updated (nothing you already have will be deleted). Continue?`)) return;
+  const valid = list.filter(i => i && i.id && i.type && i.title).map(migrateItem);
   for (const p of data.portfolios || []) if (p?.id && !portfolios.some(x => x.id === p.id)) portfolios.push({ id: p.id, name: p.name });
   savePortfolios();
   renderPortfolioSelect();
   await DB.putMany(valid);
   items = await DB.all();
   render();
-  toast(`${valid.length} oggetti ripristinati`);
+  toast(`${valid.length} collected cards restored`);
 }
 
 function csvCell(v) {
@@ -589,11 +636,11 @@ function csvCell(v) {
 
 function exportCSV() {
   const fieldKeys = [...new Set(Object.values(TYPES).flatMap(t => t.fields.map(f => f.key)))];
-  const head = ['portfolio', 'collezione', 'titolo', ...fieldKeys, 'condizione', 'quantita', 'valore_cad', 'pagato_cad', 'posizione', 'tag', 'desiderato', 'prestato_a', 'prestato_dal', 'venduto', 'prezzo_vendita_totale', 'data_vendita', 'note'];
+  const head = ['portfolio', 'collection', 'title', ...fieldKeys, 'condition', 'quantity', 'value_each', 'paid_each', 'location', 'tags', 'wanted', 'loaned_to', 'loaned_since', 'sold', 'sold_price_total', 'sold_date', 'notes'];
   const rows = items.filter(inPortfolio).map(i => [pfName(pf(i)), TYPES[i.type]?.label, i.title, ...fieldKeys.map(k => i.fields?.[k]), i.condition, i.quantity, i.value, i.paid,
-    i.location, (i.tags || []).join(', '), i.wishlist ? 'sì' : '', i.loanedTo, i.loanedDate, i.sold ? 'sì' : '', i.soldPrice, i.soldDate, i.notes]);
+    i.location, (i.tags || []).join(', '), i.wishlist ? 'yes' : '', i.loanedTo, i.loanedDate, i.sold ? 'yes' : '', i.soldPrice, i.soldDate, i.notes]);
   // Punto e virgola + BOM: Excel in italiano lo apre correttamente
-  download(`collezioni-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n'), 'text/csv');
+  download(`collections-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n'), 'text/csv');
 }
 
 // Lettore CSV che gestisce virgolette, a capo dentro le celle e separatore , oppure ;
@@ -642,13 +689,13 @@ const COLLECTR_COLUMNS = {
 
 function mapProduct(rawType, title) {
   const s = norm(rawType + ' ' + title);
-  if (/booster box|display|case\b/.test(s)) return 'Box / display';
+  if (/booster box|display|case\b/.test(s)) return 'Booster box / display';
   if (/elite trainer|\betb\b|bundle/.test(s)) return 'Bundle / ETB';
-  if (/booster pack|\bpack\b|blister|busta/.test(s)) return 'Busta';
-  if (/starter deck|structure deck|theme deck|precon|commander deck|\bdeck\b/.test(s)) return 'Mazzo precostruito';
-  if (/\btin\b|collection box|premium collection/.test(s)) return 'Collezione / tin';
-  if (/sealed/.test(s)) return 'Altro sigillato';
-  return 'Carta singola';
+  if (/booster pack|\bpack\b|blister|busta/.test(s)) return 'Booster pack';
+  if (/starter deck|structure deck|theme deck|precon|commander deck|\bdeck\b/.test(s)) return 'Precon deck';
+  if (/\btin\b|collection box|premium collection/.test(s)) return 'Collection box / tin';
+  if (/sealed/.test(s)) return 'Other sealed';
+  return 'Single card';
 }
 
 function mapGame(raw) {
@@ -660,18 +707,18 @@ function mapGame(raw) {
   if (s.includes('digimon')) return 'Digimon';
   if (s.includes('one piece')) return 'One Piece';
   if (s.includes('harry potter')) return 'Harry Potter';
-  return 'Altro';
+  return 'Other';
 }
 
 function mapCondition(raw) {
   const s = norm(raw);
   if (!s) return '';
-  if (s.includes('sealed') || s === 'new') return 'Nuovo / sigillato';
-  if (s.includes('near mint') || s === 'nm' || s.includes('mint')) return 'Come nuovo';
-  if (s.includes('lightly') || s === 'lp' || s.includes('excellent')) return 'Ottimo';
-  if (s.includes('moderately') || s === 'mp' || s.includes('good')) return 'Buono';
-  if (s.includes('heavily') || s === 'hp' || s.includes('played')) return 'Discreto';
-  if (s.includes('damaged') || s === 'dmg' || s.includes('poor')) return 'Rovinato';
+  if (s.includes('sealed') || s === 'new') return 'New / sealed';
+  if (s.includes('near mint') || s === 'nm' || s.includes('mint')) return 'Near mint';
+  if (s.includes('lightly') || s === 'lp' || s.includes('excellent')) return 'Excellent';
+  if (s.includes('moderately') || s === 'mp' || s.includes('good')) return 'Good';
+  if (s.includes('heavily') || s === 'hp' || s.includes('played')) return 'Played';
+  if (s.includes('damaged') || s === 'dmg' || s.includes('poor')) return 'Damaged';
   return '';
 }
 
@@ -680,8 +727,8 @@ function mapFinish(raw) {
   if (!s) return '';
   if (s.includes('reverse')) return 'Reverse holo';
   if (s.includes('foil') || s.includes('holo')) return 'Foil / Holo';
-  if (s.includes('normal') || s.includes('unlimited') || s.includes('1st')) return 'Normale';
-  return 'Altro';
+  if (s.includes('normal') || s.includes('unlimited') || s.includes('1st')) return 'Normal';
+  return 'Other';
 }
 
 function parseNumber(raw) {
@@ -695,14 +742,14 @@ function parseNumber(raw) {
 
 async function importCollectr(file) {
   const rows = parseCSV(await file.text());
-  if (rows.length < 2) throw new Error('Il file è vuoto');
+  if (rows.length < 2) throw new Error('The file is empty');
   const head = rows[0].map(h => norm(h));
   const col = {};
   for (const [key, names] of Object.entries(COLLECTR_COLUMNS)) {
     const idx = names.map(n => head.indexOf(n)).find(i => i >= 0);
     if (idx !== undefined) col[key] = idx;
   }
-  if (col.title === undefined) throw new Error('Non trovo la colonna con il nome della carta. Colonne lette: ' + rows[0].join(', '));
+  if (col.title === undefined) throw new Error('Could not find the card name column. Columns found: ' + rows[0].join(', '));
   const get = (r, k) => (col[k] !== undefined ? String(r[col[k]] ?? '').trim() : '');
 
   const now = Date.now();
@@ -723,7 +770,7 @@ async function importCollectr(file) {
       quantity: parseNumber(get(r, 'quantity')) ?? 1,
       value: parseNumber(get(r, 'value')),
       paid: parseNumber(get(r, 'paid')),
-      notes: [get(r, 'notes'), fields.game === 'Altro' && rawGame ? `Categoria Collectr: ${rawGame}` : ''].filter(Boolean).join('\n'),
+      notes: [get(r, 'notes'), fields.game === 'Other' && rawGame ? `Collectr category: ${rawGame}` : ''].filter(Boolean).join('\n'),
       tags: ['collectr'],
       portfolio: ensurePortfolio(get(r, 'portfolio')) || (currentPortfolio !== 'tutti' ? currentPortfolio : portfolios[0].id),
     };
@@ -743,7 +790,7 @@ async function importCollectr(file) {
   currentTab = 'carte';
   renderPortfolioSelect();
   render();
-  toast(`Importate ${added} carte nuove, ${updated} aggiornate. Controlla che la valuta dei prezzi sia quella giusta.`, 6000);
+  toast(`Imported ${added} new cards, ${updated} updated. Check that prices are in the right currency.`, 6000);
 }
 
 /* ===================== Avvio ===================== */
@@ -752,6 +799,10 @@ function bindEvents() {
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
     if (b) { currentTab = b.dataset.tab; render(); }
+  });
+  $('#games').addEventListener('click', e => {
+    const b = e.target.closest('[data-game]');
+    if (b) { currentGame = b.dataset.game; render(); }
   });
   $('#search').addEventListener('input', render);
   $('#sort').addEventListener('change', () => { localStorage.setItem('sort', $('#sort').value); render(); });
@@ -780,7 +831,7 @@ function bindEvents() {
     const input = $('#pf-new');
     const name = input.value.trim();
     if (!name) return;
-    if (portfolios.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('Esiste già un portfolio con questo nome'); return; }
+    if (portfolios.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('A portfolio with this name already exists'); return; }
     ensurePortfolio(name);
     input.value = '';
     renderPortfolioManager();
@@ -799,7 +850,7 @@ function bindEvents() {
     const f = e.target.files[0];
     if (!f) return;
     try { pendingPhoto = await resizePhoto(f); showPhoto(pendingPhoto); }
-    catch { toast('Non riesco a leggere la foto'); }
+    catch { toast('Could not read the photo'); }
     e.target.value = '';
   });
   $('#photo-remove').addEventListener('click', () => { pendingPhoto = null; showPhoto(null); });
@@ -812,7 +863,7 @@ function bindEvents() {
     e.target.value = '';
     if (!f) return;
     try { await fn(f); $('#dlg-menu').close(); }
-    catch (err) { alert('Importazione non riuscita: ' + err.message); }
+    catch (err) { alert('Import failed: ' + err.message); }
   };
   $('#import-json').addEventListener('change', fileHandler(importJSON));
   $('#import-csv').addEventListener('change', fileHandler(importCollectr));
@@ -820,12 +871,14 @@ function bindEvents() {
 
 async function init() {
   $('#type-select').innerHTML = Object.entries(TYPES).map(([k, d]) => `<option value="${k}">${d.icon} ${esc(d.label)}</option>`).join('');
-  $('#sort').value = localStorage.getItem('sort') || 'updated';
+  $('#sort').value = localStorage.getItem('sort') || 'game';
   savePortfolios();
   renderPortfolioSelect();
   bindEvents();
   await DB.open();
   items = await DB.all();
+  const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
+  if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   render();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage?.persist) navigator.storage.persist();
