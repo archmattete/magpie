@@ -226,24 +226,104 @@ function render() {
   $('#count').textContent = `${list.length} ${list.length === 1 ? 'oggetto' : 'oggetti'}` + (qty !== list.length ? ` (${qty} pezzi)` : '');
   $('#empty').hidden = list.length > 0;
 
+  renderHero(list);
+
   $('#list').innerHTML = list.map(i => {
-    const def = TYPES[i.type] || { icon: '❔' };
+    const def = TYPES[i.type] || { icon: '❔', label: '' };
+    const f = i.fields || {};
+    const q = Number(i.quantity) || 1;
+    const g = colorKey(i);
+    const img = i.photo || i.imageUrl;
+    const thumb = img
+      ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">`
+      : `<div class="ph">
+          <div class="ph-game">${esc(i.type === 'carte' ? (f.game || 'Carte') : def.label)}</div>
+          <div class="ph-icon">${GAME_ICONS[g] || def.icon}</div>
+          <div class="ph-title">${esc(i.title)}</div>
+          <div class="ph-set">${esc([f.set, f.number].filter(Boolean).join(' · '))}</div>
+        </div>`;
+    const left = [], right = [];
+    if (q > 1) left.push(`<span class="pill qty">×${q}</span>`);
+    if (/foil|holo|reverse/i.test(f.finish || '')) right.push('<span class="pill foil">✦ Foil</span>');
+    if (f.grade) right.push(`<span class="pill grade">${esc(f.grade)}</span>`);
+
     const badges = [];
-    if (!TYPES[currentTab]) badges.push(`<span class="badge">${def.icon} ${esc(def.label)}</span>`);
+    if (!TYPES[currentTab] && i.type !== 'carte') badges.push(`<span class="badge">${def.icon} ${esc(def.label)}</span>`);
     if (i.wishlist) badges.push('<span class="badge wish">⭐ Desiderato</span>');
     if (i.loanedTo) badges.push(`<span class="badge loan">🤝 ${esc(i.loanedTo)}</span>`);
-    if (i.quantity > 1) badges.push(`<span class="badge">×${i.quantity}</span>`);
-    if (currentPortfolio === 'tutti' && portfolios.length > 1) badges.push(`<span class="badge pf">📁 ${esc(pfName(pf(i)))}</span>`);
-    if (i.sold) badges.push(`<span class="badge sold">💰 ${i.soldPrice != null ? money(i.soldPrice) : 'Venduto'}</span>`);
-    return `<button class="item" data-id="${esc(i.id)}">
-      <div class="thumb">${i.photo ? `<img src="${i.photo}" alt="" loading="lazy">` : def.icon}</div>
+    if (currentPortfolio === 'tutti' && portfolios.length > 1) badges.push(`<span class="badge pf">${esc(pfName(pf(i)))}</span>`);
+    if (i.sold) badges.push(`<span class="badge sold">💰 Venduto</span>`);
+    if (/DA VERIFICARE|incomplet/i.test(i.notes || '')) badges.push('<span class="badge check">⚠ Da verificare</span>');
+
+    let price;
+    if (i.sold) {
+      price = `<span class="val">${i.soldPrice != null ? money(i.soldPrice) : '—'}</span>`;
+      if (i.soldPrice != null && i.paid != null) price += gainHTML(i.soldPrice - i.paid * q, i.paid * q);
+    } else if (i.value != null && i.value !== '') {
+      price = `<span class="val">${money(i.value * q)}</span>`;
+      if (i.paid != null) price += gainHTML((i.value - i.paid) * q, i.paid * q);
+    } else {
+      price = '<span class="val none">senza valore</span>';
+    }
+
+    return `<button class="item" data-id="${esc(i.id)}" data-g="${g}">
+      <div class="thumb">
+        ${left.length ? `<div class="corner l">${left.join('')}</div>` : ''}
+        ${right.length ? `<div class="corner r">${right.join('')}</div>` : ''}
+        ${thumb}
+      </div>
       <div class="info">
         <div class="t">${esc(i.title)}</div>
         <div class="s">${esc(subtitle(i))}</div>
+        <div class="price">${price}</div>
         ${badges.length ? `<div class="badges">${badges.join('')}</div>` : ''}
       </div>
     </button>`;
   }).join('');
+}
+
+const GAME_ICONS = { magic: '🔮', pokemon: '⚡', yugioh: '👁️', onepiece: '🏴‍☠️', digimon: '🦖', hp: '🪄' };
+
+function colorKey(i) {
+  if (i.type !== 'carte') return i.type;
+  const g = norm(i.fields?.game);
+  if (g.includes('magic')) return 'magic';
+  if (g.includes('pokemon')) return 'pokemon';
+  if (g.includes('yu-gi') || g.includes('yugi')) return 'yugioh';
+  if (g.includes('one piece')) return 'onepiece';
+  if (g.includes('digimon')) return 'digimon';
+  if (g.includes('harry')) return 'hp';
+  return 'carte';
+}
+
+function gainHTML(diff, base) {
+  const pct = base > 0 ? ` (${diff >= 0 ? '+' : ''}${Math.round(diff / base * 100)}%)` : '';
+  return `<span class="gain ${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? '+' : ''}${money(diff)}${pct}</span>`;
+}
+
+function renderHero(list) {
+  const q = i => Number(i.quantity) || 1;
+  const isSold = currentTab === 'sold';
+  const pieces = list.reduce((s, i) => s + q(i), 0);
+  const total = isSold
+    ? list.reduce((s, i) => s + (Number(i.soldPrice) || 0), 0)
+    : list.reduce((s, i) => s + (Number(i.value) || 0) * q(i), 0);
+  const withCost = list.filter(i => i.paid != null);
+  const gain = isSold
+    ? withCost.filter(i => i.soldPrice != null).reduce((s, i) => s + i.soldPrice - i.paid * q(i), 0)
+    : withCost.reduce((s, i) => s + ((Number(i.value) || 0) - i.paid) * q(i), 0);
+  const top = [...list].filter(i => !isSold).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
+  const label = currentTab === 'wishlist' ? 'Valore lista desideri' : isSold ? 'Incassato' : 'Valore collezione';
+  const where = currentPortfolio === 'tutti' ? 'Tutti i portfolio' : pfName(currentPortfolio);
+  $('#hero').hidden = !items.length;
+  $('#hero').innerHTML = `
+    <div class="hero-label">${esc(label)} · ${esc(where)}</div>
+    <div class="hero-value">${money(total)}</div>
+    <div class="hero-row">
+      <span class="chip"><b>${pieces}</b> ${pieces === 1 ? 'pezzo' : 'pezzi'}</span>
+      ${withCost.length ? `<span class="chip">Guadagno ${isSold ? '' : 'potenziale '}<b class="${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}${money(gain)}</b></span>` : ''}
+      ${top && top.value ? `<span class="chip">Top: <b>${esc(top.title)}</b> ${money(top.value)}</span>` : ''}
+    </div>`;
 }
 
 /* ===================== Scheda oggetto ===================== */
