@@ -232,7 +232,7 @@ dialog.small { width: min(360px, 100vw - 32px); }
 .splash-logo { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px;
   border-radius: 50%; overflow: hidden; background: #ecebe6; }
 .splash-logo img { position: absolute; left: -40px; top: -40px; width: 240px; height: 240px; display: block; }
-.splash-word { position: absolute; left: 50%; top: calc(50% + 80px + 36px); width: 200px; margin-left: -100px; height: auto;
+.splash-word { position: absolute; left: 50%; top: calc(50% + 80px + 28px); width: 160px; margin-left: -80px; height: auto;
   animation: splash-word .5s .1s ease-out both; }
 @keyframes splash-word { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .splash-word { animation: none; } }
