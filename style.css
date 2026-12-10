@@ -460,3 +460,10 @@ dialog.full .dlg-head h2 { flex: 1; white-space: nowrap; overflow: hidden; text-
 .sp-row .hint { margin: 2px 0 0; font-size: .75rem; }
 /* Wishlist: in bianco e nero nelle liste, a colori nella scheda */
 .item.wish .thumb img { filter: grayscale(1) brightness(.82) contrast(.95); }
+/* Collezione / Wishlist dentro ogni categoria */
+.wishseg { display: flex; gap: 4px; padding: 4px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.03); }
+.wishseg[hidden] { display: none; }
+.wishseg button { flex: 1; border: 0; border-radius: 999px; padding: 8px 10px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; opacity: .7; }
+.wishseg button small { opacity: .7; margin-left: 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.wishseg button.on { opacity: 1; background: linear-gradient(135deg, #7c6cff, #5ec8ff); color: #fff; }
+.wishseg button[data-wish="1"].on { background: linear-gradient(135deg, #f5b942, #f08a3c); color: #1a1205; }

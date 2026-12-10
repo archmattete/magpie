@@ -197,6 +197,8 @@ const DB = {
 
 let items = [];
 let currentTab = 'all';
+let showWish = false;    // dentro ogni categoria: collezione oppure wishlist
+const wishView = () => showWish && !['loans', 'sold'].includes(currentTab);
 let currentGame = '';    // filtro per gioco di carte ('' = tutti)
 let editing = null;      // oggetto in modifica (null = nuovo)
 let pendingPhoto;        // undefined = invariata, null = rimossa, stringa = nuova
@@ -232,10 +234,9 @@ function searchText(item) {
 
 function tabFilter(tab) {
   if (tab === 'sold') return i => i.sold;
-  if (tab === 'wishlist') return i => i.wishlist && !i.sold;
   if (tab === 'loans') return i => !!i.loanedTo && !i.sold;
-  if (tab === 'all') return i => !i.wishlist && !i.sold;
-  return i => i.type === tab && !i.wishlist && !i.sold;
+  if (tab === 'all') return i => !i.sold && !!i.wishlist === showWish;
+  return i => i.type === tab && !i.sold && !!i.wishlist === showWish;
 }
 
 function renderPortfolioSelect() {
@@ -246,13 +247,21 @@ function renderPortfolioSelect() {
 }
 
 function renderTabs() {
-  const tabs = ['all', ...Object.keys(TYPES), 'wishlist', 'loans', 'sold'];
+  const tabs = ['all', ...Object.keys(TYPES), 'loans', 'sold'];
   const scope = items.filter(inPortfolio);
   $('#tabs').innerHTML = tabs.map(k => {
     const d = TYPES[k] || SPECIAL_TABS[k];
     const n = scope.filter(tabFilter(k)).length;
     return `<button class="tab${k === currentTab ? ' active' : ''}" data-tab="${k}">${d.icon} ${esc(d.label)}<small>${n}</small></button>`;
   }).join('');
+  // Collezione / Wishlist della categoria scelta
+  const seg = $('#wishseg');
+  seg.hidden = ['loans', 'sold'].includes(currentTab);
+  if (!seg.hidden) {
+    const inCat = i => !i.sold && (currentTab === 'all' || i.type === currentTab);
+    const own = scope.filter(i => inCat(i) && !i.wishlist).length, wish = scope.filter(i => inCat(i) && i.wishlist).length;
+    seg.innerHTML = `<button class="${!showWish ? 'on' : ''}" data-wish="0">📦 Collection<small>${own}</small></button><button class="${showWish ? 'on' : ''}" data-wish="1">⭐ Wishlist<small>${wish}</small></button>`;
+  }
 }
 
 const GAME_ORDER = ['magic', 'pokemon', 'yugioh', 'onepiece', 'digimon', 'hp', 'carte'];
@@ -338,7 +347,7 @@ function render() {
 
     const badges = [];
     if (!TYPES[currentTab] && i.type !== 'carte') badges.push(`<span class="badge">${def.icon} ${esc(def.label)}</span>`);
-    if (i.wishlist) badges.push('<span class="badge wish">⭐ Wanted</span>');
+    if (i.wishlist && !wishView()) badges.push('<span class="badge wish">⭐ Wanted</span>');
     if (i.loanedTo) badges.push(`<span class="badge loan">🤝 ${esc(i.loanedTo)}</span>`);
     if (currentPortfolio === 'tutti' && portfolios.length > 1) badges.push(`<span class="badge pf">${esc(pfName(pf(i)))}</span>`);
     if (i.sold) badges.push(`<span class="badge sold">💰 Sold</span>`);
@@ -401,14 +410,14 @@ function renderHero(list) {
     ? withCost.filter(i => i.soldPrice != null).reduce((s, i) => s + i.soldPrice - i.paid * q(i), 0)
     : withCost.reduce((s, i) => s + ((Number(i.value) || 0) - i.paid) * q(i), 0);
   const top = [...list].filter(i => !isSold).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
-  const label = currentTab === 'wishlist' ? 'Wishlist value' : isSold ? 'Total sold' : 'Collection value';
+  const label = wishView() ? 'Wishlist value' : isSold ? 'Total sold' : 'Collection value';
   const where = (currentPortfolio === 'tutti' ? 'All portfolios' : pfName(currentPortfolio)) + (currentGame ? ' · ' + currentGame : '');
-  const trend = isSold || currentTab === 'wishlist' ? { svg: '', delta: '' } : heroTrend(list);
+  const trend = isSold || wishView() ? { svg: '', delta: '' } : heroTrend(list);
   $('#hero').hidden = !items.length;
-  $('#hero').classList.toggle('clickable', !isSold && currentTab !== 'wishlist');
+  $('#hero').classList.toggle('clickable', !isSold && !wishView());
   $('#hero').innerHTML = `${trend.svg}
     <div class="hero-label">${esc(label)} · ${esc(where)}</div>
-    <div class="hero-value" data-reveal>${money(total)}${!isSold && currentTab !== 'wishlist' ? '<span class="hero-more">›</span>' : ''}</div>
+    <div class="hero-value" data-reveal>${money(total)}${!isSold && !wishView() ? '<span class="hero-more">›</span>' : ''}</div>
     ${trend.delta ? `<div class="hero-delta" data-reveal>${trend.delta}</div>` : ''}
     <div class="hero-row">
       <span class="chip"><b>${list.length}</b> ${list.length === 1 ? 'item' : 'items'}</span>
@@ -471,7 +480,7 @@ function openItem(item) {
     form.soldPrice.value = item.soldPrice ?? '';
     form.soldDate.value = showDate(item.soldDate);
   } else {
-    form.wishlist.checked = currentTab === 'wishlist';
+    form.wishlist.checked = wishView();
   }
   showPhoto(item?.photo || item?.imageUrl);
   updateProfit();
@@ -775,6 +784,8 @@ async function applyAdd(data) {
 
 const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json', 'fixes/wishlist-pokemon-1.json', 'fixes/wishlist-pokemon-images-1.json'];
 async function applyBundledFixes() {
+  // Una volta: prezzi di mercato anche per le carte della wishlist appena aggiunte
+  if (!localStorage.getItem('wlprice:1')) { localStorage.removeItem('pricesAt'); localStorage.setItem('wlprice:1', '1'); }
   // La prima versione della wishlist Pokémon aveva una data vecchia e non veniva sincronizzata
   if (!localStorage.getItem('touch:wl-pkmn-1')) {
     const old = items.filter(i => i.updatedAt === 1765360800000 && String(i.id).startsWith('wl-pkmn-'));
@@ -1119,6 +1130,10 @@ function bindEvents() {
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
     if (b) { currentTab = b.dataset.tab; render(); }
+  });
+  $('#wishseg').addEventListener('click', e => {
+    const b = e.target.closest('[data-wish]');
+    if (b) { showWish = b.dataset.wish === '1'; render(); }
   });
   $('#games').addEventListener('click', e => {
     if (e.target.closest('[data-decks]')) { Decks.open(); return; }

@@ -166,6 +166,8 @@ const CardImages = (() => {
     if ((m = u.match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//))) return { src: 'tcgdex', id: `${m[1]}-${m[2]}` };
     if ((m = u.match(/images\.ygoprodeck\.com\/images\/cards(?:_small)?\/(\d+)\./))) return { src: 'ygo', id: m[1] };
     if ((m = u.match(/optcgapi\.com\/.*\/([A-Z]{2,4}\d{2}-\d{3}[^/.]*)\.\w+$/))) return { src: 'optcg', id: m[1] };
+    // carte Pokémon con un'immagine propria ma riconosciute su TCGdex
+    if (item.pref?.set && item.pref?.n) return { src: 'tcgdex', id: `${item.pref.set}-${item.pref.n}` };
     return null;
   }
   const num = v => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v));
