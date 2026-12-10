@@ -983,6 +983,14 @@ function bindEvents() {
   $('#import-csv').addEventListener('change', fileHandler(importCollectr));
 }
 
+// La splash resta almeno 1,2 s (per vedere il logo), poi si dissolve
+const splashStart = performance.now();
+function hideSplash() {
+  const el = $('#splash');
+  if (!el || el.classList.contains('gone')) return;
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, Math.max(0, 1200 - (performance.now() - splashStart)));
+}
+
 async function init() {
   $('#type-select').innerHTML = Object.entries(TYPES).map(([k, d]) => `<option value="${k}">${d.icon} ${esc(d.label)}</option>`).join('');
   $('#sort').value = localStorage.getItem('sort') || 'game';
@@ -993,6 +1001,7 @@ async function init() {
   bindPrivacy();
   await DB.open();
   items = await DB.all();
+  hideSplash();
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
   if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   render();
@@ -1000,4 +1009,4 @@ async function init() {
   if (navigator.storage?.persist) navigator.storage.persist();
 }
 
-init().catch(err => console.error(err));
+init().catch(err => { hideSplash(); console.error(err); });

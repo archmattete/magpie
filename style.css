@@ -224,3 +224,16 @@ dialog.small { width: min(360px, 100vw - 32px); }
 .reveal-body { align-items: center; text-align: center; gap: 6px; padding-top: 22px; }
 .reveal-body h2 { margin: 0; font-size: 1.15rem; }
 .reveal-icon { font-size: 2.4rem; }
+
+/* Schermata di apertura: misure prese dalla splash di Android sul OnePlus Nord (Android 12):
+   icona 240 px con angoli da 21 px, centrata 12 px sopra il centro; il disegno occupa l'87,5% centrale
+   dell'icona. Qui si ricalca identica e si aggiunge solo la scritta sotto, larga quanto l'icona. */
+#splash { position: fixed; inset: 0; z-index: 100; background: #0d0f14; transition: opacity .4s ease, visibility .4s; }
+#splash.gone { opacity: 0; visibility: hidden; }
+.splash-logo { position: absolute; left: 50%; top: calc(50% - 12px); width: 240px; height: 240px; margin: -120px 0 0 -120px;
+  border-radius: 21px; overflow: hidden; background: #ecebe6; }
+.splash-logo img { position: absolute; left: -17.14px; top: -17.14px; width: 274.29px; height: 274.29px; display: block; }
+.splash-word { position: absolute; left: 50%; top: calc(50% - 12px + 120px + 30px); width: 240px; margin-left: -120px; height: auto;
+  animation: splash-word .5s .15s ease-out both; }
+@keyframes splash-word { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .splash-word { animation: none; } }
