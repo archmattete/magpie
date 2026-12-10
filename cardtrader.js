@@ -137,7 +137,7 @@ const CardTrader = (() => {
   async function purchases(onProgress = () => {}) {
     const out = [];
     for (let page = 1; page < 50; page++) {
-      const orders = list(await call('orders', { order_as: 'buyer', page, limit: 100 }));
+      const orders = list(await call('orders', { order_as: 'buyer', page, limit: 100, from: '2015-01-01', to: new Date().toISOString().slice(0, 10) }));
       onProgress(page, out.length);
       if (!orders.length) break;
       for (const o of orders) {
@@ -159,7 +159,9 @@ const CardTrader = (() => {
   async function diagnose() {
     const shape = j => Array.isArray(j) ? `list of ${j.length}` : j && typeof j === 'object' ? `object {${Object.keys(j).slice(0, 6).join(', ')}}` : typeof j;
     const parts = [];
-    for (const [label, params] of [['buyer', { order_as: 'buyer' }], ['no filter', {}], ['seller', { order_as: 'seller' }]]) {
+    const span = { from: '2015-01-01', to: new Date().toISOString().slice(0, 10) };
+    for (const [label, params] of [['buyer', { order_as: 'buyer' }], ['no filter', {}], ['buyer+dates', { order_as: 'buyer', ...span }],
+      ['dates', span], ['newest', { sort: 'date.desc' }], ['buyer+newest', { order_as: 'buyer', sort: 'date.desc', ...span }]]) {
       try {
         const j = await call('orders', { ...params, page: 1, limit: 100 });
         const l = list(j);
