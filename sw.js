@@ -1,4 +1,4 @@
-const CACHE = 'magpie-v37';
+const CACHE = 'magpie-v38';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -12,14 +12,56 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== IMG_CACHE && k !== 'magpie-sets').map(k => caches.delete(k)))));
   self.clients.claim();
 });
+/* ---------- Cache immagini con limite di spazio ----------
+   Ogni immagine salvata porta con sé peso (x-size) e data (x-at): oltre il limite
+   si cancellano le più vecchie. Gli host senza CORS danno risposte "opache" di peso
+   sconosciuto: si conta una stima. */
+const IMG_LIMIT = 150 * 1024 * 1024, IMG_TARGET = 120 * 1024 * 1024, OPAQUE_GUESS = 80 * 1024;
+const CORS_HOSTS = ['cards.scryfall.io', 'assets.tcgdex.net'];
+let trimTimer = null;
+async function storeImage(c, req, r) {
+  if (r.type === 'opaque') { await c.put(req, r); return; }
+  const blob = await r.blob();
+  const h = new Headers({ 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg', 'x-size': String(blob.size), 'x-at': String(Date.now()) });
+  await c.put(req, new Response(blob, { status: 200, headers: h }));
+}
+async function imageCacheInfo() {
+  const c = await caches.open(IMG_CACHE);
+  const keys = await c.keys();
+  const list = [];
+  for (const k of keys) {
+    const r = await c.match(k);
+    const opaque = !r || r.type === 'opaque';
+    list.push({ k, size: opaque ? OPAQUE_GUESS : Number(r.headers.get('x-size')) || OPAQUE_GUESS, at: Number(r?.headers.get('x-at')) || 0 });
+  }
+  return { c, list, total: list.reduce((t, x) => t + x.size, 0) };
+}
+async function trimImages() {
+  const { c, list, total } = await imageCacheInfo();
+  if (total <= IMG_LIMIT) return { total, removed: 0 };
+  list.sort((a, b) => a.at - b.at);           // le più vecchie per prime (keys() è già in ordine di inserimento)
+  let t = total, removed = 0;
+  for (const x of list) { if (t <= IMG_TARGET) break; await c.delete(x.k); t -= x.size; removed++; }
+  return { total: t, removed };
+}
+const scheduleTrim = () => { clearTimeout(trimTimer); trimTimer = setTimeout(() => trimImages().catch(() => {}), 8000); };
+
+self.addEventListener('message', e => {
+  const port = e.ports?.[0];
+  if (!port) return;
+  if (e.data === 'img-info') imageCacheInfo().then(({ list, total }) => port.postMessage({ total, count: list.length, limit: IMG_LIMIT })).catch(() => port.postMessage(null));
+  if (e.data === 'img-clear') caches.delete(IMG_CACHE).then(() => port.postMessage({ ok: true }));
+});
+
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method === 'GET' && IMG_HOSTS.includes(url.host)) {
     e.respondWith(caches.open(IMG_CACHE).then(async c => {
-      const hit = await c.match(e.request);
+      const hit = await c.match(e.request.url);
       if (hit) return hit;
-      const r = await fetch(e.request);
-      if (r.ok || r.type === 'opaque') c.put(e.request, r.clone());
+      // con CORS la risposta è leggibile: si può pesare
+      const r = await (CORS_HOSTS.includes(url.host) ? fetch(e.request.url, { mode: 'cors', credentials: 'omit' }).catch(() => fetch(e.request)) : fetch(e.request));
+      if (r.ok || r.type === 'opaque') { const copy = r.clone(); e.waitUntil(storeImage(c, e.request.url, copy).then(scheduleTrim).catch(() => {})); }
       return r;
     }));
     return;

@@ -715,6 +715,52 @@ async function applyPatch(data) {
   return changed.length;
 }
 
+/* ---------- Spazio occupato sul dispositivo ---------- */
+const fmtMB = b => !b ? "0 KB" : b >= 1024 * 1024 * 100 ? `${Math.round(b / 1048576)} MB` : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+function swAsk(msg) {
+  const sw = navigator.serviceWorker?.controller;
+  if (!sw) return Promise.resolve(null);
+  return new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); sw.postMessage(msg, [ch.port2]); setTimeout(() => res(null), 20000); });
+}
+async function cacheBytes(name) {
+  try {
+    if (!(await caches.has(name))) return 0;
+    const c = await caches.open(name); let t = 0;
+    for (const k of await c.keys()) { const r = await c.match(k); if (r && r.type !== 'opaque') t += (await r.blob()).size; }
+    return t;
+  } catch { return 0; }
+}
+async function renderSpace() {
+  const box = $('#space-box');
+  if (!box) return;
+  const enc = s => new Blob([s]).size;
+  let photos = 0;
+  const slim = items.map(i => { if (i.photo) { photos += Math.round(i.photo.length * 0.75); const { photo, ...r } = i; return r; } return i; });
+  const data = enc(JSON.stringify(slim)) + enc(JSON.stringify(history)) + enc(JSON.stringify(localStorage));
+  const appName = (await caches.keys().catch(() => [])).find(k => /^magpie-v\d+$/.test(k));
+  const [img, sets, app] = await Promise.all([swAsk('img-info'), cacheBytes('magpie-sets'), appName ? cacheBytes(appName) : 0]);
+  const rows = [
+    ['🖼️ Card images', img ? img.total : null, img ? `${img.count} images · limit ${fmtMB(img.limit)}` : 'available once the app is installed'],
+    ['🗂️ Cards, prices, history, decks', data, `${items.length} items`],
+    ['📷 Your photos', photos, `${items.filter(i => i.photo).length} photos`],
+    ['📚 Set lists', sets, 'kept 7 days'],
+    ['📱 The app itself', app, ''],
+  ];
+  const total = rows.reduce((t, r) => t + (r[1] || 0), 0);
+  const max = Math.max(...rows.map(r => r[1] || 0), 1);
+  box.innerHTML = `<div class="sp-total"><b>${fmtMB(total)}</b> <span class="hint">used by MAGPIE on this device</span></div>` +
+    rows.map(([l, b, sub]) => `<div class="sp-row"><div class="sp-l"><span>${l}</span><b>${b == null ? '—' : fmtMB(b)}</b></div>
+      <div class="sp-bar"><i style="width:${b ? Math.max(2, b / max * 100) : 0}%"></i></div>${sub ? `<div class="hint">${esc(sub)}</div>` : ''}</div>`).join('') +
+    `<p class="hint">Only a copy of your data and photos is kept on the sync server; card images live only on the device.</p>`;
+}
+async function clearImageCache() {
+  if (!confirm('Empty the card image cache? Images will download again when you look at them. Your data is not touched.')) return;
+  const r = await swAsk('img-clear');
+  if (!r) await caches.delete('magpie-card-images').catch(() => {});
+  toast('Image cache emptied');
+  renderSpace();
+}
+
 // Correzioni distribuite con l'app: applicate una sola volta per dispositivo
 // Aggiunge oggetti con id fisso: se esistono già (o li hai cancellati) non li tocca
 async function applyAdd(data) {
@@ -1123,7 +1169,8 @@ function bindEvents() {
   });
   $('#photo-remove').addEventListener('click', () => { pendingPhoto = null; showPhoto(null); });
 
-  $('#btn-menu').addEventListener('click', () => { renderStats(); $('#dlg-menu').showModal(); });
+  $('#btn-menu').addEventListener('click', () => { renderStats(); $('#dlg-menu').showModal(); renderSpace(); });
+  $('#btn-space-clear').addEventListener('click', clearImageCache);
   $('#btn-export').addEventListener('click', exportJSON);
   $('#btn-export-csv').addEventListener('click', exportCSV);
   $('#btn-images').addEventListener('click', findAllImages);
