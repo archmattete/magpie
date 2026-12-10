@@ -1100,6 +1100,14 @@ function bindEvents() {
   $('#btn-export-csv').addEventListener('click', exportCSV);
   $('#btn-images').addEventListener('click', findAllImages);
   $('#btn-prices').addEventListener('click', () => refreshPrices(true));
+  // Tocco sull'immagine: la mostra a schermo intero (la versione grande, se esiste)
+  $('#photo-preview').addEventListener('click', () => {
+    const src = $('#photo-preview').src;
+    if (!src) return;
+    $('#viewer-img').src = src.replace('/low.webp', '/high.webp').replace('/normal/front/', '/large/front/');
+    $('#dlg-viewer').showModal();
+  });
+  $('#dlg-viewer').addEventListener('click', () => $('#dlg-viewer').close());
   $('#autoprice-toggle').checked = autoPricesOn();
   $('#autoprice-toggle').addEventListener('change', e => { localStorage.setItem('autoPrices', e.target.checked ? '1' : '0'); if (e.target.checked) refreshPrices(true); });
   $('#hero').addEventListener('click', () => {

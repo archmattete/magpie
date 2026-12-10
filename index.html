@@ -61,7 +61,7 @@
       </div>
       <div class="dlg-body">
         <div class="photo-box">
-          <img id="photo-preview" alt="" hidden>
+          <img id="photo-preview" alt="" title="Tap to view full screen" hidden>
           <label class="btn">📷 Photo
             <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
           </label>
@@ -179,6 +179,12 @@
         <button class="btn primary" type="submit">Add</button>
       </form>
     </div>
+  </dialog>
+
+  <!-- Immagine della carta a schermo intero -->
+  <dialog id="dlg-viewer" aria-label="Card image">
+    <img id="viewer-img" alt="">
+    <button type="button" class="icon-btn viewer-close" aria-label="Close">✕</button>
   </dialog>
 
   <!-- Andamento del valore della collezione -->
