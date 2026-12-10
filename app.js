@@ -159,16 +159,20 @@ const DB = {
   db: null,
   open() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open('collezioni', 1);
-      req.onupgradeneeded = () => req.result.createObjectStore('items', { keyPath: 'id' });
+      const req = indexedDB.open('collezioni', 2);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('history')) db.createObjectStore('history', { keyPath: 'day' });   // valori giorno per giorno
+      };
       req.onsuccess = () => { this.db = req.result; resolve(); };
       req.onerror = () => reject(req.error);
     });
   },
-  tx(mode, fn) {
+  tx(mode, fn, name = 'items') {
     return new Promise((resolve, reject) => {
-      const t = this.db.transaction('items', mode);
-      const store = t.objectStore('items');
+      const t = this.db.transaction(name, mode);
+      const store = t.objectStore(name);
       const out = fn(store);
       t.oncomplete = () => resolve(out && out.result !== undefined ? out.result : undefined);
       t.onerror = () => reject(t.error);
@@ -179,6 +183,9 @@ const DB = {
   putMany(items) { return this.tx('readwrite', s => { items.forEach(i => s.put(i)); }); },
   delete(id) { return this.tx('readwrite', s => s.delete(id)); },
   clear() { return this.tx('readwrite', s => s.clear()); },
+  allHistory() { return this.tx('readonly', s => s.getAll(), 'history'); },
+  putDay(e) { return this.tx('readwrite', s => s.put(e), 'history'); },
+  putDays(list) { return this.tx('readwrite', s => { list.forEach(e => s.put(e)); }, 'history'); },
 };
 
 /* ===================== Stato e utilità ===================== */
@@ -290,6 +297,7 @@ function render() {
   $('#count').textContent = `${list.length} ${list.length === 1 ? 'item' : 'items'} · ${qty} ${qty === 1 ? 'copy' : 'copies'}`;
   $('#empty').hidden = list.length > 0;
 
+  scheduleSnapshot();
   renderHero(list);
 
   $('#list').innerHTML = list.map(i => {
@@ -379,10 +387,13 @@ function renderHero(list) {
   const top = [...list].filter(i => !isSold).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
   const label = currentTab === 'wishlist' ? 'Wishlist value' : isSold ? 'Total sold' : 'Collection value';
   const where = (currentPortfolio === 'tutti' ? 'All portfolios' : pfName(currentPortfolio)) + (currentGame ? ' · ' + currentGame : '');
+  const trend = isSold || currentTab === 'wishlist' ? { svg: '', delta: '' } : heroTrend(list);
   $('#hero').hidden = !items.length;
-  $('#hero').innerHTML = `
+  $('#hero').classList.toggle('clickable', !isSold && currentTab !== 'wishlist');
+  $('#hero').innerHTML = `${trend.svg}
     <div class="hero-label">${esc(label)} · ${esc(where)}</div>
-    <div class="hero-value" data-reveal>${money(total)}</div>
+    <div class="hero-value" data-reveal>${money(total)}${!isSold && currentTab !== 'wishlist' ? '<span class="hero-more">›</span>' : ''}</div>
+    ${trend.delta ? `<div class="hero-delta" data-reveal>${trend.delta}</div>` : ''}
     <div class="hero-row">
       <span class="chip"><b>${list.length}</b> ${list.length === 1 ? 'item' : 'items'}</span>
       <span class="chip"><b>${pieces}</b> ${pieces === 1 ? 'copy' : 'copies'}</span>
@@ -448,6 +459,7 @@ function openItem(item) {
   }
   showPhoto(item?.photo || item?.imageUrl);
   updateProfit();
+  renderItemMarket(item);
   $('#btn-delete').hidden = !item;
   $('#locations').innerHTML = [...new Set(items.map(i => i.location).filter(Boolean))].map(l => `<option value="${esc(l)}">`).join('');
   $('#dlg-item').showModal();
@@ -524,6 +536,8 @@ async function saveItem(e) {
   }
   const now = Date.now();
   const item = { ...(editing || { id: uid(), createdAt: now }), ...data, updatedAt: now };
+  // Un valore scritto a mano non viene più sovrascritto dai prezzi di mercato (svuotalo per tornare automatico)
+  if (!editing ? data.value != null : data.value !== (editing.value ?? null)) item.valueManual = data.value != null || undefined;
   if (pendingPhoto !== undefined) {
     item.photo = pendingPhoto || undefined;
     if (pendingPhoto === null) { item.imageUrl = undefined; item.imageExact = undefined; item.noAutoImage = true; }
@@ -539,6 +553,7 @@ async function saveItem(e) {
   render();
   toast(editing ? 'Changes saved' : 'Added to collection');
   if (needsImage(item)) autoImage(item);
+  else if (item.type === 'carte' && item.imageUrl && !item.market) priceOne(item);
 }
 
 async function deleteItem() {
@@ -669,7 +684,7 @@ function bindDateFields() {
 }
 
 function exportJSON() {
-  download(`collections-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 2, exportedAt: new Date().toISOString(), portfolios, items }, null, 1), 'application/json');
+  download(`collections-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 3, exportedAt: new Date().toISOString(), portfolios, items, history }, null, 1), 'application/json');
 }
 
 async function applyPatch(data) {
@@ -717,6 +732,10 @@ async function importJSON(file) {
   savePortfolios();
   renderPortfolioSelect();
   await DB.putMany(valid);
+  // Storico dei valori: aggiunge i giorni che qui mancano
+  const have = new Set(history.map(e => e.day));
+  const newDays = (Array.isArray(data.history) ? data.history : []).filter(e => e?.day && e.v && !have.has(e.day));
+  if (newDays.length) { await DB.putDays(newDays); await loadHistory(); }
   items = await DB.all();
   render();
   toast(`${valid.length} items restored`);
@@ -975,6 +994,7 @@ async function autoImage(item) {
     applyImage(cur, r);
     await DB.put(cur);
     render();
+    priceOne(cur);
   } catch { /* senza rete si riprova dal menu */ }
 }
 
@@ -1078,6 +1098,14 @@ function bindEvents() {
   $('#btn-export').addEventListener('click', exportJSON);
   $('#btn-export-csv').addEventListener('click', exportCSV);
   $('#btn-images').addEventListener('click', findAllImages);
+  $('#btn-prices').addEventListener('click', () => refreshPrices(true));
+  $('#autoprice-toggle').checked = autoPricesOn();
+  $('#autoprice-toggle').addEventListener('change', e => { localStorage.setItem('autoPrices', e.target.checked ? '1' : '0'); if (e.target.checked) refreshPrices(true); });
+  $('#hero').addEventListener('click', () => {
+    if (!$('#hero').classList.contains('clickable')) return;
+    if (valuesHidden()) askReveal(revealForAWhile); else openValue();
+  });
+  $('#val-back').addEventListener('click', () => { valView = 'all'; valSolo = null; renderValue(); });
   const fileHandler = fn => async e => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -1107,11 +1135,13 @@ async function init() {
   bindPrivacy();
   await DB.open();
   items = await DB.all();
+  await loadHistory().catch(() => {});
   hideSplash();
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
   if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   render();
   applyBundledFixes();
+  maybeRefreshPrices();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage?.persist) navigator.storage.persist();
 }

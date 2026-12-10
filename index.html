@@ -67,6 +67,7 @@
           </label>
           <button type="button" class="btn ghost" id="photo-remove" hidden>Remove image</button>
         </div>
+        <section id="item-market" class="item-market" hidden></section>
         <label>Collection
           <select name="type" id="type-select" required></select>
         </label>
@@ -143,6 +144,12 @@
         <button class="btn" id="btn-images">🖼️ Find card images</button>
       </div>
       <p class="hint">Downloads official images for Magic (Scryfall), Pokémon (TCGdex), Yu-Gi-Oh! (YGOPRODeck) and One Piece (OPTCG). Cards with your own photo are skipped. "≈" marks a similar image (same card, maybe a different print).</p>
+      <h3>Market prices</h3>
+      <label class="check"><input type="checkbox" id="autoprice-toggle"> Update card values from Cardmarket every day</label>
+      <div class="menu-actions">
+        <button class="btn" id="btn-prices">💶 Update prices now</button>
+      </div>
+      <p class="hint">Magic (Scryfall) and English Pokémon cards (TCGdex) follow the Cardmarket trend. Yu-Gi-Oh!, One Piece and Japanese cards show market prices for reference but keep your value. A value you type by hand is never overwritten.</p>
       <h3>Data</h3>
       <div class="menu-actions">
         <button class="btn" id="btn-export">⬇️ Export backup (JSON)</button>
@@ -174,6 +181,16 @@
     </div>
   </dialog>
 
+  <!-- Andamento del valore della collezione -->
+  <dialog id="dlg-value">
+    <div class="dlg-head">
+      <button type="button" class="icon-btn" id="val-back" aria-label="Back" hidden>‹</button>
+      <h2 id="val-title">Collection value</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body" id="val-body"></div>
+  </dialog>
+
   <!-- Conferma per mostrare i valori -->
   <dialog id="dlg-reveal" class="small">
     <form method="dialog">
@@ -193,6 +210,7 @@
   <div id="toast" class="toast" hidden></div>
 
   <script src="cardimages.js"></script>
+  <script src="charts.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

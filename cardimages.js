@@ -156,7 +156,97 @@ const CardImages = (() => {
     return null;
   }
 
+  /* ---------- Prezzi di mercato ----------
+     Il riferimento della carta si ricava dall'immagine già trovata (contiene l'id del servizio).
+     market = { at, cm: { trend, avg30, avg7, low } (EUR, Cardmarket), us: { price, label } (USD), auto } */
+  function refOf(item) {
+    const u = item.imageUrl || '';
+    let m;
+    if ((m = u.match(/cards\.scryfall\.io\/[^/]+\/[^/]+\/[0-9a-f]\/[0-9a-f]\/([0-9a-f-]{36})/))) return { src: 'scryfall', id: m[1] };
+    if ((m = u.match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//))) return { src: 'tcgdex', id: `${m[1]}-${m[2]}` };
+    if ((m = u.match(/images\.ygoprodeck\.com\/images\/cards(?:_small)?\/(\d+)\./))) return { src: 'ygo', id: m[1] };
+    if ((m = u.match(/optcgapi\.com\/.*\/([A-Z]{2,4}\d{2}-\d{3}[^/.]*)\.\w+$/))) return { src: 'optcg', id: m[1] };
+    return null;
+  }
+  const num = v => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v));
+  const isFoil = item => /foil|holo/i.test(item.fields?.finish || '');
+  const isJP = item => /^(jp|ja|japanese|giapponese)/i.test(item.fields?.language || '');
+
+  async function prices(list, onProgress = () => {}) {
+    const out = new Map();
+    const withRef = list.map(i => ({ i, r: refOf(i) })).filter(x => x.r);
+    let done = 0;
+    const tick = () => onProgress(++done, withRef.length);
+    const at = Date.now();
+
+    // Magic: Scryfall, fino a 75 carte per richiesta
+    const mg = withRef.filter(x => x.r.src === 'scryfall');
+    for (let k = 0; k < mg.length; k += 75) {
+      const part = mg.slice(k, k + 75);
+      const ids = [...new Set(part.map(x => x.r.id))];
+      const res = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ identifiers: ids.map(id => ({ id })) }) }).then(r => r.ok ? r.json() : null).catch(() => null);
+      await sleep(150);
+      const byId = new Map((res?.data || []).map(c => [c.id, c]));
+      for (const { i, r } of part) {
+        const c = byId.get(r.id); tick();
+        if (!c) continue;
+        const p = c.prices || {}, foil = isFoil(i);
+        const eur = foil ? num(p.eur_foil) ?? num(p.eur) : num(p.eur) ?? num(p.eur_foil);
+        const usd = foil ? num(p.usd_foil) ?? num(p.usd) : num(p.usd) ?? num(p.usd_foil);
+        out.set(i.id, { at, cm: eur != null ? { trend: eur } : null, us: usd != null ? { price: usd, label: 'TCGplayer market' } : null,
+          auto: i.imageExact !== false && eur != null ? eur : null });
+      }
+    }
+
+    // Pokémon: TCGdex (prezzi Cardmarket completi: trend, medie, minimo)
+    for (const { i, r } of withRef.filter(x => x.r.src === 'tcgdex')) {
+      const c = await cached('pc:' + r.id, () => getJSON(`https://api.tcgdex.net/v2/en/cards/${r.id}`, 60)).catch(() => null);
+      tick();
+      const cm = c?.pricing?.cardmarket, tp = c?.pricing?.tcgplayer;
+      if (!cm && !tp) continue;
+      const foil = isFoil(i), h = k => foil ? num(cm?.[k + '-holo']) ?? num(cm?.[k]) : num(cm?.[k]) ?? num(cm?.[k + '-holo']);
+      const tpv = tp && (foil ? (tp['reverse-holofoil'] || tp.holofoil || tp.normal) : (tp.normal || tp.holofoil || tp['reverse-holofoil']));
+      const m = { at, cm: cm ? { trend: h('trend'), avg30: h('avg30'), avg7: h('avg7'), low: h('low') } : null,
+        us: num(tpv?.marketPrice) != null ? { price: num(tpv.marketPrice), label: 'TCGplayer market' } : null };
+      // Le carte giapponesi hanno prezzi diversi dalla versione inglese: non si aggiornano da sole
+      m.auto = !isJP(i) && i.imageExact !== false ? m.cm?.trend ?? null : null;
+      out.set(i.id, m);
+    }
+
+    // Yu-Gi-Oh!: YGOPRODeck, più carte per richiesta
+    const yg = withRef.filter(x => x.r.src === 'ygo');
+    for (let k = 0; k < yg.length; k += 40) {
+      const part = yg.slice(k, k + 40);
+      const res = await getJSON(`https://db.ygoprodeck.com/api/v7/cardinfo.php?id=${[...new Set(part.map(x => x.r.id))].join(',')}`, 300).catch(() => null);
+      const byId = new Map((res?.data || []).map(c => [String(c.id), c]));
+      for (const { i, r } of part) {
+        const c = byId.get(r.id); tick();
+        if (!c) continue;
+        const code = String(i.fields?.number || '').toUpperCase();
+        const set = (c.card_sets || []).filter(s => s.set_code.toUpperCase() === code);
+        const rar = nrm(i.fields?.rarity);
+        const pick = set.find(s => rar && nrm(s.set_rarity) === rar) || set[0];
+        out.set(i.id, { at, cm: num(c.card_prices?.[0]?.cardmarket_price) != null ? { anyPrint: num(c.card_prices[0].cardmarket_price) } : null,
+          us: num(pick?.set_price) ? { price: num(pick.set_price), label: `TCGplayer · ${pick.set_code}` } : null, auto: null });
+      }
+    }
+
+    // One Piece: OPTCG API (prezzo di mercato TCGplayer)
+    for (const { i, r } of withRef.filter(x => x.r.src === 'optcg')) {
+      const code = r.id.slice(0, r.id.indexOf('-') + 4);
+      const list = await cached('op:' + code, () => getJSON(`https://optcgapi.com/api/${code.startsWith('ST') ? 'decks' : 'sets'}/card/${code}/`, 200)).catch(() => null);
+      tick();
+      const arr = Array.isArray(list) ? list : [];
+      const c = arr.find(x => x.card_image === i.imageUrl) || arr.find(x => x.card_image_id === r.id) || arr.find(x => x.card_image_id === code);
+      if (num(c?.market_price) != null) out.set(i.id, { at, cm: null, us: { price: num(c.market_price), label: 'TCGplayer market' }, auto: null });
+    }
+    return out;
+  }
+
   return {
+    prices,
+    refOf,
     supported: item => !!sourceFor(item),
     async find(item) { const fn = sourceFor(item); return fn ? fn(item) : null; },
     hosts: ['cards.scryfall.io', 'assets.tcgdex.net', 'images.ygoprodeck.com', 'optcgapi.com'],

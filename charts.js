@@ -1,0 +1,410 @@
+'use strict';
+
+/* ===================== Storico dei valori e grafici =====================
+   Ogni giorno l'app salva una "fotografia" dei valori: { day: 'yyyy-mm-dd', v: { id: [valore per copia, copie] } }.
+   Le curve (totale, per collezione, per gioco, per singola carta) si ricavano da queste fotografie.
+   Usa le funzioni e lo stato di app.js (items, money, inPortfolio, colorKey…). */
+
+let history = [];            // fotografie giornaliere, in ordine di data
+let snapTimer = null;
+
+const RANGES = { '1W': 7, '1M': 30, '3M': 90, '1Y': 365, 'All': Infinity };
+let rangeKey = localStorage.getItem('range') || '1M';
+
+// Colori delle collezioni nei grafici (controllati per il daltonismo, in quest'ordine)
+const CATS = [
+  { k: 'carte', color: '#338ced' },
+  { k: 'musica', color: '#e76624' },
+  { k: 'libri', color: '#00a888' },
+  { k: 'fumetti', color: '#d28e05' },
+  { k: 'manga', color: '#e24d8b' },
+  { k: 'giochi', color: '#0aac23' },
+  { k: 'film', color: '#9887ef' },
+];
+const GAME_COLORS = { magic: '#ff8a3d', pokemon: '#ffcb05', yugioh: '#b06cff', onepiece: '#ff4d5e', digimon: '#3d9bff', hp: '#e3b04b', carte: '#8b92a6' };
+
+const dayNum = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+const shortDay = d => `${d.slice(5, 7)}/${d.slice(8, 10)}`;
+const longDay = d => d.replace(/-/g, '/');
+const counted = i => !i.sold && !i.wishlist && i.value != null && i.value !== '' && !isNaN(Number(i.value));
+
+/* ---------- Fotografie giornaliere ---------- */
+
+async function loadHistory() {
+  history = (await DB.allHistory()).sort((a, b) => a.day.localeCompare(b.day));
+}
+
+function snapshotNow() {
+  const v = {};
+  for (const i of items) if (counted(i)) v[i.id] = [Math.round(Number(i.value) * 100) / 100, Number(i.quantity) || 1];
+  const e = { day: today(), v };
+  if (history.length && history[history.length - 1].day === e.day) history[history.length - 1] = e;
+  else history.push(e);
+  return e;
+}
+// Salva la fotografia di oggi poco dopo ogni modifica
+function scheduleSnapshot() {
+  if (!items.length) return;
+  const e = snapshotNow();          // subito in memoria, così curve e totali coincidono
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => DB.putDay(e).catch(() => {}), 800);
+}
+
+function inRange(key = rangeKey) {
+  const n = RANGES[key];
+  if (!isFinite(n)) return history;
+  const from = dayNum(today()) - n;
+  // tiene anche l'ultima fotografia prima dell'intervallo, così la curva parte dal bordo
+  const idx = history.findIndex(e => dayNum(e.day) >= from);
+  if (idx < 0) return history.slice(-1);
+  return history.slice(Math.max(0, idx - 1));
+}
+
+// Totale di ogni giorno per gli oggetti che soddisfano `pred` (con i dati attuali dell'oggetto)
+function seriesFor(days, pred) {
+  const byId = new Map(items.map(i => [i.id, i]));
+  return days.map(e => {
+    let s = 0;
+    for (const id in e.v) { const it = byId.get(id); if (it && pred(it)) s += e.v[id][0] * e.v[id][1]; }
+    return Math.round(s * 100) / 100;
+  });
+}
+
+function deltaHTML(a, b, label) {
+  if (a == null || b == null || !isFinite(a) || !isFinite(b)) return '';
+  const d = b - a, pct = a ? Math.abs(d / a * 100).toFixed(1) : null;
+  const cls = d > 0.004 ? 'pos' : d < -0.004 ? 'neg' : 'flat';
+  const arrow = cls === 'pos' ? '▲' : cls === 'neg' ? '▼' : '•';
+  return `<span class="delta ${cls}"><span class="money">${arrow} ${moneyText(Math.abs(d))}${pct != null ? ` (${d >= 0 ? '+' : '−'}${pct}%)` : ''}</span> <span class="dl">· ${esc(label)}</span></span>`;
+}
+const rangeLabel = (days, key = rangeKey) => {
+  if (days.length && isFinite(RANGES[key]) && dayNum(days[0].day) >= dayNum(today()) - RANGES[key]) return `since ${longDay(days[0].day)}`;
+  return { '1W': 'last 7 days', '1M': 'last 30 days', '3M': 'last 3 months', '1Y': 'last year', 'All': days.length ? `since ${longDay(days[0].day)}` : '' }[key];
+};
+
+/* ---------- Disegno ---------- */
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function niceTicks(lo, hi, n = 3) {
+  if (hi - lo < 1e-9) { const p = Math.max(1, Math.abs(hi) * 0.1); lo -= p; hi += p; }
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step;
+  const t = [];
+  for (let v = a; v <= b + step / 2; v += step) t.push(Math.round(v * 100) / 100);
+  return t;
+}
+const axisMoney = v => (Math.abs(v) >= 1000 ? `€${+(v / 1000).toFixed(1)}k` : `€${+v.toFixed(v < 10 && v % 1 ? 2 : 0)}`);
+
+/* Grafico a linee con mirino al tocco.
+   opts: { days, series: [{ vals, color, width, area, label, name }], height, zero, endLabels } */
+function drawChart(host, opts) {
+  host.innerHTML = '';
+  const { days, series } = opts;
+  const W = Math.max(240, host.clientWidth || 320), H = opts.height || 200;
+  const endLabels = opts.endLabels && series.some(s => s.label);
+  const L = 44, R = endLabels ? 66 : 10, T = 10, B = 22;
+  const svg = svgEl('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'chart' }, host);
+  const all = series.flatMap(s => s.vals).filter(v => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (opts.zero) lo = Math.min(0, lo);
+  const ticks = niceTicks(lo, hi);
+  lo = ticks[0]; hi = ticks[ticks.length - 1];
+  const xs = days.map(e => dayNum(e.day)), x0 = xs[0], x1 = xs[xs.length - 1];
+  const x = k => (x1 === x0 ? (L + W - R) / 2 : L + (xs[k] - x0) / (x1 - x0) * (W - L - R));
+  const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+
+  for (const t of ticks) {
+    svgEl('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), class: 'grid' }, svg);
+    svgEl('text', { x: L - 6, y: y(t) + 4, 'text-anchor': 'end', class: 'tick' }, svg).textContent = axisMoney(t);
+  }
+  const xl = days.length > 2 ? [0, Math.floor((days.length - 1) / 2), days.length - 1] : days.map((_, k) => k);
+  [...new Set(xl)].forEach((k, j, arr) => {
+    const anchor = arr.length === 1 ? 'middle' : j === 0 ? 'start' : j === arr.length - 1 ? 'end' : 'middle';
+    svgEl('text', { x: x(k), y: H - 5, 'text-anchor': anchor, class: 'tick' }, svg).textContent = shortDay(days[k].day);
+  });
+
+  const path = vals => vals.map((v, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  series.forEach((s, j) => {
+    if (s.area && days.length > 1) {
+      const id = 'ga' + Math.random().toString(36).slice(2, 8);
+      const gr = svgEl('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 }, svgEl('defs', {}, svg));
+      svgEl('stop', { offset: 0, 'stop-color': s.color, 'stop-opacity': 0.35 }, gr);
+      svgEl('stop', { offset: 1, 'stop-color': s.color, 'stop-opacity': 0 }, gr);
+      svgEl('path', { d: `${path(s.vals)}L${x(days.length - 1)},${y(lo)}L${x(0)},${y(lo)}Z`, fill: `url(#${id})` }, svg);
+    }
+    if (days.length > 1) svgEl('path', { d: path(s.vals), fill: 'none', stroke: s.color, 'stroke-width': s.width || 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    else svgEl('circle', { cx: x(0), cy: y(s.vals[0]), r: 4, fill: s.color }, svg);
+  });
+
+  // Nomi alla fine delle linee: solo dove c'è spazio (le altre si leggono nell'elenco sotto)
+  if (endLabels) {
+    const taken = [];
+    (opts.labelOrder || series).forEach(s => {
+      if (!s.label) return;
+      const v = s.vals[s.vals.length - 1], yy = y(v);
+      if (taken.some(t => Math.abs(t - yy) < 13) || yy > H - B - 2 && taken.length) return;
+      taken.push(yy);
+      svgEl('circle', { cx: x(days.length - 1), cy: yy, r: 3.5, fill: s.color, class: 'end-dot' }, svg);
+      svgEl('text', { x: W - R + 8, y: yy + 4, class: 'end-label' + (s.strong ? ' strong' : '') }, svg).textContent = s.label;
+    });
+  }
+
+  // Mirino: trascina il dito sul grafico per leggere data e valori
+  const cross = svgEl('line', { y1: T, y2: H - B, class: 'cross', visibility: 'hidden' }, svg);
+  const dots = series.map(s => svgEl('circle', { r: 4.5, fill: s.color, class: 'cross-dot', visibility: 'hidden' }, svg));
+  const tip = document.createElement('div');
+  tip.className = 'chart-tip';
+  tip.hidden = true;
+  host.appendChild(tip);
+  const hit = svgEl('rect', { x: L, y: 0, width: W - L - R, height: H, fill: 'transparent' }, svg);
+  const show = ev => {
+    const r = svg.getBoundingClientRect();
+    const px = (ev.clientX - r.left) * (W / r.width);
+    let k = 0, best = Infinity;
+    days.forEach((_, i) => { const d = Math.abs(x(i) - px); if (d < best) { best = d; k = i; } });
+    cross.setAttribute('x1', x(k)); cross.setAttribute('x2', x(k)); cross.setAttribute('visibility', 'visible');
+    series.forEach((s, j) => { dots[j].setAttribute('cx', x(k)); dots[j].setAttribute('cy', y(s.vals[k])); dots[j].setAttribute('visibility', 'visible'); });
+    const rows = series.filter(s => s.name).map(s => `<div><i style="background:${s.color}"></i>${esc(s.name)} <b class="money">${moneyText(s.vals[k])}</b></div>`).join('');
+    tip.innerHTML = `<div class="tip-day">${longDay(days[k].day)}</div>${rows}`;
+    tip.hidden = false;
+    const tw = tip.offsetWidth, left = Math.min(Math.max(x(k) - tw / 2, 0), W - tw);
+    tip.style.left = `${left}px`;
+  };
+  const hide = () => { cross.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); tip.hidden = true; };
+  hit.addEventListener('pointerdown', show);
+  hit.addEventListener('pointermove', show);
+  hit.addEventListener('pointerleave', hide);
+  hit.addEventListener('pointercancel', hide);
+}
+
+function sparkSVG(vals, color, w = 46, h = 20) {
+  if (vals.length < 2) return `<svg class="spark" width="${w}" height="${h}"></svg>`;
+  const a = Math.min(...vals), b = Math.max(...vals);
+  const d = vals.map((v, k) => `${k ? 'L' : 'M'}${(k * w / (vals.length - 1)).toFixed(1)},${(h - 2 - (b > a ? (v - a) / (b - a) : 0.5) * (h - 4)).toFixed(1)}`).join('');
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+
+const rangeChips = () => `<div class="ranges">${Object.keys(RANGES).map(k => `<button type="button" class="rng${k === rangeKey ? ' on' : ''}" data-range="${k}">${k}</button>`).join('')}</div>`;
+function bindRanges(root, redraw) {
+  root.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => {
+    rangeKey = b.dataset.range;
+    localStorage.setItem('range', rangeKey);
+    redraw();
+  }));
+}
+
+/* ---------- Home: curva in trasparenza dietro il valore ---------- */
+
+function heroTrend(list) {
+  const ids = new Set(list.map(i => i.id));
+  const days = inRange('1M');
+  if (days.length < 2) return { svg: '', delta: '' };
+  const vals = seriesFor(days, i => ids.has(i.id));
+  const W = 360, H = 120, a = Math.min(...vals), b = Math.max(...vals);
+  const xs = days.map(e => dayNum(e.day)), x0 = xs[0], x1 = xs[xs.length - 1];
+  const pts = vals.map((v, k) => [((xs[k] - x0) / (x1 - x0 || 1)) * W, H - 8 - (b > a ? (v - a) / (b - a) : 0.5) * (H * 0.75)]);
+  const d = pts.map((p, k) => `${k ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+  const svg = `<svg class="hero-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${d}L${W},${H}L0,${H}Z" class="area"/><path d="${d}" class="line" vector-effect="non-scaling-stroke"/></svg>`;
+  return { svg, delta: deltaHTML(vals[0], vals[vals.length - 1], rangeLabel(days, '1M')) };
+}
+
+/* ---------- Scheda "Collection value" ---------- */
+
+let valView = 'all';     // 'all' = collezioni, 'carte' = giochi di carte
+let valSolo = null;      // gruppo mostrato da solo nel grafico
+
+function valueGroups(scope) {
+  if (valView === 'carte') {
+    const keys = [...new Set(scope.filter(i => i.type === 'carte').map(colorKey))]
+      .sort((a, b) => gameRank(scope.find(i => colorKey(i) === a)) - gameRank(scope.find(i => colorKey(i) === b)));
+    return keys.map(k => {
+      const any = scope.find(i => colorKey(i) === k);
+      const icon = typeof GAME_ICONS !== 'undefined' && GAME_ICONS[k] ? GAME_ICONS[k] + ' ' : '🃏 ';
+      return { k, name: icon + (k === 'carte' ? 'Other cards' : gameName(any)), short: gameName(any), color: GAME_COLORS[k] || GAME_COLORS.carte, pred: i => i.type === 'carte' && colorKey(i) === k };
+    });
+  }
+  return CATS.filter(c => scope.some(i => i.type === c.k)).map(c => ({
+    k: c.k, name: `${TYPES[c.k].icon} ${c.k === 'carte' ? 'Trading cards' : TYPES[c.k].label}`,
+    short: c.k === 'carte' ? 'Cards' : TYPES[c.k].label.replace(' & music', ''), color: c.color, pred: i => i.type === c.k, drill: c.k === 'carte',
+  }));
+}
+
+function openValue() {
+  valView = 'all'; valSolo = null;
+  snapshotNow();
+  $('#dlg-value').showModal();
+  renderValue();
+}
+
+function renderValue() {
+  const body = $('#val-body');
+  const scope = items.filter(inPortfolio).filter(counted);
+  const inScope = new Set(scope.map(i => i.id));
+  const groups = valueGroups(scope);
+  if (valSolo && !groups.some(g => g.k === valSolo)) valSolo = null;
+  const days = inRange();
+  const base = valView === 'carte' ? (i => inScope.has(i.id) && i.type === 'carte') : (i => inScope.has(i.id));
+  const total = seriesFor(days, base);
+  const gs = groups.map(g => ({ ...g, vals: seriesFor(days, i => base(i) && g.pred(i)) }));
+  const solo = gs.find(g => g.k === valSolo);
+  const shown = solo ? solo.vals : total;
+  const where = currentPortfolio === 'tutti' ? 'All portfolios' : pfName(currentPortfolio);
+
+  $('#val-title').textContent = valView === 'carte' ? 'Trading cards' : 'Collection value';
+  $('#val-back').hidden = valView !== 'carte';
+  body.innerHTML = `
+    <div class="val-head" data-reveal>
+      <div class="hint">${esc(solo ? solo.name : where)}</div>
+      <div class="val-big money">${moneyText(shown[shown.length - 1] || 0)}</div>
+      ${days.length > 1 ? deltaHTML(shown[0], shown[shown.length - 1], rangeLabel(days)) : ''}
+    </div>
+    ${rangeChips()}
+    <div class="chart-box money" data-reveal id="val-chart"></div>
+    ${days.length < 2 ? '<p class="hint">The history starts today: the app saves the value every day, so the curves fill in as days go by.</p>' : ''}
+    <div class="val-list">${gs.map(g => {
+      const a = g.vals[0], b = g.vals[g.vals.length - 1], d = a ? (b / a - 1) * 100 : 0;
+      return `<div class="vrow${valSolo === g.k ? ' on' : ''}" data-k="${g.k}" role="button" tabindex="0">
+        <span class="vn">${esc(g.name)}</span>
+        ${g.drill ? `<button type="button" class="drill" data-drill="${g.k}" aria-label="Open trading cards">›</button>` : ''}
+        ${sparkSVG(g.vals, g.color, 40)}
+        <span class="vp money">${moneyText(b || 0)}</span>
+        <span class="vd ${d > 0.05 ? 'pos' : d < -0.05 ? 'neg' : 'flat'}">${days.length > 1 ? `${d > 0.05 ? '▲' : d < -0.05 ? '▼' : '•'} ${Math.abs(d).toFixed(1)}%` : ''}</span>
+      </div>`;
+    }).join('')}</div>
+    <p class="hint">${solo ? 'Tap the row again to see all collections.' : 'Thick line = total. Tap a row to see only that collection.'}</p>`;
+
+  const totalS = { vals: total, color: '#eef0f6', width: 3, label: 'Total', name: 'Total', strong: true };
+  const groupS = gs.map(g => ({ vals: g.vals, color: g.color, label: g.short, name: g.short }));
+  const lastOf = s => s.vals[s.vals.length - 1] || 0;
+  drawChart($('#val-chart'), solo
+    ? { days, series: [{ vals: solo.vals, color: solo.color, width: 2.4, area: true, name: solo.short }], height: 220 }
+    : gs.length === 1   // una sola collezione: coincide con il totale
+      ? { days, series: [totalS], height: 220, endLabels: true }
+      : { days, series: [...groupS, totalS], labelOrder: [totalS, ...[...groupS].sort((p, q) => lastOf(q) - lastOf(p))], height: 220, zero: true, endLabels: true });
+
+  bindRanges(body, renderValue);
+  body.querySelectorAll('.vrow').forEach(r => r.addEventListener('click', e => {
+    if (e.target.closest('[data-drill]')) { valView = 'carte'; valSolo = null; renderValue(); return; }
+    valSolo = valSolo === r.dataset.k ? null : r.dataset.k;
+    renderValue();
+  }));
+}
+
+/* ---------- Scheda della singola carta: andamento e prezzi di mercato ---------- */
+
+function renderItemMarket(item) {
+  const box = $('#item-market');
+  if (!item) { box.hidden = true; box.innerHTML = ''; return; }
+  const days = inRange().filter(e => e.v[item.id]);
+  const vals = days.map(e => e.v[item.id][0]);
+  const m = item.market;
+  const isCard = item.type === 'carte';
+  if (!vals.length && !m && !isCard) { box.hidden = true; return; }
+  box.hidden = false;
+  const cur = item.value != null && item.value !== '' ? Number(item.value) : null;
+  const usd = v => `<span class="money">$${Number(v).toFixed(2)}</span>`;
+  const rows = [];
+  if (m?.cm?.trend != null) rows.push(['Cardmarket trend', 'Europe · price trend', money(m.cm.trend)]);
+  if (m?.cm?.avg30 != null) rows.push(['Cardmarket 30-day average', '', money(m.cm.avg30)]);
+  if (m?.cm?.avg7 != null) rows.push(['Cardmarket 7-day average', '', money(m.cm.avg7)]);
+  if (m?.cm?.low != null) rows.push(['Cardmarket lowest listing', '', money(m.cm.low)]);
+  if (m?.cm?.anyPrint != null) rows.push(['Cardmarket', 'cheapest print of this card', money(m.cm.anyPrint)]);
+  if (m?.us) rows.push([m.us.label, 'USA · in dollars', usd(m.us.price)]);
+  if (isCard) {
+    rows.push(['CardTrader Zero', 'with the Supabase connection', '<span class="soon">soon</span>']);
+    rows.push(['eBay sold', 'needs an eBay developer key', '<span class="soon">later</span>']);
+  }
+  const jp = /^(jp|ja|japanese)/i.test(item.fields?.language || '');
+  const notes = [];
+  if (m?.at) notes.push(`Market prices updated ${longDay(new Date(m.at).toISOString().slice(0, 10))}.`);
+  if (m && jp) notes.push('Prices are for the English print of this card.');
+  if (m?.auto != null) notes.push(item.valueManual ? 'You set this value by hand: clear it to follow Cardmarket again.' : 'The value follows the Cardmarket trend every day.');
+  if (isCard && !m) notes.push(item.imageUrl ? 'No market prices yet: use "Update prices" in the menu.' : 'Market prices need the card to be recognised (automatic image).');
+
+  box.innerHTML = `
+    <div class="mk-head" data-reveal>
+      <div class="hint">Value per copy</div>
+      <div class="val-big money">${cur != null ? moneyText(cur) : '—'}</div>
+      ${vals.length > 1 ? deltaHTML(vals[0], vals[vals.length - 1], rangeLabel(days)) : ''}
+    </div>
+    ${vals.length ? `${rangeChips()}<div class="chart-box money" data-reveal id="item-chart"></div>` : ''}
+    ${vals.length === 1 ? '<p class="hint">The history starts today and grows every day.</p>' : ''}
+    ${rows.length ? `<div class="mk-list">${rows.map(r => `<div class="mk-row"><span>${esc(r[0])}${r[1] ? `<small>${esc(r[1])}</small>` : ''}</span><b>${r[2]}</b></div>`).join('')}</div>` : ''}
+    ${notes.length ? `<p class="hint">${notes.map(esc).join(' ')}</p>` : ''}`;
+  if (vals.length) {
+    // il dialogo deve essere visibile per misurare la larghezza
+    requestAnimationFrame(() => drawChart($('#item-chart'), { days, series: [{ vals, color: '#8b7cff', width: 2.2, area: true, name: 'Value' }], height: 170 }));
+    bindRanges(box, () => renderItemMarket(items.find(i => i.id === item.id) || item));
+  }
+}
+
+/* ---------- Aggiornamento giornaliero dei prezzi ---------- */
+
+let priceJob = false;
+const autoPricesOn = () => localStorage.getItem('autoPrices') !== '0';
+
+function applyMarket(it, m) {
+  it.market = m;
+  if (autoPricesOn() && m.auto > 0 && !it.valueManual) {
+    const v = Math.round(m.auto * 100) / 100, cur = Number(it.value) || 0;
+    // Un salto enorme di solito vuol dire che il mercato si riferisce a un'altra variante: meglio non toccare
+    if (cur > 0 && (v / cur > 4 || v / cur < 0.25)) return false;
+    if (Number(it.value) !== v) { it.value = v; return true; }
+  }
+  return false;
+}
+
+async function refreshPrices(manual = false) {
+  if (priceJob) return;
+  const list = items.filter(i => i.type === 'carte' && i.imageUrl && !i.sold);
+  if (!list.length) { if (manual) toast('No recognised cards to price yet'); return; }
+  priceJob = true;
+  const btn = $('#btn-prices');
+  try {
+    const res = await CardImages.prices(list, (d, n) => { if (btn) btn.textContent = `💶 Updating prices… ${d}/${n}`; });
+    let changed = 0;
+    const touched = [];
+    for (const it of list) {
+      const m = res.get(it.id);
+      if (!m) continue;
+      if (applyMarket(it, m)) changed++;
+      touched.push(it);
+    }
+    if (touched.length) await DB.putMany(touched);
+    localStorage.setItem('pricesAt', String(Date.now()));
+    render();
+    if (manual || changed) toast(`Prices updated: ${touched.length} cards${changed ? `, ${changed} values changed` : ''}`);
+  } catch {
+    if (manual) toast('Could not update prices: check your connection');
+  } finally {
+    priceJob = false;
+    if (btn) btn.textContent = '💶 Update prices now';
+  }
+}
+
+// Una volta al giorno, in sottofondo
+function maybeRefreshPrices() {
+  const last = Number(localStorage.getItem('pricesAt')) || 0;
+  if (navigator.onLine !== false && Date.now() - last > 20 * 3600e3) refreshPrices(false);
+}
+
+async function priceOne(item) {
+  try {
+    const res = await CardImages.prices([item]);
+    const m = res.get(item.id);
+    const cur = items.find(i => i.id === item.id);
+    if (!m || !cur) return;
+    applyMarket(cur, m);
+    await DB.put(cur);
+    render();
+  } catch { /* senza rete: ci pensa l'aggiornamento giornaliero */ }
+}
