@@ -1151,7 +1151,20 @@ async function init() {
   render();
   applyBundledFixes();
   maybeRefreshPrices();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      // Quando torni nell'app controlla se c'è una versione nuova
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // Versione nuova installata: ricarica da sola (una volta), così non serve chiudere l'app
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded || document.querySelector('dialog[open]')) return;
+      reloaded = true;
+      location.reload();
+    });
+  }
   if (navigator.storage?.persist) navigator.storage.persist();
 }
 
