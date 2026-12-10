@@ -192,7 +192,8 @@ const Decks = (() => {
         <span class="t"><span class="n">${esc(front(r.c.name))}</span>
           <span class="s">${pips(r.c.ci)} ${r.inid} of your cards in its colors${r.e ? ` · ${r.e.decks.toLocaleString('en')} decks on EDHREC` : ''}</span></span>
         <span class="score">${r.e ? `${score(r)} picks` : '…'}</span></button>`).join('') || '<p class="hint">No legendary creatures in your collection yet.</p>'}
-      <p class="hint">"Picks": cards EDHREC players use with that commander that you already own.</p>`;
+      <p class="hint">"Picks": cards EDHREC players use with that commander that you already own.</p>
+      <div class="dh3">Combos</div><div class="dbox" id="combo-box"><button class="btn" data-combos="mine">🔎 Find combos in your collection</button></div>`;
     const todo = rows.filter(r => !r.e);
     for (const r of todo) {
       try { await edhrec(r.c.name); } catch { edhMem.set(edhSlug(r.c.name), { decks: 0, tags: [], recs: [] }); }
@@ -402,6 +403,7 @@ const Decks = (() => {
         return `<div class="crow${own >= qty || isBasic(c) ? '' : ' miss'}"><img src="${esc(c.img)}" alt="" loading="lazy" data-big="${esc(c.big)}">
           <span class="t">${esc(c.name)}<small>${isBasic(c) ? 'basic land' : own >= qty ? `owned${own > qty ? ` (${own})` : ''}` : own ? `own ${own} of ${qty} · ${eur(c.eur)}` : `to buy · ${eur(c.eur)}`}</small></span>
           <span class="qty"><button data-dec="${esc(c.name)}">−</button><b>${qty}</b><button data-inc="${esc(c.name)}">＋</button></span></div>`; }).join('')}</div>`).join('')}
+      <div class="dh3">Combos</div><div class="dbox" id="combo-box"><button class="btn" data-combos="${d.id}">🔎 Find combos in this deck</button></div>
       <div class="dacts"><button class="btn" data-rename="${d.id}">✎ Rename</button><button class="btn danger" data-deldeck="${d.id}">🗑 Delete deck</button></div>`;
   }
 
@@ -458,6 +460,56 @@ const Decks = (() => {
     try { await navigator.clipboard.writeText(v); toast('List copied'); } catch { $(id).select(); document.execCommand('copy'); toast('List copied'); }
   }
 
+  /* ---------- Combo (Commander Spellbook, tramite la funzione Supabase "spellbook") ---------- */
+  const comboMem = new Map();
+  async function findCombos(names, commanders = []) {
+    const key = JSON.stringify([names.slice().sort(), commanders]);
+    if (comboMem.has(key)) return comboMem.get(key);
+    if (!Sync.user()) throw new Error('Sign in to Sync (menu) to look up combos');
+    const r = await fetch(`${SUPA_URL}/functions/v1/spellbook`, { method: 'POST',
+      headers: { Authorization: `Bearer ${await Sync.token()}`, apikey: SUPA_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ main: names.map(card => ({ card, quantity: 1 })), commanders: commanders.map(card => ({ card, quantity: 1 })) }) });
+    if (r.status === 404) throw new Error('The "spellbook" function is not installed on Supabase yet');
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(j?.error === 'forbidden' ? 'This MAGPIE account is not the one in MAGPIE_OWNER' : `${r.status} ${j?.error || ''}`);
+    comboMem.set(key, j.results);
+    return j.results;
+  }
+  function comboHTML(res, has) {
+    const full = res.included || [];
+    const near = (res.almostIncluded || []).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+    const one = v => {
+      const cards = v.uses.map(u => u.card.name);
+      const missing = cards.filter(n => !has(n));
+      const prod = (v.produces || []).map(x => x.feature?.name).filter(Boolean).slice(0, 3);
+      return `<details class="combo"><summary>
+          <span class="cc">${cards.map(n => `<span class="${has(n) ? 'have' : 'need'}">${has(n) ? '✓' : '＋'} ${esc(n)}</span>`).join('')}</span>
+          <span class="cp">${prod.map(esc).join(' · ')}</span></summary>
+        ${missing.length ? `<div class="cneed">Missing: ${missing.map(n => `<button class="linkb" data-wishname="${esc(n)}">♡ ${esc(n)}</button>`).join(' ')}</div>` : ''}
+        <pre>${esc(v.description || '')}</pre>${v.notablePrerequisites ? `<p class="hint">Needs: ${esc(v.notablePrerequisites)}</p>` : ''}</details>`;
+    };
+    return `<div class="drow-h"><b>${full.length} complete · ${near.length} one card away</b><span>Commander Spellbook</span></div>
+      ${full.map(one).join('')}${near.slice(0, 25).map(one).join('')}
+      ${!full.length && !near.length ? '<p class="hint">No known combos with these cards.</p>' : ''}
+      ${near.length > 25 ? `<p class="hint">+ ${near.length - 25} more, less popular.</p>` : ''}
+      <p class="hint">Tap a combo to read how it works. "＋" marks the card you need.</p>`;
+  }
+  async function showCombos(which, btn) {
+    btn.disabled = true; btn.textContent = 'Looking up combos…';
+    try {
+      let names, cmds = [], has;
+      if (which === 'mine') { names = [...mine.values()].map(m => front(m.c.name)); has = n => !!owned(n); }
+      else {
+        const d = decks.find(x => x.id === which);
+        names = d.cards.filter(x => !isBasic(x.c)).map(x => front(x.c.name));
+        if (d.commander) cmds = [front(d.commander.name)];
+        const set = new Set([...names, ...cmds].map(n => n.toLowerCase()));
+        has = n => set.has(nkey(n));
+      }
+      $('#combo-box').innerHTML = comboHTML(await findCombos(names, cmds), has);
+    } catch (e) { btn.disabled = false; btn.textContent = '🔎 Try again'; toast('⚠️ ' + e.message, 5000); }
+  }
+
   /* ---------- Wishlist ---------- */
   function wishItem(c) {
     const now = Date.now();
@@ -473,7 +525,7 @@ const Decks = (() => {
     items.push(...add); await DB.putMany(add); render();
     return add.length;
   }
-  async function toggleWishName(name) {
+  async function toggleWishName(name, redraw = true) {
     const have = inWish(name);
     if (have.length) {
       for (const i of have) { await DB.delete(i.id); Sync.markDeleted(i.id); }
@@ -483,7 +535,7 @@ const Decks = (() => {
       const [c] = await cardsByName([name]);
       if (c && await wishCards([c])) toast(`${front(name)} added to the wishlist`);
     }
-    rerender();
+    if (redraw) rerender();
   }
 
   /* ---------- Eventi ---------- */
@@ -506,7 +558,10 @@ const Decks = (() => {
       if (ds.pair) { pairSel[tab] = ds.pair; renderFormatHome(tab); return; }
       if (ds.cards) { go('pair', { f: tab, p: ds.cards }); return; }
       if (ds.deck) { go('deck', ds.deck); return; }
-      if (ds.wishname) { toggleWishName(ds.wishname); return; }
+      if (ds.wishname) {
+        if (b.closest('#combo-box')) { await toggleWishName(ds.wishname, false); b.textContent = (inWish(ds.wishname).length ? '♥ ' : '♡ ') + front(ds.wishname); return; }
+        toggleWishName(ds.wishname); return;
+      }
       if (ds.build) { b.disabled = true; b.textContent = 'Building…'; try { await buildCommander(ds.build); } catch (err) { toast('⚠️ ' + err.message); rerender(); } return; }
       if (ds.wishmiss) {
         const ee = await edhrec(ds.wishmiss);
@@ -540,6 +595,7 @@ const Decks = (() => {
         saveDecks(); rerender(); return;
       }
       if (ds.rename) { const d = deck(ds.rename); const n = prompt('Deck name', d.name); if (n && n.trim()) { d.name = n.trim(); saveDecks(); rerender(); } return; }
+      if (ds.combos) { showCombos(ds.combos, b); return; }
       if (ds.deldeck) { const d = deck(ds.deldeck); if (confirm(`Delete the deck "${d.name}"?`)) { decks = decks.filter(x => x !== d); saveDecks(); back(); } }
     });
   }

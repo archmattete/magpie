@@ -439,3 +439,14 @@ dialog.full .dlg-head h2 { flex: 1; white-space: nowrap; overflow: hidden; text-
 .issues { font-size: .78rem; color: var(--accent); margin-top: 6px; display: flex; flex-direction: column; gap: 3px; }
 .ok { font-size: .8rem; color: var(--good); margin-top: 6px; }
 #dexp-arena, #dexp-plain { font: .8rem/1.4 ui-monospace, monospace; }
+.combo { border-top: 1px solid var(--line); padding: 8px 0; }
+.combo summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.combo summary::-webkit-details-marker { display: none; }
+.combo .cc { display: flex; flex-wrap: wrap; gap: 4px; }
+.combo .cc span { font-size: .76rem; padding: 3px 8px; border-radius: 8px; background: var(--card2); }
+.combo .cc .have { color: var(--good); } .combo .cc .need { color: var(--accent); border: 1px dashed var(--accent); }
+.combo .cp { font-size: .74rem; color: var(--muted); }
+.combo pre { white-space: pre-wrap; font: .78rem/1.45 system-ui, sans-serif; color: var(--ink); background: var(--card2); border-radius: 10px; padding: 9px; margin: 8px 0 0; }
+.combo .cneed { margin-top: 6px; font-size: .78rem; color: var(--muted); }
+.linkb { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 3px 8px; font: inherit; font-size: .76rem; cursor: pointer; }
+#combo-box .btn { width: 100%; }
