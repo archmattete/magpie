@@ -725,7 +725,7 @@ async function applyAdd(data) {
   return add.length;
 }
 
-const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json', 'fixes/wishlist-pokemon-1.json'];
+const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json', 'fixes/wishlist-pokemon-1.json', 'fixes/wishlist-pokemon-images-1.json'];
 async function applyBundledFixes() {
   for (const f of FIXES) {
     const key = 'fix:' + f;

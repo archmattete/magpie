@@ -450,3 +450,5 @@ dialog.full .dlg-head h2 { flex: 1; white-space: nowrap; overflow: hidden; text-
 .combo .cneed { margin-top: 6px; font-size: .78rem; color: var(--muted); }
 .linkb { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 3px 8px; font: inherit; font-size: .76rem; cursor: pointer; }
 #combo-box .btn { width: 100%; }
+.sc .noimg, .pc .noimg { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: .72rem; font-weight: 600; color: #9aa0b4; background: repeating-linear-gradient(135deg, #1b1e2a 0 8px, #202434 8px 16px); }
+.pc .noimg { color: #444; background: #f2f2f2; font-size: 11pt; }

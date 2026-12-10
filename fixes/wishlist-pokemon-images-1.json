@@ -1,0 +1,153 @@
+{
+"kind": "patch",
+"title": "Pokémon wishlist images",
+"patches": [
+{
+"id": "wl-pkmn-ecard3-H05",
+"set": {
+"imageUrl": "img/wl/ecard3-H05.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard3-H02",
+"set": {
+"imageUrl": "img/wl/ecard3-H02.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard2-H02",
+"set": {
+"imageUrl": "img/wl/ecard2-H02.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard3-H01",
+"set": {
+"imageUrl": "img/wl/ecard3-H01.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard3-H09",
+"set": {
+"imageUrl": "img/wl/ecard3-H09.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard2-H10",
+"set": {
+"imageUrl": "img/wl/ecard2-H10.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard2-H27",
+"set": {
+"imageUrl": "img/wl/ecard2-H27.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard3-H11",
+"set": {
+"imageUrl": "img/wl/ecard3-H11.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard2-H11",
+"set": {
+"imageUrl": "img/wl/ecard2-H11.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-ecard2-H28",
+"set": {
+"imageUrl": "img/wl/ecard2-H28.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-swsh12.5gg-GG10",
+"set": {
+"imageUrl": "img/wl/swsh12.5gg-GG10.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-charizard-006-unnumbered-promos",
+"set": {
+"imageUrl": "img/wl/x-charizard-006-unnumbered-promos.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-blastoise-009-unnumbered-promos",
+"set": {
+"imageUrl": "img/wl/x-blastoise-009-unnumbered-promos.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-gengar-unnumbered-promos",
+"set": {
+"imageUrl": "img/wl/x-gengar-unnumbered-promos.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-clefairy-028-base-expansion-pack",
+"set": {
+"imageUrl": "img/wl/x-clefairy-028-base-expansion-pack.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-brock-s-onix-095-corocoro-promo",
+"set": {
+"imageUrl": "img/wl/x-brock-s-onix-095-corocoro-promo.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-lance-s-aerodactyl-99-pok-mon-vs",
+"set": {
+"imageUrl": "img/wl/x-lance-s-aerodactyl-99-pok-mon-vs.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-eevee-755-mega-start-deck-100-battle-collection",
+"set": {
+"imageUrl": "img/wl/x-eevee-755-mega-start-deck-100-battle-collection.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-magikarp-080-triplet-beat",
+"set": {
+"imageUrl": "img/wl/x-magikarp-080-triplet-beat.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-magnemite-055-dream-league",
+"set": {
+"imageUrl": "img/wl/x-magnemite-055-dream-league.webp",
+"imageExact": true
+}
+},
+{
+"id": "wl-pkmn-x-tyranitar-v-077-single-strike-master",
+"set": {
+"imageUrl": "img/wl/x-tyranitar-v-077-single-strike-master.webp",
+"imageExact": true
+}
+}
+]
+}

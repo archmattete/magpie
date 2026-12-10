@@ -105,8 +105,9 @@ const SetsView = (() => {
         // TCGdex a volte non indica il simbolo anche se c'è: prova il percorso standard, poi il logo
         icon: s.symbol ? s.symbol + '.png' : `https://assets.tcgdex.net/univ/${s.serie?.id || ''}/${key}/symbol.png`,
         iconAlt: s.logo ? s.logo + '.png' : null,
-        cards: (s.cards || []).filter(c => c.image).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: c.name,
-          img: c.image + '/low.webp', big: c.image + '/high.webp', imgUrl: c.image + '/high.webp', price: null, cur: '',
+        // le carte senza immagine su TCGdex restano: si usa l'immagine della tua carta, se c'è
+        cards: (s.cards || []).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: c.name,
+          img: c.image ? c.image + '/low.webp' : null, big: c.image ? c.image + '/high.webp' : null, imgUrl: c.image ? c.image + '/high.webp' : null, price: null, cur: '',
           main: /^\d+$/.test(c.localId) && Number(c.localId) <= off })),
       };
     }
@@ -163,6 +164,14 @@ const SetsView = (() => {
     if (s.g === 'pokemon') { const a = String(Number(c.cn)); for (const [k, list] of m) if (String(Number(k)) === a && a !== 'NaN') return list; }
     return null;
   }
+  // Immagine del set, altrimenti quella della carta posseduta o in wishlist
+  function imgOf(s, grp, c, big) {
+    const u = big ? c.big : c.img;
+    if (u) return u;
+    const it = (ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish') || []).find(i => i.photo || i.imageUrl);
+    return it ? it.photo || it.imageUrl : '';
+  }
+  const imgTag = (src, name) => src ? `<img src="${esc(src)}" alt="${esc(name)}" loading="lazy">` : `<div class="noimg">${esc(name)}</div>`;
   const qtyOf = list => (list || []).reduce((t, i) => t + (Number(i.quantity) || 1), 0);
 
   function stats(s, grp) {
@@ -267,7 +276,7 @@ const SetsView = (() => {
       const own = ownedIn(s, grp, c), wish = ownedIn(s, grp, c, 'wish');
       const p = pos.get(c.k);
       return `<div class="sc${own ? '' : ' miss'}" data-k="${esc(c.k)}">
-        <img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">
+        ${imgTag(imgOf(s, grp, c), c.name)}
         <span class="n">${esc(c.cn)}</span>
         ${own ? `<span class="q">×${qtyOf(own)}</span>` : `<button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
         ${st.view === 'grid' && st.sort !== 'num' && p ? `<span class="ps">p.${p.page}·${p.slot}</span>` : ''}
@@ -355,6 +364,7 @@ const SetsView = (() => {
     $('#dlg-prt').showModal();
   }
   function openPrint(s, cards, pos) {
+    const grp = G_CACHE?.get(`${s.g}:${s.key}`);
     const pv = $('#print-view');
     const pages = [];
     for (let i = 0; i < cards.length; i += 9) pages.push(cards.slice(i, i + 9));
@@ -362,7 +372,7 @@ const SetsView = (() => {
       <div class="sheet">
         <div class="sh-hd"><b>MAGPIE · ${esc(s.name)} — missing cards</b><span>Sheet ${n + 1} of ${pages.length} · cut along the dashed lines · 63×88 mm</span></div>
         <div class="sh-grid">${pg.map(c => { const p = pos.get(c.k); return `
-          <div class="pc"><img src="${esc(c.big)}" alt=""><span class="wm">PLACEHOLDER</span>
+          <div class="pc">${imgTag(imgOf(s, grp, c, true), c.name).replace(' loading="lazy"', '')}<span class="wm">PLACEHOLDER</span>
             <div class="lb"><b>#${esc(c.cn)} ${esc(c.name)}</b><span>${p ? `p.${p.page} · slot ${p.slot}` : ''}</span></div></div>`; }).join('')}</div>
       </div>`).join('');
     pv.querySelector('.pv-info').textContent = `${cards.length} ${cards.length === 1 ? 'card' : 'cards'} · ${pages.length} ${pages.length === 1 ? 'sheet' : 'sheets'}`;
@@ -426,7 +436,7 @@ const SetsView = (() => {
         const c = s.cards.find(x => x.k === b.dataset.k);
         const own = ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish');
         if (own) openItem(own[0]);
-        else { $('#viewer-img').src = c.big; $('#dlg-viewer').showModal(); }
+        else if (c.big) { $('#viewer-img').src = c.big; $('#dlg-viewer').showModal(); }
       }
     });
     $('#sets-body').addEventListener('change', e => { if (e.target.id === 'sets-var') { st.variants = e.target.checked; renderSet(); } });
