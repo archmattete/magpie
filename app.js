@@ -340,8 +340,7 @@ function render() {
       <div class="info">
         <div class="t">${esc(i.title)}</div>
         <div class="s">${esc(subtitle(i))}</div>
-        <div class="price">${price}</div>
-        ${badges.length ? `<div class="badges">${badges.join('')}</div>` : ''}
+        <div class="price">${price}${badges.join('')}</div>
       </div>
     </button>`;
   }).join('');
