@@ -436,5 +436,5 @@ const SetsView = (() => {
     window.addEventListener('resize', () => { if (!$('#print-view').hidden) fitSheets(); });
   }
 
-  return { open, bind, refFor };
+  return { open, bind, refFor, cj };
 })();

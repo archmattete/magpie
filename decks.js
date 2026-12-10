@@ -1,0 +1,552 @@
+/* ===================== Mazzi Magic: Commander, Standard, Pauper e i tuoi mazzi ===================== */
+// Dati: Scryfall (carte, legalità, prezzi) ed EDHREC (consigli Commander). Nessun servizio a pagamento.
+const Decks = (() => {
+  const FORMATS = { commander: 'Commander', standard: 'Standard', pauper: 'Pauper' };
+  const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
+  const BASIC = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const front = n => String(n || '').split(' // ')[0];
+  const nkey = n => front(n).toLowerCase();
+  const isLand = c => /\bLand\b/.test(c.type || '');
+  const isBasic = c => /Basic Land/.test(c.type || '');
+  const pips = ci => (ci && ci.length ? ci : ['C']).map(c => `<span class="pip ${c}">${c}</span>`).join('');
+  const eur = v => (v == null ? '—' : moneyText(v));
+
+  let decks = JSON.parse(localStorage.getItem('decks') || '[]');
+  const saveDecks = () => { localStorage.setItem('decks', JSON.stringify(decks)); localStorage.setItem('pfAt', String(Date.now())); syncSoon(); };
+
+  /* ---------- Carte Scryfall in forma compatta ---------- */
+  function slim(c) {
+    const f0 = c.card_faces?.[0] || {};
+    const im = c.image_uris || f0.image_uris || {};
+    const p = c.prices || {};
+    return { id: c.id, name: c.name, ci: c.color_identity || [], cmc: c.cmc ?? f0.cmc ?? 0, type: c.type_line || f0.type_line || '',
+      kw: c.keywords || [], text: c.oracle_text || (c.card_faces || []).map(f => f.oracle_text || '').join(' '),
+      leg: { commander: c.legalities?.commander, standard: c.legalities?.standard, pauper: c.legalities?.pauper },
+      rarity: c.rarity, img: im.small, big: im.normal, art: im.art_crop, eur: Number(p.eur || p.eur_foil) || null,
+      set: c.set_name, setc: c.set, cn: c.collector_number,
+      commander: (/Legendary/.test(c.type_line || f0.type_line || '') && /Creature/.test(c.type_line || f0.type_line || '')) || /can be your commander/i.test(c.oracle_text || f0.oracle_text || '') };
+  }
+  const byName = new Map();   // cache di carte cercate per nome
+  async function collection(identifiers) {
+    const out = [];
+    for (let k = 0; k < identifiers.length; k += 75) {
+      const j = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ identifiers: identifiers.slice(k, k + 75) }) }).then(r => r.ok ? r.json() : null).catch(() => null);
+      out.push(...(j?.data || []).map(slim));
+      if (k + 75 < identifiers.length) await sleep(120);
+    }
+    return out;
+  }
+  async function cardsByName(names) {
+    const need = [...new Set(names.map(front))].filter(n => !byName.has(n.toLowerCase()));
+    if (need.length) for (const c of await collection(need.map(name => ({ name })))) byName.set(nkey(c.name), c);
+    return names.map(n => byName.get(nkey(n))).filter(Boolean);
+  }
+
+  /* ---------- La tua collezione Magic ---------- */
+  let mine = null;   // Map nome → { c, qty, items }
+  async function loadMine(force) {
+    if (mine && !force) return mine;
+    const own = items.filter(i => i.type === 'carte' && colorKey(i) === 'magic' && !i.wishlist && !i.sold && CardImages.refOf(i)?.src === 'scryfall');
+    const cacheKey = 'magicCards';
+    const cached = JSON.parse(localStorage.getItem(cacheKey) || '{}');
+    const fresh = Date.now() - (cached.at || 0) < 7 * 864e5;
+    const have = new Map(fresh ? (cached.cards || []).map(c => [c.id, c]) : []);
+    const ids = [...new Set(own.map(i => CardImages.refOf(i).id))];
+    const missing = ids.filter(id => !have.has(id));
+    if (missing.length) for (const c of await collection(missing.map(id => ({ id })))) have.set(c.id, c);
+    localStorage.setItem(cacheKey, JSON.stringify({ at: fresh ? cached.at : Date.now(), cards: [...have.values()].filter(c => ids.includes(c.id)) }));
+    mine = new Map();
+    for (const i of own) {
+      const c = have.get(CardImages.refOf(i).id);
+      if (!c) continue;
+      const k = nkey(c.name);
+      if (!mine.has(k)) mine.set(k, { c, qty: 0, items: [] });
+      const m = mine.get(k);
+      m.qty += Number(i.quantity) || 1; m.items.push(i);
+    }
+    return mine;
+  }
+  const owned = name => mine?.get(nkey(name));
+  const legalIn = (c, f) => c.leg?.[f] === 'legal';
+  const inIdentity = (c, ci) => c.ci.every(x => ci.includes(x));
+
+  /* ---------- Curva di mana: barre + curva morbida ---------- */
+  function curveCounts(cards) {
+    const n = [0, 0, 0, 0, 0, 0, 0];
+    for (const { c, qty } of cards) if (!isLand(c)) n[Math.min(6, Math.round(c.cmc || 0))] += qty || 1;
+    return n;
+  }
+  function curveSVG(counts) {
+    const W = 320, H = 120, top = 18, base = 96, bw = 30, gap = (W - 7 * bw) / 8;
+    const max = Math.max(1, ...counts);
+    const pts = counts.map((v, i) => [gap + i * (bw + gap) + bw / 2, base - (v / max) * (base - top)]);
+    // interpolazione monotona (Fritsch–Carlson): morbida, senza scendere sotto lo zero
+    const d = pts.slice(1).map((p, i) => (p[1] - pts[i][1]) / (p[0] - pts[i][0]));
+    const m = pts.map((p, i) => (i === 0 ? d[0] : i === pts.length - 1 ? d[i - 1] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2));
+    for (let i = 0; i < d.length; i++) {
+      if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+      if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    let path = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], h = (x1 - x0) / 3;
+      path += ` C${(x0 + h).toFixed(1)},${(y0 + m[i] * h).toFixed(1)} ${(x1 - h).toFixed(1)},${(y1 - m[i + 1] * h).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+    }
+    const area = `${path} L${pts[6][0]},${base} L${pts[0][0]},${base} Z`;
+    return `<svg class="mcurve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mana curve">
+      <defs><linearGradient id="mcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b7cff" stop-opacity=".35"/><stop offset="1" stop-color="#8b7cff" stop-opacity="0"/></linearGradient></defs>
+      ${counts.map((v, i) => { const x = gap + i * (bw + gap), h = (v / max) * (base - top); return `<rect x="${x}" y="${base - h}" width="${bw}" height="${h}" rx="4" fill="#8b7cff" opacity=".28"/>`; }).join('')}
+      <path d="${area}" fill="url(#mcg)"/>
+      <path d="${path}" fill="none" stroke="#a99cff" stroke-width="2.4" stroke-linecap="round"/>
+      ${pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff"/>${counts[i] ? `<text x="${x}" y="${y - 7}" text-anchor="middle" class="cv">${counts[i]}</text>` : ''}<text x="${x}" y="${H - 6}" text-anchor="middle" class="cl">${i < 6 ? i : '6+'}</text>`).join('')}
+      <line x1="${gap / 2}" x2="${W - gap / 2}" y1="${base}" y2="${base}" stroke="var(--line)"/>
+    </svg>`;
+  }
+
+  /* ---------- Temi dalle carte (parole chiave e testo) ---------- */
+  const THEMES = [['Tokens', /\btokens?\b/i], ['+1/+1 counters', /\+1\/\+1 counter/i], ['Treasure', /Treasure/], ['Artifacts', /\bartifacts?\b/i],
+    ['Card draw', /\bdraw\b/i], ['Removal', /destroy target|exile target|damage to (any|target)/i], ['Lifegain', /gain \d+ life|you gain life/i], ['Flying', /\bFlying\b/]];
+  const themesOf = cards => {
+    const t = new Map();
+    for (const c of cards) for (const [n, rx] of THEMES) {
+      // "Artifacts" solo se la carta È un artefatto (non per il testo dei Treasure)
+      const hay = n === 'Artifacts' ? c.type : c.text.replace(/\([^)]*\)/g, '') + ' ' + c.kw.join(' ');
+      if (rx.test(hay)) t.set(n, (t.get(n) || 0) + 1);
+    }
+    return [...t].sort((a, b) => b[1] - a[1]);
+  };
+
+  /* ---------- Navigazione ---------- */
+  let tab = 'commander';
+  const stack = [];
+  const body = () => $('#decks-body');
+  function go(screen, arg, push = true) {
+    if (push) stack.push({ screen, arg });
+    $('#decks-back').hidden = stack.length < 2;
+    body().scrollTop = 0;
+    ({ home: renderHome, cmd: renderCommander, pair: renderPair, deck: renderDeck })[screen](arg);
+  }
+  function back() { if (stack.length > 1) { stack.pop(); const s = stack[stack.length - 1]; go(s.screen, s.arg, false); } }
+  const rerender = () => { const s = stack[stack.length - 1]; if (s) go(s.screen, s.arg, false); };
+
+  async function open() {
+    stack.length = 0;
+    $('#dlg-decks').showModal();
+    body().innerHTML = '<p class="hint">Reading your Magic cards…</p>';
+    try { await loadMine(true); } catch { /* offline */ }
+    go('home');
+  }
+
+  /* ---------- Schermata principale ---------- */
+  const segHTML = () => `<div class="seg">${[...Object.entries(FORMATS), ['mine', 'My decks']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  function renderHome() {
+    $('#decks-title').textContent = 'Decks';
+    if (!mine || !mine.size) { body().innerHTML = segHTML() + '<p class="hint">No Magic cards with an automatic image yet: decks use the cards MAGPIE recognises.</p>'; return; }
+    if (tab === 'commander') return renderCommanderHome();
+    if (tab === 'mine') return renderMyDecks();
+    renderFormatHome(tab);
+  }
+  function summaryBox() {
+    const all = [...mine.values()];
+    const cc = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+    all.forEach(({ c }) => { if (isLand(c)) return; if (!c.ci.length) cc.C++; else c.ci.forEach(x => cc[x]++); });
+    const tot = Object.values(cc).reduce((a, b) => a + b, 0) || 1;
+    const col = { W: '#f6f0d0', U: '#3d8fd6', B: '#6b5f78', R: '#e0473a', G: '#2f9a5a', C: '#a8a8b0' };
+    const n = f => all.filter(({ c }) => legalIn(c, f)).length;
+    return `<div class="dbox"><div class="drow-h"><b>Your Magic collection</b><span>${all.length} cards</span></div>
+      <div class="cbar">${Object.keys(cc).map(c => `<i style="width:${cc[c] / tot * 100}%;background:${col[c]}"></i>`).join('')}</div>
+      <div class="cleg">${Object.keys(cc).map(c => `${pips([c])}${cc[c]}`).join(' ')}</div>
+      <div class="flegal">${Object.keys(FORMATS).map(f => `<div><b>${n(f)}</b><small>${FORMATS[f]}</small></div>`).join('')}</div></div>`;
+  }
+
+  /* ---------- Commander ---------- */
+  const edhSlug = n => front(n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[',.!?:&"]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const edhMem = new Map();
+  async function edhrec(name) {
+    const slug = edhSlug(name);
+    if (edhMem.has(slug)) return edhMem.get(slug);
+    const d = await SetsView.cj(`https://json.edhrec.com/pages/commanders/${slug}.json`);
+    const jd = d?.container?.json_dict || {};
+    const recs = [], seen = new Set();
+    for (const l of jd.cardlists || []) for (const v of l.cardviews || []) {
+      if (seen.has(v.name)) continue;
+      seen.add(v.name);
+      recs.push({ name: v.name, syn: v.synergy ?? null, n: v.num_decks || 0, pot: v.potential_decks || 0, cat: l.header });
+    }
+    const out = { slug, decks: jd.card?.num_decks || 0, tags: (d?.panels?.taglinks || []).slice(0, 8), recs };
+    edhMem.set(slug, out);
+    return out;
+  }
+  async function renderCommanderHome() {
+    const cmds = [...mine.values()].filter(({ c }) => c.commander && legalIn(c, 'commander'));
+    const rows = cmds.map(({ c }) => ({ c, inid: [...mine.values()].filter(o => o.c.name !== c.name && inIdentity(o.c, c.ci)).length, e: edhMem.get(edhSlug(c.name)) }));
+    const score = r => r.e ? r.e.recs.filter(x => owned(x.name)).length : -1;
+    rows.sort((a, b) => score(b) - score(a) || b.inid - a.inid);
+    body().innerHTML = segHTML() + summaryBox() + `
+      <div class="dh3">Your possible commanders · ${rows.length}</div>
+      ${rows.map(r => `<button class="cmdrow" data-cmd="${esc(r.c.name)}">
+        <img src="${esc(r.c.art || r.c.img)}" alt="" loading="lazy">
+        <span class="t"><span class="n">${esc(front(r.c.name))}</span>
+          <span class="s">${pips(r.c.ci)} ${r.inid} of your cards in its colors${r.e ? ` · ${r.e.decks.toLocaleString('en')} decks on EDHREC` : ''}</span></span>
+        <span class="score">${r.e ? `${score(r)} picks` : '…'}</span></button>`).join('') || '<p class="hint">No legendary creatures in your collection yet.</p>'}
+      <p class="hint">"Picks": cards EDHREC players use with that commander that you already own.</p>`;
+    const todo = rows.filter(r => !r.e);
+    for (const r of todo) {
+      try { await edhrec(r.c.name); } catch { edhMem.set(edhSlug(r.c.name), { decks: 0, tags: [], recs: [] }); }
+      if (stack[stack.length - 1]?.screen === 'home' && tab === 'commander') { clearTimeout(renderCommanderHome.t); renderCommanderHome.t = setTimeout(renderCommanderHome, 300); }
+      await sleep(150);
+    }
+  }
+  async function renderCommander(name) {
+    const m = owned(name);
+    const c = m?.c || (await cardsByName([name]).catch(() => []))[0];
+    $('#decks-title').textContent = front(name);
+    if (!c) { body().innerHTML = '<p class="hint">⚠️ Card data not available right now.</p>'; return; }
+    body().innerHTML = '<p class="hint">Reading EDHREC…</p>';
+    let e;
+    try { e = await edhrec(name); } catch (err) { body().innerHTML = `<p class="hint">⚠️ EDHREC is not reachable right now (${esc(err.message)}).</p>`; return; }
+    const hits = e.recs.filter(r => owned(r.name)).sort((a, b) => (b.syn ?? -1) - (a.syn ?? -1));
+    const missRecs = e.recs.filter(r => !owned(r.name) && r.syn != null && !/^(Plains|Island|Swamp|Mountain|Forest)$/.test(r.name)).sort((a, b) => b.syn - a.syn).slice(0, 12);
+    const missCards = await cardsByName(missRecs.map(r => r.name)).catch(() => []);
+    const mc = new Map(missCards.map(x => [nkey(x.name), x]));
+    const inid = [...mine.values()].filter(o => o.c.name !== c.name && inIdentity(o.c, c.ci)).length;
+    const syn = s => (s == null ? '' : `${s >= 0 ? '+' : '−'}${Math.abs(Math.round(s * 100))}%`);
+    const wished = n => items.some(i => i.wishlist && !i.sold && nkey(i.title) === nkey(n));
+    body().innerHTML = `
+      <div class="chero"><img src="${esc(c.art || c.big)}" alt=""><div class="ov"><b>${esc(front(c.name))}</b><span>${pips(c.ci)} Commander · ${e.decks.toLocaleString('en')} decks on EDHREC</span></div></div>
+      ${e.tags.length ? `<div class="dh3">Themes players build around</div><div class="dtags">${e.tags.map(t => `<span>${esc(t.value)}<b>${t.count}</b></span>`).join('')}</div>` : ''}
+      <div class="dbox"><div class="drow-h"><b>You already own</b><span class="good">${hits.length} EDHREC picks</span></div>
+        ${hits.map(h => { const o = owned(h.name).c; return `<div class="crow"><img src="${esc(o.img)}" alt="" loading="lazy"><span class="t">${esc(h.name)}<small>${esc(h.cat)}</small></span><span class="syn">${syn(h.syn)}</span></div>`; }).join('') || '<p class="hint">None yet.</p>'}
+        <p class="hint">${inid} of your cards fit its colors.</p></div>
+      <div class="dbox"><div class="drow-h"><b>Best picks you're missing</b><span>synergy · price</span></div>
+        ${missRecs.map(h => { const x = mc.get(nkey(h.name)); return `<div class="crow miss"><img src="${esc(x?.img || '')}" alt="" loading="lazy"><span class="t">${esc(h.name)}<small>${esc(h.cat)}</small></span><span class="syn">${syn(h.syn)}</span><span class="pr">${eur(x?.eur)}</span>
+          <button class="hh${wished(h.name) ? ' on' : ''}" data-wishname="${esc(h.name)}" aria-label="Wishlist">${wished(h.name) ? '♥' : '♡'}</button></div>`; }).join('')}</div>
+      <div class="dacts"><button class="btn" data-wishmiss="${esc(c.name)}">♡ Missing to wishlist</button><button class="btn primary" data-build="${esc(c.name)}">＋ Build this deck</button></div>
+      <p class="hint">Data from EDHREC. Synergy = how much more often a card appears in this commander's decks than in other decks of the same colors.</p>`;
+  }
+
+  /* ---------- Standard / Pauper ---------- */
+  function pairsFor(f) {
+    const legal = [...mine.values()].filter(({ c }) => legalIn(c, f) && !isBasic(c));
+    const out = [];
+    const cols = Object.keys(COLOR_NAME);
+    for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) {
+      const p = [cols[a], cols[b]];
+      const inp = legal.filter(({ c }) => inIdentity(c, p));
+      const non = inp.filter(({ c }) => !isLand(c));
+      out.push({ p, cards: inp, n: inp.length, cre: inp.filter(({ c }) => /Creature/.test(c.type)).length,
+        avg: non.length ? Math.round(non.reduce((s, { c }) => s + c.cmc, 0) / non.length * 10) / 10 : 0, themes: themesOf(inp.map(x => x.c)) });
+    }
+    return out.sort((x, y) => y.n - x.n);
+  }
+  let pairSel = {};
+  function renderFormatHome(f) {
+    const P = pairsFor(f);
+    const total = [...mine.values()].filter(({ c }) => legalIn(c, f)).length;
+    const sel = P.find(x => x.p.join('') === pairSel[f]) || P[0];
+    body().innerHTML = segHTML() + `
+      <div class="dbox muted"><b>${total} of your cards are ${FORMATS[f]}-legal.</b> Which colour pair gives you the best start for a 60-card deck:</div>
+      <div class="pairs">${P.slice(0, 10).map(x => `<button class="pair${x === sel ? ' on' : ''}" data-pair="${x.p.join('')}">
+        <span class="c"><span>${pips(x.p)}</span><b>${x.n}</b></span><small>${x.p.map(c => COLOR_NAME[c]).join('-')} · ${x.cre} creatures${x.themes[0] ? ' · ' + x.themes[0][0] : ''}</small></button>`).join('')}</div>
+      ${sel && sel.n ? pairBox(f, sel) : '<p class="hint">No legal cards for this format yet.</p>'}`;
+  }
+  function advice(f, x) {
+    const non = x.cards.filter(({ c }) => !isLand(c));
+    const cheap = non.filter(({ c }) => c.cmc <= 2).length;
+    const style = x.avg <= 2.6 ? 'aggro — cheap cards, attack early' : x.avg <= 3.6 ? 'midrange — solid creatures and answers' : 'control / big spells — slow it down and win late';
+    const removal = x.cards.filter(({ c }) => THEMES[5][1].test(c.text)).length;
+    const tips = [`<b>Style:</b> ${style} (average cost ${x.avg}, ${x.cre} creatures).${x.themes.length ? ` Main themes: ${x.themes.slice(0, 3).map(t => t[0]).join(', ')}.` : ''}`];
+    tips.push(`<b>To reach 60:</b> about 24 lands and ${Math.max(0, 36 - non.length)} more spells.`);
+    if (cheap < 8) tips.push(`<b>Few cheap cards</b> (${cheap} at cost 1–2): aim for 10–14 so you can play something every turn.`);
+    if (removal < 4) tips.push(`<b>Few answers</b> (${removal} removal spells): 4–8 help against your opponents' threats.`);
+    if (f === 'pauper') tips.push('<b>Pauper:</b> only commons are legal — they usually cost a few cents.');
+    return tips.map((t, i) => `<div class="tip">${['🧭', '🧱', '⚡', '🛡️', '💡'][i] || '•'}<span>${t}</span></div>`).join('');
+  }
+  function pairBox(f, x) {
+    return `<div class="dbox"><div class="drow-h"><b>${pips(x.p)} ${x.p.map(c => COLOR_NAME[c]).join('-')} · ${x.n} cards</b><span>avg cost ${x.avg}</span></div>
+      ${curveSVG(curveCounts(x.cards))}${advice(f, x)}</div>
+      <div class="dacts"><button class="btn" data-cards="${x.p.join('')}">See the ${x.n} cards</button><button class="btn primary" data-start="${x.p.join('')}">＋ Start a ${x.p.join('')} deck</button></div>`;
+  }
+  function renderPair({ f, p }) {
+    const x = pairsFor(f).find(y => y.p.join('') === p);
+    $('#decks-title').textContent = `${x.p.map(c => COLOR_NAME[c]).join('-')} · ${FORMATS[f]}`;
+    const groups = groupByType(x.cards);
+    body().innerHTML = groups.map(([g, list]) => `<div class="dh3">${g} · ${list.reduce((s, y) => s + y.qty, 0)}</div><div class="dbox">${list.map(({ c, qty }) =>
+      `<div class="crow"><img src="${esc(c.img)}" alt="" loading="lazy"><span class="t">${esc(c.name)}<small>${esc(c.type)}</small></span><span class="pr">×${qty}</span></div>`).join('')}</div>`).join('')
+      + `<div class="dacts"><button class="btn primary" data-start="${p}">＋ Start a ${p} deck</button></div>`;
+  }
+  const TYPE_ORDER = ['Creature', 'Planeswalker', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Battle', 'Land'];
+  const typeOf = c => TYPE_ORDER.find(t => new RegExp(`\\b${t}\\b`).test(c.type.split(' // ')[0])) || 'Other';
+  function groupByType(list) {
+    const g = new Map();
+    for (const x of [...list].sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name))) {
+      const t = typeOf(x.c); if (!g.has(t)) g.set(t, []); g.get(t).push(x);
+    }
+    return [...g].sort((a, b) => TYPE_ORDER.indexOf(a[0]) - TYPE_ORDER.indexOf(b[0]));
+  }
+
+  /* ---------- I tuoi mazzi ---------- */
+  const deckColors = d => d.colors || [];
+  const deckCards = d => d.cards.map(x => ({ c: x.c, qty: x.qty }));
+  const deckSize = d => d.cards.reduce((s, x) => s + x.qty, 0) + (d.commander ? 1 : 0);
+  const target = d => (d.format === 'commander' ? 100 : 60);
+  function renderMyDecks() {
+    body().innerHTML = segHTML() + (decks.length ? decks.map(d => `<button class="cmdrow" data-deck="${d.id}">
+        ${d.commander ? `<img src="${esc(d.commander.art || d.commander.img)}" alt="">` : `<span class="dk-ic">${pips(deckColors(d))}</span>`}
+        <span class="t"><span class="n">${esc(d.name)}</span><span class="s">${FORMATS[d.format]} · ${deckSize(d)}/${target(d)} cards · ${pips(deckColors(d))}</span></span>
+        <span class="chev">›</span></button>`).join('')
+      : '<p class="hint">No decks yet. Start one from a commander (Commander tab) or from a colour pair (Standard / Pauper), or create an empty one.</p>')
+      + `<div class="dacts"><button class="btn" data-newdeck="standard">＋ Empty Standard</button><button class="btn" data-newdeck="pauper">＋ Empty Pauper</button></div>`;
+  }
+  function newDeck(format, { name, colors, commander, cards = [] } = {}) {
+    const d = { id: uid(), name: name || `New ${FORMATS[format]} deck`, format, colors: colors || [], commander: commander || null, cards: [], createdAt: Date.now() };
+    for (const { c, qty } of cards) addCard(d, c, qty);
+    decks.unshift(d); saveDecks();
+    return d;
+  }
+  const maxCopies = (d, c) => (isBasic(c) ? 99 : d.format === 'commander' ? 1 : 4);
+  function addCard(d, c, qty = 1) {
+    if (d.commander && nkey(d.commander.name) === nkey(c.name)) return;
+    const x = d.cards.find(y => nkey(y.c.name) === nkey(c.name));
+    if (x) x.qty = Math.min(maxCopies(d, c), x.qty + qty);
+    else d.cards.push({ c, qty: Math.min(maxCopies(d, c), qty) });
+  }
+  async function addBasics(d, want) {
+    const cols = deckColors(d).length ? deckColors(d) : ['W'];
+    const lands = d.cards.filter(x => isLand(x.c)).reduce((s, x) => s + x.qty, 0);
+    let need = Math.max(0, want - lands);
+    if (!need) return 0;
+    // ripartisce le terre base in proporzione ai simboli di mana delle carte
+    const w = Object.fromEntries(cols.map(c => [c, 0]));
+    d.cards.forEach(x => cols.forEach(c => { if (x.c.ci.includes(c)) w[c] += x.qty; }));
+    const tot = Object.values(w).reduce((a, b) => a + b, 0) || cols.length;
+    const basics = await cardsByName(cols.map(c => BASIC[c]));
+    let left = need;
+    cols.forEach((col, i) => {
+      const n = i === cols.length - 1 ? left : Math.round(need * ((w[col] || 1) / tot));
+      const b = basics.find(x => x.name === BASIC[col]);
+      if (b && n > 0) { addCard(d, b, n); left -= n; }
+    });
+    return need;
+  }
+  async function buildCommander(name) {
+    const c = owned(name)?.c || (await cardsByName([name]))[0];
+    const e = await edhrec(name);
+    const mineIn = e.recs.filter(r => owned(r.name)).map(r => owned(r.name).c).filter(x => inIdentity(x, c.ci) && legalIn(x, 'commander'));
+    const d = newDeck('commander', { name: front(c.name), colors: c.ci.length ? c.ci : [], commander: c, cards: mineIn.map(x => ({ c: x, qty: 1 })) });
+    go('deck', d.id);
+    toast(`Deck started with ${mineIn.length} of your cards`);
+  }
+  // Riempie il mazzo Commander con i consigli EDHREC (prima le tue carte, poi le più giocate) e terre base
+  async function fillCommander(d) {
+    const e = await edhrec(d.commander.name);
+    const lands = () => d.cards.filter(x => isLand(x.c)).reduce((s, x) => s + x.qty, 0);
+    const spells = () => d.cards.filter(x => !isLand(x.c)).reduce((s, x) => s + x.qty, 0);
+    const ranked = [...e.recs].filter(r => !/^(Plains|Island|Swamp|Mountain|Forest)$/.test(r.name))
+      .sort((a, b) => (owned(b.name) ? 1 : 0) - (owned(a.name) ? 1 : 0) || (b.n / (b.pot || 1)) - (a.n / (a.pot || 1)));
+    const cards = await cardsByName(ranked.slice(0, 160).map(r => r.name));
+    const by = new Map(cards.map(x => [nkey(x.name), x]));
+    let added = 0;
+    for (const r of ranked) {
+      const x = by.get(nkey(r.name));
+      if (!x || !legalIn(x, 'commander') || !inIdentity(x, d.colors) || d.cards.some(y => nkey(y.c.name) === nkey(x.name))) continue;
+      if (isLand(x) ? lands() >= 12 : spells() >= 63) continue;
+      addCard(d, x, 1); added++;
+      if (spells() >= 63 && lands() >= 12) break;
+    }
+    added += await addBasics(d, 99 - spells());
+    return added;
+  }
+
+  function legalityIssues(d) {
+    const out = [];
+    for (const x of d.cards) {
+      if (!legalIn(x.c, d.format)) out.push(`${x.c.name} is not legal in ${FORMATS[d.format]}`);
+      if (d.format === 'commander' && d.colors.length && !inIdentity(x.c, d.colors)) out.push(`${x.c.name} is outside the commander's colors`);
+    }
+    const n = deckSize(d), t = target(d);
+    if (d.format === 'commander' ? n !== 100 : n < 60) out.push(`${n} cards: ${d.format === 'commander' ? 'a Commander deck has exactly 100' : 'at least 60 are needed'}`);
+    return out;
+  }
+  function renderDeck(id) {
+    const d = decks.find(x => x.id === id);
+    if (!d) { back(); return; }
+    $('#decks-title').textContent = d.name;
+    const all = deckCards(d);
+    const n = deckSize(d), t = target(d);
+    const toBuy = d.cards.filter(x => (owned(x.c.name)?.qty || 0) < x.qty && !isBasic(x.c));
+    const cost = toBuy.reduce((s, x) => s + (x.c.eur || 0) * (x.qty - (owned(x.c.name)?.qty || 0)), 0);
+    const issues = legalityIssues(d);
+    const lands = all.filter(x => isLand(x.c)).reduce((s, x) => s + x.qty, 0);
+    const groups = groupByType(all);
+    body().innerHTML = `
+      ${d.commander ? `<div class="chero small"><img src="${esc(d.commander.art || d.commander.big)}" alt=""><div class="ov"><b>${esc(front(d.commander.name))}</b><span>${pips(d.colors)} Commander</span></div></div>` : ''}
+      <div class="dbox"><div class="drow-h"><b>${FORMATS[d.format]} · ${n}/${t} cards</b><span>${pips(deckColors(d))}</span></div>
+        <div class="bar"><i style="width:${Math.min(100, n / t * 100)}%"></i></div>
+        <div class="flegal"><div><b>${lands}</b><small>Lands</small></div><div><b>${n - lands - (d.commander ? 1 : 0)}</b><small>Spells</small></div><div><b>${toBuy.length}</b><small>To buy · ${moneyText(cost)}</small></div></div>
+        ${curveSVG(curveCounts(all))}
+        ${issues.length ? `<div class="issues">${issues.slice(0, 5).map(i => `<div>⚠️ ${esc(i)}</div>`).join('')}${issues.length > 5 ? `<div>… and ${issues.length - 5} more</div>` : ''}</div>` : '<div class="ok">✓ Legal and complete</div>'}
+      </div>
+      <div class="dacts wrap">
+        ${d.format === 'commander' && n < 100 ? `<button class="btn primary" data-fill="${d.id}">✨ Fill with EDHREC picks</button>` : ''}
+        ${d.format !== 'commander' && lands < 24 ? `<button class="btn" data-lands="${d.id}">＋ Basic lands (to 24)</button>` : ''}
+        <button class="btn" data-addcards="${d.id}">＋ Add cards</button>
+        <button class="btn" data-export="${d.id}">⤴ Export list</button>
+        ${toBuy.length ? `<button class="btn" data-wishdeck="${d.id}">♡ Missing to wishlist</button>` : ''}
+      </div>
+      ${groups.map(([g, list]) => `<div class="dh3">${g} · ${list.reduce((s, y) => s + y.qty, 0)}</div><div class="dbox">${list.map(({ c, qty }) => {
+        const own = owned(c.name)?.qty || 0;
+        return `<div class="crow${own >= qty || isBasic(c) ? '' : ' miss'}"><img src="${esc(c.img)}" alt="" loading="lazy" data-big="${esc(c.big)}">
+          <span class="t">${esc(c.name)}<small>${isBasic(c) ? 'basic land' : own >= qty ? `owned${own > qty ? ` (${own})` : ''}` : own ? `own ${own} of ${qty} · ${eur(c.eur)}` : `to buy · ${eur(c.eur)}`}</small></span>
+          <span class="qty"><button data-dec="${esc(c.name)}">−</button><b>${qty}</b><button data-inc="${esc(c.name)}">＋</button></span></div>`; }).join('')}</div>`).join('')}
+      <div class="dacts"><button class="btn" data-rename="${d.id}">✎ Rename</button><button class="btn danger" data-deldeck="${d.id}">🗑 Delete deck</button></div>`;
+  }
+
+  /* ---------- Aggiungere carte ---------- */
+  async function openAdd(d) {
+    $('#dlg-dadd').showModal();
+    $('#dadd-q').value = '';
+    const run = async () => {
+      const q = $('#dadd-q').value.trim();
+      const res = $('#dadd-res');
+      const fits = c => legalIn(c, d.format) && (d.format !== 'commander' || inIdentity(c, d.colors)) && (!d.colors.length || d.format === 'commander' || inIdentity(c, d.colors) || $('#dadd-any').checked);
+      const mineHits = [...mine.values()].map(m => m.c).filter(c => fits(c) && (!q || c.name.toLowerCase().includes(q.toLowerCase())) && !d.cards.some(x => nkey(x.c.name) === nkey(c.name)));
+      let web = [];
+      if (q.length >= 3) {
+        const parts = [q, `legal:${d.format}`];
+        if (d.colors.length && (d.format === 'commander' || !$('#dadd-any').checked)) parts.push(`id<=${d.colors.join('')}`);
+        const j = await fetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(parts.join(' '))}&order=edhrec`).then(r => r.ok ? r.json() : null).catch(() => null);
+        web = (j?.data || []).slice(0, 30).map(slim).filter(c => !owned(c.name));
+        web.forEach(c => byName.set(nkey(c.name), c));
+      }
+      const row = (c, tag) => `<div class="crow"><img src="${esc(c.img)}" alt="" loading="lazy"><span class="t">${esc(c.name)}<small>${tag} · ${esc(c.type)}</small></span><button class="addb" data-addname="${esc(c.name)}">＋</button></div>`;
+      res.innerHTML = (mineHits.length ? `<div class="dh3">Your cards · ${mineHits.length}</div><div class="dbox">${mineHits.slice(0, 60).map(c => row(c, 'owned')).join('')}</div>` : '')
+        + (web.length ? `<div class="dh3">From Scryfall</div><div class="dbox">${web.map(c => row(c, eur(c.eur))).join('')}</div>` : q.length >= 3 ? '<p class="hint">No other cards found.</p>' : '<p class="hint">Type at least 3 letters to search all Magic cards.</p>');
+      res.onclick = e => {
+        const b = e.target.closest('[data-addname]');
+        if (!b) return;
+        const c = owned(b.dataset.addname)?.c || byName.get(nkey(b.dataset.addname));
+        if (!c) return;
+        addCard(d, c, 1); saveDecks();
+        b.textContent = '✓'; b.disabled = true;
+        toast(`${c.name} added`);
+      };
+    };
+    let t = null;
+    $('#dadd-q').oninput = () => { clearTimeout(t); t = setTimeout(run, 350); };
+    $('#dadd-any').onchange = run;
+    $('#dadd-anyw').hidden = d.format === 'commander' || !d.colors.length;
+    run();
+  }
+
+  /* ---------- Esportazione ---------- */
+  function exportText(d, arena) {
+    const lines = d.cards.map(x => `${x.qty} ${x.c.name}`);
+    if (arena) return (d.commander ? `Commander\n1 ${d.commander.name}\n\n` : '') + `Deck\n${lines.join('\n')}`;
+    return (d.commander ? `1 ${d.commander.name} *CMDR*\n` : '') + lines.join('\n');
+  }
+  function openExport(d) {
+    $('#dexp-arena').value = exportText(d, true);
+    $('#dexp-plain').value = exportText(d, false);
+    $('#dlg-dexp').showModal();
+  }
+  async function copyFrom(id) {
+    const v = $(id).value;
+    try { await navigator.clipboard.writeText(v); toast('List copied'); } catch { $(id).select(); document.execCommand('copy'); toast('List copied'); }
+  }
+
+  /* ---------- Wishlist ---------- */
+  function wishItem(c) {
+    const now = Date.now();
+    return { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: front(c.name), quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
+      portfolio: currentPortfolio !== 'tutti' ? currentPortfolio : 'personale', condition: '',
+      fields: { game: 'Magic', product: 'Single card', set: c.set || '', number: c.cn || '', language: 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
+      imageUrl: c.big, imageExact: true, value: c.eur, sref: { set: c.setc, cn: c.cn, id: c.id } };
+  }
+  const inWish = n => items.filter(i => i.wishlist && !i.sold && nkey(i.title) === nkey(n));
+  async function wishCards(list) {
+    const add = list.filter(c => !inWish(c.name).length && !owned(c.name)).map(wishItem);
+    if (!add.length) { toast('Already in the wishlist'); return 0; }
+    items.push(...add); await DB.putMany(add); render();
+    return add.length;
+  }
+  async function toggleWishName(name) {
+    const have = inWish(name);
+    if (have.length) {
+      for (const i of have) { await DB.delete(i.id); Sync.markDeleted(i.id); }
+      const ids = new Set(have.map(i => i.id)); items = items.filter(i => !ids.has(i.id)); render();
+      toast(`${front(name)} removed from the wishlist`);
+    } else {
+      const [c] = await cardsByName([name]);
+      if (c && await wishCards([c])) toast(`${front(name)} added to the wishlist`);
+    }
+    rerender();
+  }
+
+  /* ---------- Eventi ---------- */
+  function bind() {
+    $('#decks-back').addEventListener('click', back);
+    $('#dlg-decks').addEventListener('click', e => { if (stack.length > 1 && e.target.closest('[data-close]')) { e.preventDefault(); e.stopImmediatePropagation(); back(); } }, true);
+    $('#dlg-decks').addEventListener('cancel', e => { if (stack.length > 1) { e.preventDefault(); back(); } });
+    $('#dadd-close').addEventListener('click', () => { $('#dlg-dadd').close(); rerender(); });
+    $('#dlg-dadd').addEventListener('close', rerender);
+    $('#dexp-copy-arena').addEventListener('click', () => copyFrom('#dexp-arena'));
+    $('#dexp-copy-plain').addEventListener('click', () => copyFrom('#dexp-plain'));
+    body().addEventListener('click', async e => {
+      const b = e.target.closest('button, img[data-big]');
+      if (!b) return;
+      const ds = b.dataset;
+      const deck = id => decks.find(x => x.id === id);
+      if (ds.big) { $('#viewer-img').src = ds.big; $('#dlg-viewer').showModal(); return; }
+      if (ds.tab) { tab = ds.tab; stack.length = 0; go('home'); return; }
+      if (ds.cmd) { go('cmd', ds.cmd); return; }
+      if (ds.pair) { pairSel[tab] = ds.pair; renderFormatHome(tab); return; }
+      if (ds.cards) { go('pair', { f: tab, p: ds.cards }); return; }
+      if (ds.deck) { go('deck', ds.deck); return; }
+      if (ds.wishname) { toggleWishName(ds.wishname); return; }
+      if (ds.build) { b.disabled = true; b.textContent = 'Building…'; try { await buildCommander(ds.build); } catch (err) { toast('⚠️ ' + err.message); rerender(); } return; }
+      if (ds.wishmiss) {
+        const ee = await edhrec(ds.wishmiss);
+        const miss = ee.recs.filter(r => !owned(r.name) && r.syn != null && !/^(Plains|Island|Swamp|Mountain|Forest)$/.test(r.name)).sort((a, c) => c.syn - a.syn).slice(0, 12);
+        if (!confirm(`Add the ${miss.length} best missing picks to the wishlist?`)) return;
+        const n = await wishCards(await cardsByName(miss.map(r => r.name)));
+        if (n) toast(`${n} cards added to the wishlist`); rerender(); return;
+      }
+      if (ds.start) {
+        const f = stack.find(s => s.screen === 'pair')?.arg.f || tab;
+        const x = pairsFor(f).find(y => y.p.join('') === ds.start);
+        const d = newDeck(f, { name: `${x.p.map(c => COLOR_NAME[c]).join('-')} ${FORMATS[f]}`, colors: x.p, cards: x.cards.filter(({ c }) => !isBasic(c)).map(({ c, qty }) => ({ c, qty: Math.min(4, qty) })) });
+        go('deck', d.id); return;
+      }
+      if (ds.newdeck) { const d = newDeck(ds.newdeck); go('deck', d.id); openAdd(d); return; }
+      if (ds.fill) { const d = deck(ds.fill); b.disabled = true; b.textContent = 'Filling…'; try { const n = await fillCommander(d); saveDecks(); toast(`${n} cards added`); } catch (err) { toast('⚠️ ' + err.message); } rerender(); return; }
+      if (ds.lands) { const d = deck(ds.lands); const n = await addBasics(d, 24); saveDecks(); toast(`${n} basic lands added`); rerender(); return; }
+      if (ds.addcards) { openAdd(deck(ds.addcards)); return; }
+      if (ds.export) { openExport(deck(ds.export)); return; }
+      if (ds.wishdeck) {
+        const d = deck(ds.wishdeck);
+        const miss = d.cards.filter(x => !owned(x.c.name) && !isBasic(x.c)).map(x => x.c);
+        if (!confirm(`Add ${miss.length} cards you don't own to the wishlist?`)) return;
+        const n = await wishCards(miss); if (n) toast(`${n} cards added to the wishlist`); rerender(); return;
+      }
+      if (ds.inc || ds.dec) {
+        const d = decks.find(x => x.id === stack[stack.length - 1].arg);
+        const x = d.cards.find(y => nkey(y.c.name) === nkey(ds.inc || ds.dec));
+        if (ds.inc) x.qty = Math.min(maxCopies(d, x.c), x.qty + 1); else x.qty--;
+        if (x.qty <= 0) d.cards = d.cards.filter(y => y !== x);
+        saveDecks(); rerender(); return;
+      }
+      if (ds.rename) { const d = deck(ds.rename); const n = prompt('Deck name', d.name); if (n && n.trim()) { d.name = n.trim(); saveDecks(); rerender(); } return; }
+      if (ds.deldeck) { const d = deck(ds.deldeck); if (confirm(`Delete the deck "${d.name}"?`)) { decks = decks.filter(x => x !== d); saveDecks(); back(); } }
+    });
+  }
+
+  return {
+    open, bind,
+    all: () => decks,
+    setAll: list => { decks = Array.isArray(list) ? list : []; localStorage.setItem('decks', JSON.stringify(decks)); },
+  };
+})();

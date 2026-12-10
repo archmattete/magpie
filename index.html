@@ -216,6 +216,40 @@
     <div class="dlg-body" id="sets-body"></div>
   </dialog>
 
+  <dialog id="dlg-decks" class="full">
+    <div class="dlg-head">
+      <button type="button" class="icon-btn" id="decks-back" aria-label="Back" hidden>‹</button>
+      <h2 id="decks-title">Decks</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body" id="decks-body"></div>
+  </dialog>
+
+  <dialog id="dlg-dadd" class="full">
+    <div class="dlg-head">
+      <h2>Add cards</h2>
+      <button type="button" class="icon-btn" id="dadd-close" aria-label="Done">✓</button>
+    </div>
+    <div class="dlg-body">
+      <input type="search" id="dadd-q" placeholder="Search your cards or any Magic card…" autocomplete="off">
+      <label class="check" id="dadd-anyw"><input type="checkbox" id="dadd-any"> Also cards outside the deck's colours</label>
+      <div id="dadd-res"></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-dexp">
+    <div class="dlg-head">
+      <h2>Export list</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body">
+      <label>MTG Arena (Import in the deck builder)<textarea id="dexp-arena" rows="6" readonly></textarea></label>
+      <button type="button" class="btn" id="dexp-copy-arena">📋 Copy for Arena</button>
+      <label>Moxfield / Archidekt / paper list<textarea id="dexp-plain" rows="6" readonly></textarea></label>
+      <button type="button" class="btn" id="dexp-copy-plain">📋 Copy list</button>
+    </div>
+  </dialog>
+
   <dialog id="dlg-prt" class="small">
     <div class="dlg-head">
       <h2>Print missing cards</h2>
@@ -263,6 +297,7 @@
   <script src="sync.js"></script>
   <script src="cardtrader.js"></script>
   <script src="sets.js"></script>
+  <script src="decks.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

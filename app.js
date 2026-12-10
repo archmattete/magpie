@@ -267,6 +267,7 @@ function renderGames(list) {
   $('#games').hidden = !games.length || (games.length < 2 && !games.some(g => ['Magic', 'Pokémon', 'Yu-Gi-Oh!'].includes(g)));
   $('#games').innerHTML = `<button class="tab${!currentGame ? ' active' : ''}" data-game="">All games<small>${list.length}</small></button>` +
     `<button class="tab sets-btn" data-sets>📚 Sets</button>` +
+    (counts.Magic ? `<button class="tab sets-btn" data-decks>🃏 Decks</button>` : '') +
     games.map(g => {
       const key = colorKey({ type: 'carte', fields: { game: g } });
       return `<button class="tab game${g === currentGame ? ' active' : ''}" data-game="${esc(g)}" data-g="${key}">${GAME_ICONS[key] || '🃏'} ${esc(g)}<small>${counts[g]}</small></button>`;
@@ -1057,6 +1058,7 @@ function bindEvents() {
     if (b) { currentTab = b.dataset.tab; render(); }
   });
   $('#games').addEventListener('click', e => {
+    if (e.target.closest('[data-decks]')) { Decks.open(); return; }
     if (e.target.closest('[data-sets]')) { SetsView.open(colorKey({ type: 'carte', fields: { game: currentGame } })); return; }
     const b = e.target.closest('[data-game]');
     if (b) { currentGame = b.dataset.game; render(); }
@@ -1119,6 +1121,7 @@ function bindEvents() {
   $('#btn-prices').addEventListener('click', () => refreshPrices(true));
   $('#btn-ct-test').addEventListener('click', ctTest);
   SetsView.bind();
+  Decks.bind();
   $('#btn-ct-buys').addEventListener('click', ctImportPurchases);
   // Tocco sull'immagine: la mostra a schermo intero (la versione grande, se esiste)
   $('#photo-preview').addEventListener('click', () => {

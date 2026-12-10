@@ -133,8 +133,9 @@ const Sync = (() => {
       localStorage.setItem('portfolios', JSON.stringify(portfolios));
       localStorage.setItem('pfAt', String(srows[0].updated_at));
       renderPortfolioSelect();
+      if (Array.isArray(srows[0].data?.decks) && typeof Decks !== 'undefined') Decks.setAll(srows[0].data.decks);
     } else if (!srows?.[0] || localPfAt > srows[0].updated_at) {
-      await upsert('settings', [{ data: { portfolios }, updated_at: localPfAt || Date.now() }], 'user_id');
+      await upsert('settings', [{ data: { portfolios, decks: typeof Decks !== 'undefined' ? Decks.all() : JSON.parse(localStorage.getItem('decks') || '[]') }, updated_at: localPfAt || Date.now() }], 'user_id');
     }
 
     // 2) carica le modifiche di questo dispositivo
