@@ -672,23 +672,42 @@ function exportJSON() {
   download(`collections-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 2, exportedAt: new Date().toISOString(), portfolios, items }, null, 1), 'application/json');
 }
 
+async function applyPatch(data) {
+  const byId = new Map(items.map(i => [i.id, i]));
+  const changed = data.patches.filter(p => byId.has(p.id) && p.set && typeof p.set === 'object').map(p => {
+    const it = { ...byId.get(p.id), updatedAt: Date.now() };
+    for (const [k, v] of Object.entries(p.set)) { if (v === null) delete it[k]; else it[k] = v; }
+    return it;
+  });
+  if (changed.length) { await DB.putMany(changed); items = await DB.all(); render(); }
+  return changed.length;
+}
+
+// Correzioni distribuite con l'app: applicate una sola volta per dispositivo
+const FIXES = ['fixes/pokemon-images-1.json'];
+async function applyBundledFixes() {
+  for (const f of FIXES) {
+    const key = 'fix:' + f;
+    if (localStorage.getItem(key)) continue;
+    try {
+      const res = await fetch(f, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const n = await applyPatch(await res.json());
+      // senza carte (app appena installata) riprova alla prossima apertura
+      if (n || items.length) localStorage.setItem(key, String(Date.now()));
+      if (n) toast(`Card images fixed: ${n} items updated`);
+    } catch { /* offline: riprova alla prossima apertura */ }
+  }
+}
+
 async function importJSON(file) {
   const data = JSON.parse(await file.text());
   // File di correzione: cambia solo alcuni campi di oggetti già presenti
   if (data?.kind === 'patch' && Array.isArray(data.patches)) {
-    const byId = new Map(items.map(i => [i.id, i]));
-    const hits = data.patches.filter(p => byId.has(p.id) && p.set && typeof p.set === 'object');
-    if (!hits.length) return toast('Nothing to fix: none of these items are in your collection');
-    if (!confirm(`${data.title || 'This fix'} will update ${hits.length} items. Continue?`)) return;
-    const changed = hits.map(p => {
-      const it = { ...byId.get(p.id), updatedAt: Date.now() };
-      for (const [k, v] of Object.entries(p.set)) { if (v === null) delete it[k]; else it[k] = v; }
-      return it;
-    });
-    await DB.putMany(changed);
-    items = await DB.all();
-    render();
-    return toast(`${changed.length} items updated`);
+    const n = data.patches.filter(p => items.some(i => i.id === p.id)).length;
+    if (!n) return toast('Nothing to fix: none of these items are in your collection');
+    if (!confirm(`${data.title || 'This fix'} will update ${n} items. Continue?`)) return;
+    return toast(`${await applyPatch(data)} items updated`);
   }
   const list = Array.isArray(data) ? data : data.items;
   if (!Array.isArray(list)) throw new Error('Unrecognized file');
@@ -1092,6 +1111,7 @@ async function init() {
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
   if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   render();
+  applyBundledFixes();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage?.persist) navigator.storage.persist();
 }
