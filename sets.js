@@ -1,0 +1,431 @@
+/* ===================== Set completi: carte possedute e mancanti, pagine binder, stampa ===================== */
+// Fonti: Scryfall (Magic), TCGdex (Pokémon), YGOPRODeck (Yu-Gi-Oh!). Gli elenchi restano in cache per 7 giorni.
+const SetsView = (() => {
+  const G = {
+    magic: { label: 'Magic', icon: '🔮', cur: '€' },
+    pokemon: { label: 'Pokémon', icon: '⚡', cur: '' },
+    yugioh: { label: 'Yu-Gi-Oh!', icon: '👁️', cur: '$' },
+  };
+  const SET_CACHE = 'magpie-sets';
+  const WEEK = 7 * 864e5;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const numOf = cn => { const m = String(cn ?? '').match(/(\d+)\D*$/); return m ? Number(m[1]) : Infinity; };
+  const cleanName = s => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const sets = new Map();        // "g:key" → set caricato
+  const loading = new Map();
+  let st = { screen: 'list', g: null, key: null, view: 'grid', filter: 'all', sort: 'num', variants: false, listSort: 'done' };
+
+  /* ---------- Rete con cache ---------- */
+  async function cj(url) {
+    let cache = null;
+    try { cache = await caches.open(SET_CACHE); } catch { /* senza Cache API */ }
+    const hit = cache && await cache.match(url);
+    if (hit && Date.now() - Number(hit.headers.get('x-at') || 0) < WEEK) return hit.json();
+    try {
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      if (cache) await cache.put(url, new Response(JSON.stringify(j), { headers: { 'Content-Type': 'application/json', 'x-at': String(Date.now()) } }));
+      return j;
+    } catch (e) { if (hit) return hit.json(); throw e; }
+  }
+
+  /* ---------- Da carta posseduta a (gioco, set, numero) ---------- */
+  function refFor(i) {
+    if (i.type !== 'carte') return null;
+    const g = colorKey(i);
+    const u = i.imageUrl || '';
+    let m;
+    if (g === 'magic') return i.sref ? { g, key: i.sref.set, k: i.sref.id, cn: i.sref.cn } : null;
+    if (g === 'pokemon' && (m = u.match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//))) return { g, key: m[1], k: m[2], cn: m[2] };
+    if (g === 'yugioh') {
+      const n = String(i.fields?.number || '').toUpperCase().trim();
+      if ((m = n.match(/^([A-Z0-9]+)-/))) return { g, key: null, code: m[1], k: n, cn: n, setName: i.fields?.set || '' };
+    }
+    return null;
+  }
+
+  // Magic: set e numero da Scryfall (una volta sola, poi restano salvati sulla carta)
+  async function ensureMagicRefs() {
+    const need = items.filter(i => i.type === 'carte' && colorKey(i) === 'magic' && !i.sref && CardImages.refOf(i)?.src === 'scryfall');
+    for (let k = 0; k < need.length; k += 75) {
+      const part = need.slice(k, k + 75);
+      const ids = [...new Set(part.map(i => CardImages.refOf(i).id))];
+      const j = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ identifiers: ids.map(id => ({ id })) }) }).then(r => r.ok ? r.json() : null).catch(() => null);
+      const by = new Map((j?.data || []).map(c => [c.id, c]));
+      const changed = [];
+      for (const i of part) { const c = by.get(CardImages.refOf(i).id); if (c) { i.sref = { set: c.set, cn: c.collector_number, id: c.id }; changed.push(i); } }
+      if (changed.length) await DB.putMany(changed);
+      await sleep(120);
+    }
+  }
+
+  // Yu-Gi-Oh!: il prefisso del codice (LVAL) può valere per più set: sceglie quello col nome giusto
+  let ygoSets = null;
+  async function ygoSetName(ref) {
+    ygoSets ||= await cj('https://db.ygoprodeck.com/api/v7/cardsets.php');
+    const cands = ygoSets.filter(s => s.set_code === ref.code);
+    if (!cands.length) return null;
+    const want = cleanName(ref.setName);
+    return (cands.find(s => cleanName(s.set_name) === want) || cands.sort((a, b) => b.num_of_cards - a.num_of_cards)[0]).set_name;
+  }
+
+  /* ---------- Caricamento di un set ---------- */
+  async function fetchSet(g, key) {
+    if (g === 'magic') {
+      const meta = await cj(`https://api.scryfall.com/sets/${key}`);
+      const cards = [];
+      let url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(`e:${key} unique:prints`)}&order=set&dir=asc`;
+      while (url) { const j = await cj(url); cards.push(...(j.data || [])); url = j.has_more ? j.next_page : null; if (url) await sleep(110); }
+      const ps = meta.printed_size;
+      const out = {
+        g, key, name: meta.name, date: meta.released_at, icon: meta.icon_svg_uri, iconSvg: true,
+        cards: cards.map(c => {
+          const im = c.image_uris || c.card_faces?.[0]?.image_uris || {};
+          const fx = c.frame_effects || [];
+          const plain = /^\d+$/.test(c.collector_number);
+          const main = ps ? plain && Number(c.collector_number) <= ps
+            : plain && c.border_color !== 'borderless' && !fx.includes('extendedart') && !fx.includes('showcase') && !c.promo;
+          const p = c.prices || {};
+          const eur = Number(p.eur || p.eur_foil) || null;
+          return { k: c.id, cn: c.collector_number, n: numOf(c.collector_number), name: c.name, img: im.small, big: im.normal || im.large,
+            imgUrl: im.normal, price: eur, cur: '€', main, rarity: c.rarity };
+        }),
+      };
+      if (!out.cards.some(c => c.main)) out.cards.forEach(c => { c.main = true; });   // set senza numerazione "principale"
+      return out;
+    }
+    if (g === 'pokemon') {
+      const s = await cj(`https://api.tcgdex.net/v2/en/sets/${key}`);
+      const off = s.cardCount?.official || Infinity;
+      return {
+        g, key, name: s.name, date: s.releaseDate, icon: s.symbol ? s.symbol + '.png' : null,
+        cards: (s.cards || []).filter(c => c.image).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: c.name,
+          img: c.image + '/low.webp', big: c.image + '/high.webp', imgUrl: c.image + '/high.webp', price: null, cur: '',
+          main: /^\d+$/.test(c.localId) && Number(c.localId) <= off })),
+      };
+    }
+    if (g === 'yugioh') {
+      const j = await cj(`https://db.ygoprodeck.com/api/v7/cardinfo.php?cardset=${encodeURIComponent(key)}`);
+      const by = new Map();
+      for (const c of j.data || []) for (const e of c.card_sets || []) {
+        if (e.set_name !== key) continue;
+        const code = e.set_code.toUpperCase();
+        const prev = by.get(code);
+        if (prev) { if (!prev.rarity.includes(e.set_rarity)) prev.rarity += ' / ' + e.set_rarity; continue; }
+        const im = c.card_images?.[0] || {};
+        by.set(code, { k: code, cn: code, n: numOf(code), name: c.name, img: im.image_url_small, big: im.image_url,
+          imgUrl: `https://images.ygoprodeck.com/images/cards/${c.id}.jpg`, price: Number(e.set_price) || null, cur: '$', main: true, rarity: e.set_rarity });
+      }
+      const meta = (ygoSets || []).find(s => s.set_name === key);
+      return { g, key, name: key, date: meta?.tcg_date, icon: meta?.set_image, cards: [...by.values()] };
+    }
+  }
+  function loadSet(g, key) {
+    const id = `${g}:${key}`;
+    if (sets.has(id)) return Promise.resolve(sets.get(id));
+    if (!loading.has(id)) loading.set(id, fetchSet(g, key).then(s => {
+      s.cards.sort((a, b) => a.n - b.n || String(a.cn).localeCompare(String(b.cn), 'en', { numeric: true }));
+      sets.set(id, s); return s;
+    }).finally(() => loading.delete(id)));
+    return loading.get(id);
+  }
+
+  /* ---------- Carte possedute / in wishlist raggruppate per set ---------- */
+  async function groups() {
+    const out = new Map();
+    for (const i of items.filter(inPortfolio)) {
+      if (i.sold) continue;
+      const r = refFor(i);
+      if (!r) continue;
+      if (r.g === 'yugioh') r.key = await ygoSetName(r);
+      if (!r.key) continue;
+      const id = `${r.g}:${r.key}`;
+      if (!out.has(id)) out.set(id, { g: r.g, key: r.key, label: i.fields?.set || r.key, own: new Map(), wish: new Map() });
+      const grp = out.get(id);
+      const bag = i.wishlist ? grp.wish : grp.own;
+      if (!bag.has(r.k)) bag.set(r.k, []);
+      bag.get(r.k).push(i);
+    }
+    return out;
+  }
+  // Una carta è "posseduta" se combacia per id, oppure (Magic) per numero di collezione
+  function ownedIn(s, grp, c, bag = 'own') {
+    const m = grp?.[bag];
+    if (!m) return null;
+    if (m.has(c.k)) return m.get(c.k);
+    if (s.g === 'magic') for (const list of m.values()) if (list[0].sref?.cn === c.cn) return list;
+    if (s.g === 'pokemon') { const a = String(Number(c.cn)); for (const [k, list] of m) if (String(Number(k)) === a && a !== 'NaN') return list; }
+    return null;
+  }
+  const qtyOf = list => (list || []).reduce((t, i) => t + (Number(i.quantity) || 1), 0);
+
+  function stats(s, grp) {
+    const main = s.cards.filter(c => c.main);
+    const have = main.filter(c => ownedIn(s, grp, c)).length;
+    const extra = s.cards.filter(c => !c.main && ownedIn(s, grp, c)).length;
+    const missVals = main.filter(c => !ownedIn(s, grp, c)).map(c => c.price);
+    const missValue = missVals.some(v => v != null) ? missVals.reduce((t, v) => t + (v || 0), 0) : null;
+    return { total: main.length, have, extra, variants: s.cards.length - main.length, missValue, pct: main.length ? have / main.length : 0 };
+  }
+  const priceText = (v, cur) => (v == null ? '—' : cur === '$' ? `$${v.toFixed(2)}` : moneyText(v));
+
+  /* ---------- Elenco dei set ---------- */
+  let G_CACHE = null;
+  const initials = n => String(n).split(/[\s:&-]+/).filter(w => /^[A-Za-z0-9]/.test(w)).map(w => w[0]).join('').slice(0, 3).toUpperCase();
+  async function renderList() {
+    const body = $('#sets-body');
+    $('#sets-title').textContent = 'Sets';
+    $('#sets-back').hidden = true;
+    if (!G_CACHE) {
+      body.innerHTML = '<p class="hint">Reading your cards…</p>';
+      try { await ensureMagicRefs(); } catch { /* offline: Magic senza set */ }
+      G_CACHE = await groups().catch(() => new Map());
+    }
+    const all = [...G_CACHE.values()];
+    const games = Object.keys(G).filter(g => all.some(x => x.g === g));
+    if (!st.g || !games.includes(st.g)) st.g = games[0];
+    if (!st.g) { body.innerHTML = '<p class="hint">No Magic, Pokémon or Yu-Gi-Oh! cards recognised yet. Sets appear for cards with an automatic image.</p>'; return; }
+    const mine = all.filter(x => x.g === st.g);
+    const rows = mine.map(grp => {
+      const s = sets.get(`${grp.g}:${grp.key}`);
+      return { grp, s, t: s ? stats(s, grp) : null };
+    });
+    const sorters = {
+      done: (a, b) => (b.t?.pct ?? -1) - (a.t?.pct ?? -1),
+      date: (a, b) => String(b.s?.date || '').localeCompare(String(a.s?.date || '')),
+      name: (a, b) => (a.s?.name || a.grp.label).localeCompare(b.s?.name || b.grp.label),
+      miss: (a, b) => (a.t?.missValue ?? 1e9) - (b.t?.missValue ?? 1e9),
+    };
+    rows.sort(sorters[st.listSort]);
+    const chip = (k, l) => `<button class="fchip${st.listSort === k ? ' on' : ''}" data-ls="${k}">${l}</button>`;
+    body.innerHTML = `
+      <div class="seg">${games.map(g => `<button class="${g === st.g ? 'on' : ''}" data-gg="${g}" data-g="${g}">${G[g].icon} ${G[g].label}</button>`).join('')}</div>
+      <div class="fchips">${chip('done', 'Completion')}${chip('date', 'Release date')}${chip('name', 'Name')}${st.g !== 'pokemon' ? chip('miss', 'Cost to complete') : ''}</div>
+      ${rows.map(({ grp, s, t }) => `
+        <button class="setrow" data-set="${esc(grp.key)}" data-g="${grp.g}">
+          ${s?.icon ? `<img class="seticon${s.iconSvg ? ' svg' : ''}" src="${esc(s.icon)}" alt="${esc(initials(s?.name || grp.label))}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'seticon ini',textContent:this.alt}))">` : `<span class="seticon ini">${esc(initials(s?.name || grp.label))}</span>`}
+          <span class="tx">
+            <span class="nm">${esc(s?.name || grp.label)}</span>
+            <span class="bar"><i style="width:${t ? Math.max(1.5, t.pct * 100) : 0}%"></i></span>
+            <span class="sub"><span>${t ? `${t.have} / ${t.total} cards · ${Math.round(t.pct * 100)}%${t.extra ? ` · +${t.extra} variants` : ''}` : 'loading…'}</span><span>${esc(String(s?.date || '').slice(0, 4))}</span></span>
+          </span><span class="chev">›</span>
+        </button>`).join('')}
+      <p class="hint">Only cards with an automatic image are counted. Set lists come from ${st.g === 'magic' ? 'Scryfall' : st.g === 'pokemon' ? 'TCGdex (English sets)' : 'YGOPRODeck'}.</p>`;
+    // carica in sottofondo i set non ancora pronti
+    const todo = rows.filter(r => !r.s);
+    if (todo.length) {
+      (async () => {
+        for (const r of todo) {
+          await loadSet(r.grp.g, r.grp.key).catch(() => null);
+          if (st.screen === 'list' && $('#dlg-sets').open) renderListSoon();
+        }
+      })();
+    }
+  }
+  let listTimer = null;
+  const renderListSoon = () => { clearTimeout(listTimer); listTimer = setTimeout(renderList, 250); };
+
+  /* ---------- Un set ---------- */
+  function visibleCards(s, grp) {
+    let cards = s.cards.filter(c => st.variants || c.main || ownedIn(s, grp, c));
+    if (st.view === 'grid') {
+      if (st.filter === 'own') cards = cards.filter(c => ownedIn(s, grp, c));
+      if (st.filter === 'miss') cards = cards.filter(c => !ownedIn(s, grp, c));
+      if (st.sort === 'name') cards = [...cards].sort((a, b) => a.name.localeCompare(b.name));
+      if (st.sort === 'value') cards = [...cards].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+    }
+    return cards;
+  }
+  // Posizione nel binder: ordine di numero, 9 tasche per pagina
+  function slots(s, grp) {
+    const order = s.cards.filter(c => st.variants || c.main || ownedIn(s, grp, c));
+    return new Map(order.map((c, i) => [c.k, { page: Math.floor(i / 9) + 1, slot: (i % 9) + 1 }]));
+  }
+
+  async function renderSet() {
+    const body = $('#sets-body');
+    $('#sets-back').hidden = false;
+    const grp = G_CACHE?.get(`${st.g}:${st.key}`) || { own: new Map(), wish: new Map() };
+    $('#sets-title').textContent = grp.label || st.key;
+    let s = sets.get(`${st.g}:${st.key}`);
+    if (!s) {
+      body.innerHTML = '<p class="hint">Downloading the set list…</p>';
+      try { s = await loadSet(st.g, st.key); } catch (e) { body.innerHTML = `<p class="hint">⚠️ Could not download this set (${esc(e.message)}). Check the connection and try again.</p>`; return; }
+      if (st.screen !== 'set') return;
+    }
+    $('#sets-title').textContent = s.name;
+    const t = stats(s, grp);
+    const cards = visibleCards(s, grp);
+    const pos = slots(s, grp);
+    const tile = c => {
+      const own = ownedIn(s, grp, c), wish = ownedIn(s, grp, c, 'wish');
+      const p = pos.get(c.k);
+      return `<div class="sc${own ? '' : ' miss'}" data-k="${esc(c.k)}">
+        <img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">
+        <span class="n">${esc(c.cn)}</span>
+        ${own ? `<span class="q">×${qtyOf(own)}</span>` : `<button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
+        ${st.view === 'grid' && st.sort !== 'num' && p ? `<span class="ps">p.${p.page}·${p.slot}</span>` : ''}
+      </div>`;
+    };
+    let grid;
+    if (st.view === 'binder') {
+      const pages = [];
+      for (let i = 0; i < cards.length; i += 9) pages.push(cards.slice(i, i + 9));
+      grid = pages.map((pg, n) => `<div class="pg"><span>Binder page ${n + 1} · slots ${n * 9 + 1}–${n * 9 + pg.length}</span><span>${pg.filter(c => ownedIn(s, grp, c)).length}/${pg.length}</span></div>
+        <div class="pgbox"><div class="sgrid">${pg.map(tile).join('')}</div></div>`).join('');
+    } else grid = `<div class="sgrid">${cards.map(tile).join('')}</div>`;
+    const chip = (attr, k, l) => `<button class="fchip${st[attr] === k ? ' on' : ''}" data-${attr}="${k}">${l}</button>`;
+    const missing = s.cards.filter(c => (st.variants || c.main) && !ownedIn(s, grp, c));
+    body.innerHTML = `
+      <div class="sethead" data-g="${s.g}">
+        <div class="sh-top"><div><div class="hint">Completed</div><div class="big">${t.have} <small>/ ${t.total}</small></div></div>
+          ${t.missValue != null ? `<div class="r"><div class="hint">To complete</div><b class="money">${priceText(t.missValue, s.cards[0]?.cur)}</b></div>` : ''}</div>
+        <div class="bar"><i style="width:${Math.max(1, t.pct * 100)}%"></i></div>
+        <div class="sh-sub"><span>${Math.round(t.pct * 100)}% · main set${t.extra ? ` · you also own ${t.extra} variants` : ''}</span>
+          ${t.variants ? `<label class="vtog"><input type="checkbox" id="sets-var" ${st.variants ? 'checked' : ''}> ${t.variants} variants</label>` : ''}</div>
+      </div>
+      <div class="seg">${['grid', 'binder'].map(v => `<button class="${st.view === v ? 'on' : ''}" data-view="${v}">${v === 'grid' ? 'Grid' : 'Binder pages'}</button>`).join('')}</div>
+      ${st.view === 'grid' ? `<div class="fchips">${chip('filter', 'all', 'All')}${chip('filter', 'own', `Owned ${t.have + (st.variants ? t.extra : 0)}`)}${chip('filter', 'miss', `Missing ${missing.length}`)}
+        ${chip('sort', 'num', '№ ↑')}${chip('sort', 'name', 'Name')}${s.cards.some(c => c.price != null) ? chip('sort', 'value', 'Value') : ''}</div>` : ''}
+      ${grid}
+      <div class="sets-actions"><button class="btn" id="sets-wishall">♡ Wishlist missing</button><button class="btn primary" id="sets-print">🖨 Print missing</button></div>`;
+  }
+
+  /* ---------- Wishlist ---------- */
+  const gameLabel = g => G[g].label === 'Magic' ? 'Magic' : G[g].label;
+  function newWish(s, c) {
+    const now = Date.now();
+    return { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: c.name, quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
+      portfolio: currentPortfolio !== 'tutti' ? currentPortfolio : 'personale', condition: '',
+      fields: { game: gameLabel(s.g), product: 'Single card', set: s.name, number: c.cn, language: 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
+      imageUrl: c.imgUrl, imageExact: true, value: c.cur === '€' && c.price != null ? c.price : null,
+      ...(s.g === 'magic' ? { sref: { set: s.key, cn: c.cn, id: c.k } } : {}) };
+  }
+  async function toggleWish(k) {
+    const s = sets.get(`${st.g}:${st.key}`);
+    const grp = G_CACHE.get(`${st.g}:${st.key}`);
+    const c = s.cards.find(x => x.k === k);
+    const have = ownedIn(s, grp, c, 'wish');
+    if (have) {
+      for (const i of have) { await DB.delete(i.id); Sync.markDeleted(i.id); }
+      const ids = new Set(have.map(i => i.id));
+      items = items.filter(i => !ids.has(i.id));
+      toast(`${c.name} removed from the wishlist`);
+    } else {
+      const it = newWish(s, c);
+      items.push(it); await DB.put(it);
+      toast(`${c.name} added to the wishlist`);
+    }
+    G_CACHE = await groups(); render(); renderSet();
+  }
+  async function wishAll() {
+    const s = sets.get(`${st.g}:${st.key}`);
+    const grp = G_CACHE.get(`${st.g}:${st.key}`);
+    const miss = s.cards.filter(c => (st.variants || c.main) && !ownedIn(s, grp, c) && !ownedIn(s, grp, c, 'wish'));
+    if (!miss.length) { toast('All missing cards are already in the wishlist'); return; }
+    if (!confirm(`Add ${miss.length} missing cards of ${s.name} to the wishlist?`)) return;
+    const add = miss.map(c => newWish(s, c));
+    items.push(...add); await DB.putMany(add);
+    G_CACHE = await groups(); render(); renderSet();
+    toast(`${add.length} cards added to the wishlist`);
+  }
+
+  /* ---------- Stampa delle mancanti (63×88 mm, 9 per foglio A4) ---------- */
+  function askPrint() {
+    const s = sets.get(`${st.g}:${st.key}`);
+    const grp = G_CACHE.get(`${st.g}:${st.key}`);
+    const miss = s.cards.filter(c => (st.variants || c.main) && !ownedIn(s, grp, c));
+    const wished = miss.filter(c => ownedIn(s, grp, c, 'wish'));
+    const sheets = n => `${n} ${n === 1 ? 'card' : 'cards'} · ${Math.ceil(n / 9)} ${Math.ceil(n / 9) === 1 ? 'sheet' : 'sheets'}`;
+    $('#prt-opts').innerHTML = `
+      <button class="btn" data-prt="all" ${miss.length ? '' : 'disabled'}>All missing<small>${sheets(miss.length)}</small></button>
+      <button class="btn" data-prt="wish" ${wished.length ? '' : 'disabled'}>Only missing in wishlist<small>${sheets(wished.length)}</small></button>`;
+    $('#prt-opts').onclick = e => {
+      const b = e.target.closest('[data-prt]');
+      if (!b) return;
+      $('#dlg-prt').close();
+      openPrint(s, b.dataset.prt === 'wish' ? wished : miss, slots(s, grp));
+    };
+    $('#dlg-prt').showModal();
+  }
+  function openPrint(s, cards, pos) {
+    const pv = $('#print-view');
+    const pages = [];
+    for (let i = 0; i < cards.length; i += 9) pages.push(cards.slice(i, i + 9));
+    pv.querySelector('.pv-sheets').innerHTML = pages.map((pg, n) => `
+      <div class="sheet">
+        <div class="sh-hd"><b>MAGPIE · ${esc(s.name)} — missing cards</b><span>Sheet ${n + 1} of ${pages.length} · cut along the dashed lines · 63×88 mm</span></div>
+        <div class="sh-grid">${pg.map(c => { const p = pos.get(c.k); return `
+          <div class="pc"><img src="${esc(c.big)}" alt=""><span class="wm">PLACEHOLDER</span>
+            <div class="lb"><b>#${esc(c.cn)} ${esc(c.name)}</b><span>${p ? `p.${p.page} · slot ${p.slot}` : ''}</span></div></div>`; }).join('')}</div>
+      </div>`).join('');
+    pv.querySelector('.pv-info').textContent = `${cards.length} ${cards.length === 1 ? 'card' : 'cards'} · ${pages.length} ${pages.length === 1 ? 'sheet' : 'sheets'}`;
+    $('#dlg-sets').close();
+    pv.hidden = false;
+    document.body.classList.add('printing');
+    fitSheets();
+  }
+  function fitSheets() {
+    const pv = $('#print-view');
+    const w = pv.clientWidth - 24;
+    pv.style.setProperty('--z', Math.min(1, w / 794).toFixed(3));   // 210 mm ≈ 794 px
+  }
+  async function doPrint() {
+    const imgs = [...$('#print-view').querySelectorAll('img')];
+    const btn = $('#pv-print');
+    btn.disabled = true; btn.textContent = 'Loading images…';
+    await Promise.all(imgs.map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; })));
+    btn.disabled = false; btn.textContent = '🖨 Print';
+    window.print();
+  }
+  function closePrint() {
+    $('#print-view').hidden = true;
+    document.body.classList.remove('printing');
+    $('#dlg-sets').showModal();
+  }
+
+  /* ---------- Apertura ed eventi ---------- */
+  async function open(gameKey) {
+    G_CACHE = null;
+    if (G[gameKey]) st.g = gameKey;
+    st.screen = 'list';
+    $('#dlg-sets').showModal();
+    renderList();
+  }
+  function rerender() { return st.screen === 'set' ? renderSet() : renderList(); }
+
+  function bind() {
+    $('#sets-back').addEventListener('click', () => { st.screen = 'list'; renderList(); });
+    $('#sets-body').addEventListener('click', e => {
+      const b = e.target.closest('button, .sc');
+      if (!b) return;
+      if (b.dataset.gg) { st.g = b.dataset.gg; renderList(); return; }
+      if (b.dataset.ls) { st.listSort = b.dataset.ls; renderList(); return; }
+      if (b.dataset.set) { st.screen = 'set'; st.key = b.dataset.set; st.g = b.dataset.g; st.filter = 'all'; st.sort = 'num'; renderSet(); $('#sets-body').scrollTop = 0; return; }
+      if (b.dataset.view) { st.view = b.dataset.view; renderSet(); return; }
+      if (b.dataset.filter) { st.filter = b.dataset.filter; renderSet(); return; }
+      if (b.dataset.sort) { st.sort = b.dataset.sort; renderSet(); return; }
+      if (b.dataset.wish) { toggleWish(b.dataset.wish); return; }
+      if (b.id === 'sets-wishall') { wishAll(); return; }
+      if (b.id === 'sets-print') { askPrint(); return; }
+      if (b.classList.contains('sc')) {
+        const s = sets.get(`${st.g}:${st.key}`);
+        const grp = G_CACHE.get(`${st.g}:${st.key}`);
+        const c = s.cards.find(x => x.k === b.dataset.k);
+        const own = ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish');
+        if (own) openItem(own[0]);
+        else { $('#viewer-img').src = c.big; $('#dlg-viewer').showModal(); }
+      }
+    });
+    $('#sets-body').addEventListener('change', e => { if (e.target.id === 'sets-var') { st.variants = e.target.checked; renderSet(); } });
+    // dopo aver modificato una carta, aggiorna il set
+    $('#dlg-item').addEventListener('close', async () => { if ($('#dlg-sets').open) { G_CACHE = await groups(); rerender(); } });
+    $('#pv-print').addEventListener('click', doPrint);
+    $('#pv-close').addEventListener('click', closePrint);
+    window.addEventListener('resize', () => { if (!$('#print-view').hidden) fitSheets(); });
+  }
+
+  return { open, bind, refFor };
+})();

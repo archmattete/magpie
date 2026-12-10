@@ -207,6 +207,26 @@
     <div class="dlg-body" id="val-body"></div>
   </dialog>
 
+  <dialog id="dlg-sets">
+    <div class="dlg-head">
+      <button type="button" class="icon-btn" id="sets-back" aria-label="Back" hidden>‹</button>
+      <h2 id="sets-title">Sets</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body" id="sets-body"></div>
+  </dialog>
+
+  <dialog id="dlg-prt" class="small">
+    <div class="dlg-head">
+      <h2>Print missing cards</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div class="prt-opts" id="prt-opts"></div>
+      <p class="hint">Real card size (63×88 mm), 9 per A4 sheet, in black and white. In the print settings choose A4 and scale 100% / "actual size".</p>
+    </div>
+  </dialog>
+
   <dialog id="dlg-ctp">
     <div class="dlg-head">
       <h2>CardTrader purchases</h2>
@@ -233,10 +253,16 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <div id="print-view" hidden>
+    <div class="pv-bar"><button type="button" class="btn" id="pv-close">‹ Back</button><span class="pv-info"></span><button type="button" class="btn primary" id="pv-print">🖨 Print</button></div>
+    <div class="pv-sheets"></div>
+  </div>
+
   <script src="cardimages.js"></script>
   <script src="charts.js"></script>
   <script src="sync.js"></script>
   <script src="cardtrader.js"></script>
+  <script src="sets.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

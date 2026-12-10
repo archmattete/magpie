@@ -264,8 +264,9 @@ function renderGames(list) {
   list.filter(i => i.type === 'carte').forEach(i => { counts[gameName(i)] = (counts[gameName(i)] || 0) + 1; });
   const games = Object.keys(counts).sort((a, b) => gameRank({ type: 'carte', fields: { game: a } }) - gameRank({ type: 'carte', fields: { game: b } }));
   if (currentGame && !counts[currentGame]) currentGame = '';
-  $('#games').hidden = games.length < 2;
+  $('#games').hidden = !games.length || (games.length < 2 && !games.some(g => ['Magic', 'Pokémon', 'Yu-Gi-Oh!'].includes(g)));
   $('#games').innerHTML = `<button class="tab${!currentGame ? ' active' : ''}" data-game="">All games<small>${list.length}</small></button>` +
+    `<button class="tab sets-btn" data-sets>📚 Sets</button>` +
     games.map(g => {
       const key = colorKey({ type: 'carte', fields: { game: g } });
       return `<button class="tab game${g === currentGame ? ' active' : ''}" data-game="${esc(g)}" data-g="${key}">${GAME_ICONS[key] || '🃏'} ${esc(g)}<small>${counts[g]}</small></button>`;
@@ -1056,6 +1057,7 @@ function bindEvents() {
     if (b) { currentTab = b.dataset.tab; render(); }
   });
   $('#games').addEventListener('click', e => {
+    if (e.target.closest('[data-sets]')) { SetsView.open(colorKey({ type: 'carte', fields: { game: currentGame } })); return; }
     const b = e.target.closest('[data-game]');
     if (b) { currentGame = b.dataset.game; render(); }
   });
@@ -1116,6 +1118,7 @@ function bindEvents() {
   $('#btn-images').addEventListener('click', findAllImages);
   $('#btn-prices').addEventListener('click', () => refreshPrices(true));
   $('#btn-ct-test').addEventListener('click', ctTest);
+  SetsView.bind();
   $('#btn-ct-buys').addEventListener('click', ctImportPurchases);
   // Tocco sull'immagine: la mostra a schermo intero (la versione grande, se esiste)
   $('#photo-preview').addEventListener('click', () => {
