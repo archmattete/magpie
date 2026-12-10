@@ -397,7 +397,13 @@ const SetsView = (() => {
   function rerender() { return st.screen === 'set' ? renderSet() : renderList(); }
 
   function bind() {
-    $('#sets-back').addEventListener('click', () => { st.screen = 'list'; renderList(); });
+    const toList = () => { st.screen = 'list'; renderList(); $('#sets-body').scrollTop = 0; };
+    $('#sets-back').addEventListener('click', toList);
+    // Dentro un set, ✕ e il tasto Indietro di Android tornano all'elenco dei set
+    $('#dlg-sets').addEventListener('click', e => {
+      if (st.screen === 'set' && e.target.closest('[data-close]')) { e.preventDefault(); e.stopImmediatePropagation(); toList(); }
+    }, true);
+    $('#dlg-sets').addEventListener('cancel', e => { if (st.screen === 'set') { e.preventDefault(); toList(); } });
     $('#sets-body').addEventListener('click', e => {
       const b = e.target.closest('button, .sc');
       if (!b) return;
