@@ -193,7 +193,9 @@ const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-const money = n => (Number(n) || 0).toLocaleString('en-IE', { style: 'currency', currency: 'EUR' });
+const moneyText = n => (Number(n) || 0).toLocaleString('en-IE', { style: 'currency', currency: 'EUR' });
+// Gli importi sono sempre avvolti in .money: in modalità privacy vengono sfocati
+const money = n => `<span class="money">${moneyText(n)}</span>`;
 
 function toast(msg, ms = 3000) {
   const t = $('#toast');
@@ -259,7 +261,8 @@ function renderGames(list) {
 }
 
 function sorted(list) {
-  const by = $('#sort').value;
+  let by = $('#sort').value;
+  if (by === 'value' && valuesHidden()) by = 'game';   // l'ordine per valore rivelerebbe le carte più care
   const creator = i => norm(i.fields?.[TYPES[i.type]?.creator]);
   const cmp = {
     updated: (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
@@ -273,6 +276,7 @@ function sorted(list) {
 }
 
 function render() {
+  applyPrivacy();
   renderTabs();
   const q = norm($('#search').value);
   const words = q.split(/\s+/).filter(Boolean);
@@ -358,7 +362,7 @@ function colorKey(i) {
 
 function gainHTML(diff, base) {
   const pct = base > 0 ? ` (${diff >= 0 ? '+' : ''}${Math.round(diff / base * 100)}%)` : '';
-  return `<span class="gain ${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? '+' : ''}${money(diff)}${pct}</span>`;
+  return `<span class="gain money ${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? '+' : ''}${money(diff)}${pct}</span>`;
 }
 
 function renderHero(list) {
@@ -378,12 +382,12 @@ function renderHero(list) {
   $('#hero').hidden = !items.length;
   $('#hero').innerHTML = `
     <div class="hero-label">${esc(label)} · ${esc(where)}</div>
-    <div class="hero-value">${money(total)}</div>
+    <div class="hero-value" data-reveal>${money(total)}</div>
     <div class="hero-row">
       <span class="chip"><b>${list.length}</b> ${list.length === 1 ? 'item' : 'items'}</span>
       <span class="chip"><b>${pieces}</b> ${pieces === 1 ? 'copy' : 'copies'}</span>
-      ${withCost.length ? `<span class="chip">${isSold ? 'Profit' : 'Potential profit'} <b class="${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}${money(gain)}</b></span>` : ''}
-      ${top && top.value ? `<span class="chip">Top: <b>${esc(top.title)}</b> ${money(top.value)}</span>` : ''}
+      ${withCost.length ? `<span class="chip">${isSold ? 'Profit' : 'Potential profit'} <b class="money ${gain >= 0 ? 'pos' : 'neg'}">${gain >= 0 ? '+' : ''}${money(gain)}</b></span>` : ''}
+      ${top && top.value ? `<span class="chip money">Top: <b>${esc(top.title)}</b> ${money(top.value)}</span>` : ''}
     </div>`;
 }
 
@@ -459,7 +463,7 @@ function updateProfit() {
   const box = $('#profit');
   const line = (label, diff, base) => {
     const pct = base ? ` (${diff >= 0 ? '+' : ''}${Math.round(diff / base * 100)}%)` : '';
-    return `${label}: <b class="${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? '+' : ''}${money(diff)}${pct}</b>`;
+    return `${label}: <b class="money ${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? '+' : ''}${money(diff)}${pct}</b>`;
   };
   let html = '';
   if (paid == null) html = '';
@@ -571,7 +575,7 @@ function renderStats() {
   const cashed = sold.reduce((s, i) => s + (Number(i.soldPrice) || 0), 0);
   const realized = sold.filter(i => i.soldPrice != null && i.paid != null)
     .reduce((s, i) => s + Number(i.soldPrice) - Number(i.paid) * qty(i), 0);
-  const signed = n => `<b class="${n >= 0 ? 'pos' : 'neg'}">${n >= 0 ? '+' : ''}${money(n)}</b>`;
+  const signed = n => `<b class="money ${n >= 0 ? 'pos' : 'neg'}">${n >= 0 ? '+' : ''}${money(n)}</b>`;
   const per = Object.entries(TYPES).map(([k, d]) => {
     const n = owned.filter(i => i.type === k).length;
     return n ? `<div class="stat"><b>${n}</b><span>${d.icon} ${esc(d.label)}</span></div>` : '';
@@ -839,6 +843,70 @@ async function importCollectr(file) {
   toast(`Imported ${added} new cards, ${updated} updated. Check that prices are in the right currency.`, 6000);
 }
 
+/* ===================== Modalità privacy: valori nascosti ===================== */
+
+let privacyOn = localStorage.getItem('privacy') === '1';
+let revealedUntil = 0;
+let revealTimer = null;
+const REVEAL_SECONDS = 60;
+const valuesHidden = () => privacyOn && Date.now() >= revealedUntil;
+
+function applyPrivacy() {
+  const hidden = valuesHidden();
+  document.body.classList.toggle('privacy', hidden);
+  const eye = $('#btn-eye');
+  eye.hidden = !privacyOn;
+  eye.textContent = hidden ? '🙈' : '👁️';
+  eye.setAttribute('aria-label', hidden ? 'Show values' : 'Hide values');
+  const opt = $('#sort option[value="value"]');
+  opt.hidden = opt.disabled = hidden;
+  if (hidden && $('#sort').value === 'value') $('#sort').value = 'game';
+  if (!hidden && localStorage.getItem('sort') === 'value') $('#sort').value = 'value';
+  $('#privacy-toggle').checked = privacyOn;
+}
+
+function hideValues() {
+  revealedUntil = 0;
+  clearTimeout(revealTimer);
+  render();
+  if ($('#dlg-menu').open) renderStats();
+}
+
+// Chiede conferma, poi esegue `then` (mostra per 60 s oppure disattiva la privacy)
+function askReveal(then) {
+  const dlg = $('#dlg-reveal');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.onclose = () => { if (dlg.returnValue === 'ok') then(); };
+}
+
+function revealForAWhile() {
+  revealedUntil = Date.now() + REVEAL_SECONDS * 1000;
+  clearTimeout(revealTimer);
+  revealTimer = setTimeout(hideValues, REVEAL_SECONDS * 1000);
+  render();
+  if ($('#dlg-menu').open) renderStats();
+  toast(`Values visible for ${REVEAL_SECONDS} seconds`);
+}
+
+function bindPrivacy() {
+  $('#btn-eye').addEventListener('click', () => (valuesHidden() ? askReveal(revealForAWhile) : hideValues()));
+  document.addEventListener('click', e => {
+    if (valuesHidden() && e.target.closest('[data-reveal]')) { e.stopPropagation(); e.preventDefault(); askReveal(revealForAWhile); }
+  }, true);
+  $('#privacy-toggle').addEventListener('change', e => {
+    if (e.target.checked) {
+      privacyOn = true; localStorage.setItem('privacy', '1'); hideValues(); renderStats();
+      toast('Privacy mode on: values are hidden');
+    } else {
+      e.target.checked = true;   // per spegnerla serve la conferma
+      askReveal(() => { privacyOn = false; localStorage.setItem('privacy', '0'); clearTimeout(revealTimer); render(); renderStats(); toast('Privacy mode off'); });
+    }
+  });
+  // Se esci dall'app, i valori tornano nascosti
+  document.addEventListener('visibilitychange', () => { if (document.hidden && privacyOn && revealedUntil) hideValues(); });
+}
+
 /* ===================== Avvio ===================== */
 
 function bindEvents() {
@@ -922,6 +990,7 @@ async function init() {
   renderPortfolioSelect();
   bindEvents();
   bindDateFields();
+  bindPrivacy();
   await DB.open();
   items = await DB.all();
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));

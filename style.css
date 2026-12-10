@@ -211,3 +211,16 @@ h3 { font-size: .8rem; margin: 6px 0 0; text-transform: uppercase; letter-spacin
   border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-size: 1.05rem; line-height: 1; }
 .date-pick:hover { background: var(--card2); }
 .date-native { position: absolute; right: 0; bottom: 0; width: 40px; height: 100%; opacity: 0; pointer-events: none; }
+
+/* Modalità privacy */
+.money { transition: filter .25s; }
+.privacy .money { filter: blur(7px); user-select: none; -webkit-user-select: none; cursor: pointer; }
+.privacy .money.pos, .privacy .money.neg, .privacy .money .pos, .privacy .money .neg { color: var(--muted); }
+.privacy .money-in { color: transparent; text-shadow: 0 0 9px rgba(238,240,246,.85); pointer-events: none; }
+.privacy .hero-value { cursor: pointer; }
+.privacy .hero-label::after { content: " · tap to show"; text-transform: none; letter-spacing: 0; opacity: .7; }
+#btn-eye { font-size: 1.1rem; }
+dialog.small { width: min(360px, 100vw - 32px); }
+.reveal-body { align-items: center; text-align: center; gap: 6px; padding-top: 22px; }
+.reveal-body h2 { margin: 0; font-size: 1.15rem; }
+.reveal-icon { font-size: 2.4rem; }

@@ -16,6 +16,7 @@
     <div class="top-row">
       <div class="logo"><img src="icon.svg" alt=""></div>
       <h1><img src="magpie-wordmark.svg" alt="Magpie"></h1>
+      <button class="icon-btn" id="btn-eye" aria-label="Show values" hidden>🙈</button>
       <button class="icon-btn" id="btn-menu" aria-label="Menu">⋯</button>
     </div>
     <div class="search-row">
@@ -84,10 +85,10 @@
           </div>
           <label>Portfolio <select name="portfolio"></select></label>
           <div class="row2">
-            <label>Purchase price (€ each) <input name="paid" type="number" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Purchase price (€ each) <input name="paid" class="money-in" type="number" min="0" step="0.01" inputmode="decimal"></label>
             <label>Purchase date <span class="date-field"><input name="paidDate" class="date" placeholder="yyyy/mm/dd" inputmode="numeric" maxlength="10" autocomplete="off"><button type="button" class="date-pick" aria-label="Pick a date">📅</button><input type="date" class="date-native" tabindex="-1" aria-hidden="true"></span></label>
           </div>
-          <label>Current estimated value (€ each) <input name="value" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>Current estimated value (€ each) <input name="value" class="money-in" type="number" min="0" step="0.01" inputmode="decimal"></label>
           <label>Location <input name="location" placeholder="e.g. Binder 2, shelf" list="locations"></label>
           <datalist id="locations"></datalist>
           <label>Tags <input name="tags" placeholder="comma separated"></label>
@@ -104,7 +105,7 @@
           <legend>Sale</legend>
           <label class="check"><input type="checkbox" name="sold"> Sold</label>
           <div class="row2">
-            <label>Sale price (€ total) <input name="soldPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Sale price (€ total) <input name="soldPrice" class="money-in" type="number" min="0" step="0.01" inputmode="decimal"></label>
             <label>Sale date <span class="date-field"><input name="soldDate" class="date" placeholder="yyyy/mm/dd" inputmode="numeric" maxlength="10" autocomplete="off"><button type="button" class="date-pick" aria-label="Pick a date">📅</button><input type="date" class="date-native" tabindex="-1" aria-hidden="true"></span></label>
           </div>
         </fieldset>
@@ -129,6 +130,9 @@
     <div class="dlg-body">
       <h3 id="stats-title">Summary</h3>
       <div id="stats"></div>
+      <h3>Privacy</h3>
+      <label class="check"><input type="checkbox" id="privacy-toggle"> Hide values (privacy mode)</label>
+      <p class="hint">Prices and totals are blurred, so you can show your collection to others. Tap 🙈 at the top to reveal them for 60 seconds.</p>
       <h3>Data</h3>
       <div class="menu-actions">
         <button class="btn" id="btn-export">⬇️ Export backup (JSON)</button>
@@ -158,6 +162,22 @@
         <button class="btn primary" type="submit">Add</button>
       </form>
     </div>
+  </dialog>
+
+  <!-- Conferma per mostrare i valori -->
+  <dialog id="dlg-reveal" class="small">
+    <form method="dialog">
+      <div class="dlg-body reveal-body">
+        <div class="reveal-icon">🙈</div>
+        <h2>Show collection values?</h2>
+        <p class="hint">Make sure no one is looking over your shoulder.</p>
+      </div>
+      <div class="dlg-foot">
+        <span class="spacer"></span>
+        <button class="btn ghost" value="cancel">Cancel</button>
+        <button class="btn primary" value="ok">Show</button>
+      </div>
+    </form>
   </dialog>
 
   <div id="toast" class="toast" hidden></div>
