@@ -100,7 +100,10 @@ const SetsView = (() => {
       const s = await cj(`https://api.tcgdex.net/v2/en/sets/${key}`);
       const off = s.cardCount?.official || Infinity;
       return {
-        g, key, name: s.name, date: s.releaseDate, icon: s.symbol ? s.symbol + '.png' : null,
+        g, key, name: s.name, date: s.releaseDate,
+        // TCGdex a volte non indica il simbolo anche se c'è: prova il percorso standard, poi il logo
+        icon: s.symbol ? s.symbol + '.png' : `https://assets.tcgdex.net/univ/${s.serie?.id || ''}/${key}/symbol.png`,
+        iconAlt: s.logo ? s.logo + '.png' : null,
         cards: (s.cards || []).filter(c => c.image).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: c.name,
           img: c.image + '/low.webp', big: c.image + '/high.webp', imgUrl: c.image + '/high.webp', price: null, cur: '',
           main: /^\d+$/.test(c.localId) && Number(c.localId) <= off })),
@@ -205,7 +208,7 @@ const SetsView = (() => {
       <div class="fchips">${chip('done', 'Completion')}${chip('date', 'Release date')}${chip('name', 'Name')}${st.g !== 'pokemon' ? chip('miss', 'Cost to complete') : ''}</div>
       ${rows.map(({ grp, s, t }) => `
         <button class="setrow" data-set="${esc(grp.key)}" data-g="${grp.g}">
-          ${s?.icon ? `<img class="seticon${s.iconSvg ? ' svg' : ''}" src="${esc(s.icon)}" alt="${esc(initials(s?.name || grp.label))}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'seticon ini',textContent:this.alt}))">` : `<span class="seticon ini">${esc(initials(s?.name || grp.label))}</span>`}
+          ${s?.icon ? `<img class="seticon${s.iconSvg ? ' svg' : ''}" src="${esc(s.icon)}" alt="${esc(initials(s?.name || grp.label))}" loading="lazy" ${s.iconAlt ? ` data-alt="${esc(s.iconAlt)}"` : ''} onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt');this.classList.add('logo')}else this.replaceWith(Object.assign(document.createElement('span'),{className:'seticon ini',textContent:this.alt}))">` : `<span class="seticon ini">${esc(initials(s?.name || grp.label))}</span>`}
           <span class="tx">
             <span class="nm">${esc(s?.name || grp.label)}</span>
             <span class="bar"><i style="width:${t ? Math.max(1.5, t.pct * 100) : 0}%"></i></span>

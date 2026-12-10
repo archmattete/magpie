@@ -378,3 +378,4 @@ dialog.small { width: min(360px, 100vw - 32px); }
   body.printing .pv-sheets { padding: 0; gap: 0; display: block; }
   body.printing .sheet { zoom: 1; box-shadow: none; break-after: page; page-break-after: always; }
 }
+.seticon.logo { width: 34px; height: 34px; object-fit: contain; border-radius: 6px; }
