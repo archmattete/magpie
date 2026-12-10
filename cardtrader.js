@@ -155,7 +155,24 @@ const CardTrader = (() => {
     return out;
   }
 
-  return { call, test, market, loadFor, fresh, link, purchases, findBlueprint, clean };
+  // Quando non trova acquisti: descrive cosa risponde CardTrader (senza dati personali)
+  async function diagnose() {
+    const shape = j => Array.isArray(j) ? `list of ${j.length}` : j && typeof j === 'object' ? `object {${Object.keys(j).slice(0, 6).join(', ')}}` : typeof j;
+    const parts = [];
+    for (const [label, params] of [['buyer', { order_as: 'buyer' }], ['no filter', {}], ['seller', { order_as: 'seller' }]]) {
+      try {
+        const j = await call('orders', { ...params, page: 1, limit: 100 });
+        const l = list(j);
+        const states = [...new Set(l.map(o => o.state).filter(Boolean))].slice(0, 5).join('/');
+        const keys = l[0] ? Object.keys(l[0]).slice(0, 12).join(',') : '';
+        parts.push(`${label}: ${shape(j)}${states ? ` [${states}]` : ''}${keys ? ` keys: ${keys}` : ''}`);
+      } catch (e) { parts.push(`${label}: ${e.message}`); }
+      await sleep(250);
+    }
+    return parts.join(' · ');
+  }
+
+  return { call, test, market, diagnose, loadFor, fresh, link, purchases, findBlueprint, clean };
 })();
 
 /* ---------- Interfaccia ---------- */
@@ -198,7 +215,7 @@ async function ctImportPurchases() {
   try {
     out.textContent = 'Reading your CardTrader orders…';
     const buys = await CardTrader.purchases((p, n) => { out.textContent = `Reading your CardTrader orders… page ${p} (${n} cards)`; });
-    if (!buys.length) { out.textContent = 'No purchases found on CardTrader.'; return; }
+    if (!buys.length) { out.textContent = 'No purchases found. Checking what CardTrader answers…'; out.textContent = 'No purchases found. Details: ' + await CardTrader.diagnose(); return; }
     const C = CardTrader.clean;
     const cards = items.filter(i => i.type === 'carte');
     const rows = buys.map(b => {
