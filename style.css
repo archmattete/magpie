@@ -458,3 +458,5 @@ dialog.full .dlg-head h2 { flex: 1; white-space: nowrap; overflow: hidden; text-
 .sp-bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 4px; }
 .sp-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #7c6cff, #5ec8ff); }
 .sp-row .hint { margin: 2px 0 0; font-size: .75rem; }
+/* Wishlist: in bianco e nero nelle liste, a colori nella scheda */
+.item.wish .thumb img { filter: grayscale(1) brightness(.82) contrast(.95); }

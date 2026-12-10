@@ -355,7 +355,7 @@ function render() {
       price = '<span class="val none">no value</span>';
     }
 
-    return `<button class="item" data-id="${esc(i.id)}" data-g="${g}">
+    return `<button class="item${i.wishlist && !i.sold ? ' wish' : ''}" data-id="${esc(i.id)}" data-g="${g}">
       <div class="thumb">
         ${left.length ? `<div class="corner l">${left.join('')}</div>` : ''}
         ${right.length ? `<div class="corner r">${right.join('')}</div>` : ''}
@@ -766,13 +766,21 @@ async function clearImageCache() {
 async function applyAdd(data) {
   const have = new Set(items.map(i => i.id));
   const gone = new Set((JSON.parse(localStorage.getItem('sync:deleted') || '[]') || []).map(t => t.id));
-  const add = data.items.filter(i => i?.id && !have.has(i.id) && !gone.has(i.id)).map(migrateItem);
+  const now = Date.now();
+  // data di modifica attuale: così la sincronizzazione le porta anche sugli altri dispositivi
+  const add = data.items.filter(i => i?.id && !have.has(i.id) && !gone.has(i.id)).map(i => migrateItem({ ...i, updatedAt: now }));
   if (add.length) { await DB.putMany(add); items = await DB.all(); render(); }
   return add.length;
 }
 
 const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json', 'fixes/wishlist-pokemon-1.json', 'fixes/wishlist-pokemon-images-1.json'];
 async function applyBundledFixes() {
+  // La prima versione della wishlist Pokémon aveva una data vecchia e non veniva sincronizzata
+  if (!localStorage.getItem('touch:wl-pkmn-1')) {
+    const old = items.filter(i => i.updatedAt === 1765360800000 && String(i.id).startsWith('wl-pkmn-'));
+    if (old.length) { const now = Date.now(); old.forEach(i => { i.updatedAt = now; }); await DB.putMany(old); }
+    localStorage.setItem('touch:wl-pkmn-1', '1');
+  }
   for (const f of FIXES) {
     const key = 'fix:' + f;
     if (localStorage.getItem(key)) continue;
