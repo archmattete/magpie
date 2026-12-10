@@ -675,6 +675,22 @@ function exportJSON() {
 
 async function importJSON(file) {
   const data = JSON.parse(await file.text());
+  // File di correzione: cambia solo alcuni campi di oggetti già presenti
+  if (data?.kind === 'patch' && Array.isArray(data.patches)) {
+    const byId = new Map(items.map(i => [i.id, i]));
+    const hits = data.patches.filter(p => byId.has(p.id) && p.set && typeof p.set === 'object');
+    if (!hits.length) return toast('Nothing to fix: none of these items are in your collection');
+    if (!confirm(`${data.title || 'This fix'} will update ${hits.length} items. Continue?`)) return;
+    const changed = hits.map(p => {
+      const it = { ...byId.get(p.id), updatedAt: Date.now() };
+      for (const [k, v] of Object.entries(p.set)) { if (v === null) delete it[k]; else it[k] = v; }
+      return it;
+    });
+    await DB.putMany(changed);
+    items = await DB.all();
+    render();
+    return toast(`${changed.length} items updated`);
+  }
   const list = Array.isArray(data) ? data : data.items;
   if (!Array.isArray(list)) throw new Error('Unrecognized file');
   if (!confirm(`This backup contains ${list.length} items. They will be added or updated (nothing you already have will be deleted). Continue?`)) return;
