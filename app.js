@@ -276,7 +276,16 @@ function sorted(list) {
   let by = $('#sort').value;
   if (by === 'value' && valuesHidden()) by = 'game';   // l'ordine per valore rivelerebbe le carte più care
   const creator = i => norm(i.fields?.[TYPES[i.type]?.creator]);
+  // Numero nel set: "013/198" → 13, "LOB-EN001" → 1, "OP15-045" → 45 (senza numero in fondo)
+  const setNo = i => { const m = String(i.fields?.number || '').split('/')[0].match(/(\d+)\D*$/); return m ? Number(m[1]) : Infinity; };
+  const bySet = dir => (a, b) => gameRank(a) - gameRank(b)
+    || norm(a.fields?.set).localeCompare(norm(b.fields?.set), 'en')
+    || (setNo(a) === setNo(b) ? 0 : setNo(a) === Infinity ? 1 : setNo(b) === Infinity ? -1 : dir * (setNo(a) - setNo(b)))
+    || String(a.fields?.number || '').localeCompare(String(b.fields?.number || ''), 'en', { numeric: true })
+    || norm(a.title).localeCompare(norm(b.title), 'en');
   const cmp = {
+    setAsc: bySet(1),
+    setDesc: bySet(-1),
     updated: (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
     title: (a, b) => norm(a.title).localeCompare(norm(b.title), 'en'),
     creator: (a, b) => creator(a).localeCompare(creator(b), 'en') || norm(a.title).localeCompare(norm(b.title), 'en'),
