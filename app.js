@@ -805,6 +805,20 @@ async function applyBundledFixes() {
       if (n) toast(data.kind === 'add' ? `${data.title}: ${n} cards added to the wishlist` : f.includes('history') ? `Price history added: ${n} past days` : `Card images fixed: ${n} items updated`);
     } catch { /* offline: riprova alla prossima apertura */ }
   }
+  // Una volta: le carte Pokémon del portfolio "Personale" passano al portfolio Pokémon
+  if (!localStorage.getItem('move:pkmn-1')) {
+    const dest = portfolios.find(p => p.id !== 'personale' && norm(p.name).includes('pokemon'));
+    if (dest) {
+      const mv = items.filter(i => pf(i) === 'personale' && i.type === 'carte' && colorKey(i) === 'pokemon');
+      if (mv.length) {
+        const now = Date.now();
+        mv.forEach(i => { i.portfolio = dest.id; i.updatedAt = now; });
+        await DB.putMany(mv); render();
+        toast(`${mv.length} Pokémon cards moved to the "${dest.name}" portfolio`);
+      }
+      localStorage.setItem('move:pkmn-1', '1');
+    }
+  }
 }
 
 async function importJSON(file) {
