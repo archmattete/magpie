@@ -699,7 +699,7 @@ async function applyPatch(data) {
 }
 
 // Correzioni distribuite con l'app: applicate una sola volta per dispositivo
-const FIXES = ['fixes/pokemon-images-1.json'];
+const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json'];
 async function applyBundledFixes() {
   for (const f of FIXES) {
     const key = 'fix:' + f;
@@ -707,10 +707,11 @@ async function applyBundledFixes() {
     try {
       const res = await fetch(f, { cache: 'no-store' });
       if (!res.ok) continue;
-      const n = await applyPatch(await res.json());
+      const data = await res.json();
+      const n = data.kind === 'history' ? await applyHistorySeed(data) : await applyPatch(data);
       // senza carte (app appena installata) riprova alla prossima apertura
-      if (n || items.length) localStorage.setItem(key, String(Date.now()));
-      if (n) toast(`Card images fixed: ${n} items updated`);
+      if (n || items.some(i => i.value != null)) localStorage.setItem(key, String(Date.now()));
+      if (n) toast(f.includes('history') ? `Price history added: ${n} past days` : `Card images fixed: ${n} items updated`);
     } catch { /* offline: riprova alla prossima apertura */ }
   }
 }

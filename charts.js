@@ -173,7 +173,7 @@ function drawChart(host, opts) {
     cross.setAttribute('x1', x(k)); cross.setAttribute('x2', x(k)); cross.setAttribute('visibility', 'visible');
     series.forEach((s, j) => { dots[j].setAttribute('cx', x(k)); dots[j].setAttribute('cy', y(s.vals[k])); dots[j].setAttribute('visibility', 'visible'); });
     const rows = series.filter(s => s.name).map(s => `<div><i style="background:${s.color}"></i>${esc(s.name)} <b class="money">${moneyText(s.vals[k])}</b></div>`).join('');
-    tip.innerHTML = `<div class="tip-day">${longDay(days[k].day)}</div>${rows}`;
+    tip.innerHTML = `<div class="tip-day">${longDay(days[k].day)}${days[k].est ? ' · estimated' : ''}</div>${rows}`;
     tip.hidden = false;
     const tw = tip.offsetWidth, left = Math.min(Math.max(x(k) - tw / 2, 0), W - tw);
     tip.style.left = `${left}px`;
@@ -345,6 +345,37 @@ function renderItemMarket(item) {
     requestAnimationFrame(() => drawChart($('#item-chart'), { days, series: [{ vals, color: '#8b7cff', width: 2.2, area: true, name: 'Value' }], height: 170 }));
     bindRanges(box, () => renderItemMarket(items.find(i => i.id === item.id) || item));
   }
+}
+
+/* ---------- Storico importato (prezzi passati da MTGJSON e TCGplayer) ----------
+   Per ogni carta il file contiene i prezzi di mercato dei giorni passati: il valore di quel giorno è
+   il valore attuale × (prezzo di allora / prezzo più recente). Gli oggetti senza storico restano costanti. */
+async function applyHistorySeed(data) {
+  if (!items.some(counted)) return 0;          // collezione ancora vuota: riprova alla prossima apertura
+  const have = new Set(history.map(e => e.day)), td = today();
+  const ratios = {};
+  for (const [id, vals] of Object.entries(data.items || {})) {
+    const idx = vals.map((x, j) => (x != null ? j : -1)).filter(j => j >= 0);
+    if (!idx.length) continue;
+    const last = vals[idx[idx.length - 1]];
+    ratios[id] = vals.map((x, j) => {
+      if (x != null) return x / last;
+      const before = idx.filter(k => k < j);
+      return (before.length ? vals[before[before.length - 1]] : vals[idx[0]]) / last;
+    });
+  }
+  const add = [];
+  data.days.forEach((d, j) => {
+    if (have.has(d) || d >= td) return;
+    const v = {};
+    for (const it of items) if (counted(it)) {
+      const r = ratios[it.id] ? ratios[it.id][j] : 1;
+      v[it.id] = [Math.round(Number(it.value) * r * 100) / 100, Number(it.quantity) || 1];
+    }
+    add.push({ day: d, v, est: true });
+  });
+  if (add.length) { await DB.putDays(add); await loadHistory(); render(); }
+  return add.length;
 }
 
 /* ---------- Aggiornamento giornaliero dei prezzi ---------- */
