@@ -320,7 +320,7 @@ function renderItemMarket(item) {
   if (m?.cm?.anyPrint != null) rows.push(['Cardmarket', 'cheapest print of this card', money(m.cm.anyPrint)]);
   if (m?.us) rows.push([m.us.label, 'USA · in dollars', usd(m.us.price)]);
   if (isCard) {
-    rows.push(['CardTrader Zero', 'with the Supabase connection', '<span class="soon">soon</span>']);
+    rows.push(...ctRows(item));
     rows.push(['eBay sold', 'needs an eBay developer key', '<span class="soon">later</span>']);
   }
   const jp = /^(jp|ja|japanese)/i.test(item.fields?.language || '');
@@ -328,6 +328,7 @@ function renderItemMarket(item) {
   if (m?.at) notes.push(`Market prices updated ${longDay(new Date(m.at).toISOString().slice(0, 10))}.`);
   if (m && jp) notes.push('Prices are for the English print of this card.');
   if (m?.auto != null) notes.push(item.valueManual ? 'You set this value by hand: clear it to follow Cardmarket again.' : 'The value follows the Cardmarket trend every day.');
+  if (isCard) ctMaybeLoad(item);
   if (isCard && !m) notes.push(item.imageUrl ? 'No market prices yet: use "Update prices" in the menu.' : 'Market prices need the card to be recognised (automatic image).');
 
   box.innerHTML = `

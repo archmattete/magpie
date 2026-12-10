@@ -154,6 +154,12 @@
         <button class="btn" id="btn-prices">💶 Update prices now</button>
       </div>
       <p class="hint">Magic (Scryfall) and English Pokémon cards (TCGdex) follow the Cardmarket trend. Yu-Gi-Oh!, One Piece and Japanese cards show market prices for reference but keep your value. A value you type by hand is never overwritten.</p>
+      <h3>CardTrader</h3>
+      <div class="menu-actions">
+        <button class="btn" id="btn-ct-test">🔌 Test connection</button>
+        <button class="btn" id="btn-ct-buys">🧾 Import purchases</button>
+      </div>
+      <p class="hint" id="ct-status">Prices appear in each card sheet. Purchases fill in the price paid and date of the cards you bought on CardTrader.</p>
       <h3>Data</h3>
       <div class="menu-actions">
         <button class="btn" id="btn-export">⬇️ Export backup (JSON)</button>
@@ -201,6 +207,14 @@
     <div class="dlg-body" id="val-body"></div>
   </dialog>
 
+  <dialog id="dlg-ctp">
+    <div class="dlg-head">
+      <h2>CardTrader purchases</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body" id="ctp-body"></div>
+  </dialog>
+
   <!-- Conferma per mostrare i valori -->
   <dialog id="dlg-reveal" class="small">
     <form method="dialog">
@@ -222,6 +236,7 @@
   <script src="cardimages.js"></script>
   <script src="charts.js"></script>
   <script src="sync.js"></script>
+  <script src="cardtrader.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

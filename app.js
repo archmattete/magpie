@@ -1115,6 +1115,8 @@ function bindEvents() {
   $('#btn-export-csv').addEventListener('click', exportCSV);
   $('#btn-images').addEventListener('click', findAllImages);
   $('#btn-prices').addEventListener('click', () => refreshPrices(true));
+  $('#btn-ct-test').addEventListener('click', ctTest);
+  $('#btn-ct-buys').addEventListener('click', ctImportPurchases);
   // Tocco sull'immagine: la mostra a schermo intero (la versione grande, se esiste)
   $('#photo-preview').addEventListener('click', () => {
     const src = $('#photo-preview').src;
