@@ -140,7 +140,12 @@ function migrateItem(i) {
 let portfolios = JSON.parse(localStorage.getItem('portfolios') || 'null') || [{ id: 'personale', name: 'Personal' }];
 let currentPortfolio = localStorage.getItem('portfolio') || 'tutti';
 if (currentPortfolio !== 'tutti' && !portfolios.some(p => p.id === currentPortfolio)) currentPortfolio = 'tutti';
-const savePortfolios = () => localStorage.setItem('portfolios', JSON.stringify(portfolios));
+const savePortfolios = () => {
+  const json = JSON.stringify(portfolios);
+  if (localStorage.getItem('portfolios') !== json) { localStorage.setItem('portfolios', json); localStorage.setItem('pfAt', String(Date.now())); syncSoon(); }
+};
+// Avvisa la sincronizzazione che qualcosa è cambiato (se è attiva)
+const syncSoon = () => { if (typeof Sync !== 'undefined') Sync.schedule(); };
 const pf = i => i.portfolio || 'personale';
 const pfName = id => portfolios.find(p => p.id === id)?.name || 'Personal';
 const inPortfolio = i => currentPortfolio === 'tutti' || pf(i) === currentPortfolio;
@@ -179,9 +184,9 @@ const DB = {
     });
   },
   all() { return this.tx('readonly', s => s.getAll()); },
-  put(item) { return this.tx('readwrite', s => s.put(item)); },
-  putMany(items) { return this.tx('readwrite', s => { items.forEach(i => s.put(i)); }); },
-  delete(id) { return this.tx('readwrite', s => s.delete(id)); },
+  put(item) { syncSoon(); return this.tx('readwrite', s => s.put(item)); },
+  putMany(items) { syncSoon(); return this.tx('readwrite', s => { items.forEach(i => s.put(i)); }); },
+  delete(id) { syncSoon(); return this.tx('readwrite', s => s.delete(id)); },
   clear() { return this.tx('readwrite', s => s.clear()); },
   allHistory() { return this.tx('readonly', s => s.getAll(), 'history'); },
   putDay(e) { return this.tx('readwrite', s => s.put(e), 'history'); },
@@ -559,6 +564,7 @@ async function saveItem(e) {
 async function deleteItem() {
   if (!editing || !confirm(`Delete "${editing.title}"?`)) return;
   await DB.delete(editing.id);
+  if (typeof Sync !== 'undefined') Sync.markDeleted(editing.id);
   items = items.filter(i => i.id !== editing.id);
   $('#dlg-item').close();
   render();
@@ -1151,6 +1157,7 @@ async function init() {
   render();
   applyBundledFixes();
   maybeRefreshPrices();
+  Sync.init();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
