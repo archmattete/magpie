@@ -37,6 +37,7 @@ const SetsView = (() => {
     const u = i.imageUrl || '';
     let m;
     if (g === 'magic') return i.sref ? { g, key: i.sref.set, k: i.sref.id, cn: i.sref.cn } : null;
+    if (g === 'pokemon' && i.pref?.set && !/assets\.tcgdex\.net/.test(u)) return { g, key: i.pref.set, k: i.pref.n, cn: i.pref.n };
     if (g === 'pokemon' && (m = u.match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//))) return { g, key: m[1], k: m[2], cn: m[2] };
     if (g === 'yugioh') {
       const n = String(i.fields?.number || '').toUpperCase().trim();

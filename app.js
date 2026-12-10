@@ -716,7 +716,16 @@ async function applyPatch(data) {
 }
 
 // Correzioni distribuite con l'app: applicate una sola volta per dispositivo
-const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json'];
+// Aggiunge oggetti con id fisso: se esistono già (o li hai cancellati) non li tocca
+async function applyAdd(data) {
+  const have = new Set(items.map(i => i.id));
+  const gone = new Set((JSON.parse(localStorage.getItem('sync:deleted') || '[]') || []).map(t => t.id));
+  const add = data.items.filter(i => i?.id && !have.has(i.id) && !gone.has(i.id)).map(migrateItem);
+  if (add.length) { await DB.putMany(add); items = await DB.all(); render(); }
+  return add.length;
+}
+
+const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json', 'fixes/wishlist-pokemon-1.json'];
 async function applyBundledFixes() {
   for (const f of FIXES) {
     const key = 'fix:' + f;
@@ -725,10 +734,10 @@ async function applyBundledFixes() {
       const res = await fetch(f, { cache: 'no-store' });
       if (!res.ok) continue;
       const data = await res.json();
-      const n = data.kind === 'history' ? await applyHistorySeed(data) : await applyPatch(data);
+      const n = data.kind === 'history' ? await applyHistorySeed(data) : data.kind === 'add' ? await applyAdd(data) : await applyPatch(data);
       // senza carte (app appena installata) riprova alla prossima apertura
-      if (n || items.some(i => i.value != null)) localStorage.setItem(key, String(Date.now()));
-      if (n) toast(f.includes('history') ? `Price history added: ${n} past days` : `Card images fixed: ${n} items updated`);
+      if (n || data.kind === 'add' || items.some(i => i.value != null)) localStorage.setItem(key, String(Date.now()));
+      if (n) toast(data.kind === 'add' ? `${data.title}: ${n} cards added to the wishlist` : f.includes('history') ? `Price history added: ${n} past days` : `Card images fixed: ${n} items updated`);
     } catch { /* offline: riprova alla prossima apertura */ }
   }
 }
