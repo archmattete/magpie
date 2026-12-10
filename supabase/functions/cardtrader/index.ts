@@ -15,13 +15,16 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-function userId(req: Request): string | null {
-  // The gateway has already verified the JWT signature (verify_jwt on).
-  const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  try {
-    const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return p.role === "authenticated" ? p.sub : null;
-  } catch { return null; }
+// Verify the caller with Supabase Auth itself (works with any JWT signing keys).
+const SUPA = Deno.env.get("SUPABASE_URL") || "https://rbvwojywfqdywjgislwf.supabase.co";
+const KEY = Deno.env.get("SUPABASE_ANON_KEY") || "sb_publishable_Lo4cmbarSTsUrByIH8qrWQ_tc4lib5D";
+async function userId(req: Request): Promise<string | null> {
+  const auth = req.headers.get("authorization") || "";
+  if (!/^Bearer\s+\S+/i.test(auth)) return null;
+  const r = await fetch(`${SUPA}/auth/v1/user`, { headers: { Authorization: auth, apikey: KEY } });
+  if (!r.ok) return null;
+  const u = await r.json().catch(() => null);
+  return u && typeof u.id === "string" ? u.id : null;
 }
 
 Deno.serve(async (req) => {
@@ -29,7 +32,7 @@ Deno.serve(async (req) => {
   if (req.method !== "GET") return json({ error: "method" }, 405);
   const owner = Deno.env.get("MAGPIE_OWNER"), token = Deno.env.get("CARDTRADER_TOKEN");
   if (!owner || !token) return json({ error: "not configured" }, 500);
-  if (userId(req) !== owner) return json({ error: "forbidden" }, 403);
+  if ((await userId(req)) !== owner) return json({ error: "forbidden" }, 403);
   const url = new URL(req.url);
   const path = (url.searchParams.get("path") || "").replace(/^\/+/, "");
   if (!ALLOWED.some((r) => r.test(path))) return json({ error: "path not allowed" }, 400);
