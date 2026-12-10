@@ -310,6 +310,7 @@ function render() {
     if (q > 1) left.push(`<span class="pill qty">×${q}</span>`);
     if (/foil|holo|reverse/i.test(f.finish || '')) right.push('<span class="pill foil">✦ Foil</span>');
     if (f.grade) right.push(`<span class="pill grade">${esc(f.grade)}</span>`);
+    if (!i.photo && i.imageUrl && i.imageExact === false) left.push('<span class="pill approx" title="Similar image: same card, maybe a different print">≈</span>');
 
     const badges = [];
     if (!TYPES[currentTab] && i.type !== 'carte') badges.push(`<span class="badge">${def.icon} ${esc(def.label)}</span>`);
@@ -446,7 +447,7 @@ function openItem(item) {
   } else {
     form.wishlist.checked = currentTab === 'wishlist';
   }
-  showPhoto(item?.photo);
+  showPhoto(item?.photo || item?.imageUrl);
   updateProfit();
   $('#btn-delete').hidden = !item;
   $('#locations').innerHTML = [...new Set(items.map(i => i.location).filter(Boolean))].map(l => `<option value="${esc(l)}">`).join('');
@@ -524,13 +525,21 @@ async function saveItem(e) {
   }
   const now = Date.now();
   const item = { ...(editing || { id: uid(), createdAt: now }), ...data, updatedAt: now };
-  if (pendingPhoto !== undefined) item.photo = pendingPhoto || undefined;
+  if (pendingPhoto !== undefined) {
+    item.photo = pendingPhoto || undefined;
+    if (pendingPhoto === null) { item.imageUrl = undefined; item.imageExact = undefined; item.noAutoImage = true; }
+    else item.noAutoImage = undefined;
+  }
+  // Se cambiano nome, set o numero, l'immagine automatica va cercata di nuovo
+  const keyOf = i => [i.title, i.fields?.game, i.fields?.set, i.fields?.number].join('|');
+  if (editing && keyOf(editing) !== keyOf(item) && !item.photo) { item.imageUrl = undefined; item.noAutoImage = undefined; }
   await DB.put(item);
   const idx = items.findIndex(i => i.id === item.id);
   if (idx >= 0) items[idx] = item; else items.push(item);
   $('#dlg-item').close();
   render();
   toast(editing ? 'Changes saved' : 'Added to collection');
+  if (needsImage(item)) autoImage(item);
 }
 
 async function deleteItem() {
@@ -907,6 +916,68 @@ function bindPrivacy() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && privacyOn && revealedUntil) hideValues(); });
 }
 
+/* ===================== Immagini automatiche (vedi cardimages.js) ===================== */
+
+const needsImage = i => !i.photo && !i.imageUrl && !i.noAutoImage && CardImages.supported(i);
+const AUTO_NUMBER_NOTE = 'Incomplete number in the Collectr screenshots: complete it by checking the card';
+
+// Applica il risultato: immagine e, per Yu-Gi-Oh, il numero completo
+function applyImage(item, r) {
+  item.imageUrl = r.url;
+  item.imageExact = !!r.exact;
+  if (r.number && item.fields) {
+    item.fields.number = r.number;
+    if (item.notes === AUTO_NUMBER_NOTE) item.notes = '';
+  }
+  item.updatedAt = Date.now();
+}
+
+async function autoImage(item) {
+  try {
+    const r = await CardImages.find(item);
+    if (!r) return;
+    const cur = items.find(i => i.id === item.id);
+    if (!cur || !needsImage(cur)) return;
+    applyImage(cur, r);
+    await DB.put(cur);
+    render();
+  } catch { /* senza rete si riprova dal menu */ }
+}
+
+let imageJob = null;   // ricerca in corso (dal menu)
+async function findAllImages() {
+  const btn = $('#btn-images');
+  if (imageJob) { imageJob.stop = true; return; }          // secondo tocco: interrompe
+  const todo = items.filter(inPortfolio).filter(needsImage);
+  if (!todo.length) { toast('All your cards already have an image'); return; }
+  imageJob = { stop: false };
+  let found = 0, numbers = 0, done = 0, failed = 0;
+  const label = () => { btn.textContent = `⏹ Finding images… ${done}/${todo.length} (tap to stop)`; };
+  label();
+  for (const it of todo) {
+    if (imageJob.stop) break;
+    try {
+      const r = await CardImages.find(it);
+      if (r) {
+        const hadShort = it.fields?.number;
+        applyImage(it, r);
+        if (r.number && r.number !== hadShort) numbers++;
+        await DB.put(it);
+        found++;
+      }
+    } catch { failed++; }
+    done++;
+    label();
+    if (done % 12 === 0) render();
+  }
+  const stopped = imageJob.stop;
+  imageJob = null;
+  btn.textContent = '🖼️ Find card images';
+  render();
+  toast(`${stopped ? 'Stopped. ' : ''}Found ${found} images` + (numbers ? `, completed ${numbers} card numbers` : '') +
+    (failed ? `. ${failed} failed (check your connection)` : '') + '.', 6000);
+}
+
 /* ===================== Avvio ===================== */
 
 function bindEvents() {
@@ -972,6 +1043,7 @@ function bindEvents() {
   $('#btn-menu').addEventListener('click', () => { renderStats(); $('#dlg-menu').showModal(); });
   $('#btn-export').addEventListener('click', exportJSON);
   $('#btn-export-csv').addEventListener('click', exportCSV);
+  $('#btn-images').addEventListener('click', findAllImages);
   const fileHandler = fn => async e => {
     const f = e.target.files[0];
     e.target.value = '';

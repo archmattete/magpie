@@ -65,7 +65,7 @@
           <label class="btn">📷 Photo
             <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
           </label>
-          <button type="button" class="btn ghost" id="photo-remove" hidden>Remove photo</button>
+          <button type="button" class="btn ghost" id="photo-remove" hidden>Remove image</button>
         </div>
         <label>Collection
           <select name="type" id="type-select" required></select>
@@ -138,6 +138,11 @@
       <h3>Privacy</h3>
       <label class="check"><input type="checkbox" id="privacy-toggle"> Hide values (privacy mode)</label>
       <p class="hint">Prices and totals are blurred, so you can show your collection to others. Tap 🙈 at the top to reveal them for 60 seconds.</p>
+      <h3>Card images</h3>
+      <div class="menu-actions">
+        <button class="btn" id="btn-images">🖼️ Find card images</button>
+      </div>
+      <p class="hint">Downloads official images for Magic (Scryfall), Pokémon (TCGdex), Yu-Gi-Oh! (YGOPRODeck) and One Piece (OPTCG). Cards with your own photo are skipped. "≈" marks a similar image (same card, maybe a different print).</p>
       <h3>Data</h3>
       <div class="menu-actions">
         <button class="btn" id="btn-export">⬇️ Export backup (JSON)</button>
@@ -187,6 +192,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <script src="cardimages.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
