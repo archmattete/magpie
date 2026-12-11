@@ -1227,6 +1227,7 @@ function bindEvents() {
   }, { passive: true });
   Wish.bind();
   Where.bind();
+  Notify.bind();
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
     if (b) { currentTab = b.dataset.tab; render(); }
@@ -1357,6 +1358,8 @@ async function init() {
   applyBundledFixes().then(() => backfillHistory()).catch(() => {}).then(() => Wish.seed()).catch(() => {});
   maybeRefreshPrices();
   Sync.init();
+  Notify.listen();
+  Notify.deepLink();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {

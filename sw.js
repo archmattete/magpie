@@ -1,5 +1,5 @@
-const CACHE = 'magpie-v56';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js'];
+const CACHE = 'magpie-v57';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();
@@ -73,4 +73,25 @@ self.addEventListener('fetch', e => {
       .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
       .catch(() => caches.match(e.request))
   );
+});
+
+/* ---------- Notifiche push ---------- */
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = { title: 'MAGPIE', body: e.data?.text() || '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'MAGPIE', {
+    body: m.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: m.tag || undefined,
+    data: { url: m.url || './' }, actions: (m.actions || []).slice(0, 2),
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  let url = new URL(e.notification.data?.url || './', self.registration.scope);
+  if (e.action) url = new URL('./?open=' + e.action, self.registration.scope);
+  const open = url.searchParams.get('open');
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const c = list.find(w => w.url.startsWith(self.registration.scope));
+    if (c) { if (open) c.postMessage({ open }); return c.focus(); }
+    return self.clients.openWindow(url.href);
+  }));
 });

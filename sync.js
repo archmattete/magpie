@@ -253,5 +253,5 @@ const Sync = (() => {
     setInterval(() => { if (!document.hidden) syncNow(false); }, 5 * 60e3);
   }
 
-  return { init, syncNow, schedule, markDeleted, renderSync, user, token };
+  return { init, syncNow, schedule, markDeleted, renderSync, user, token, rest };
 })();

@@ -336,7 +336,7 @@ const Wish = (() => {
       if (t) { sub = t.dataset.sub; localStorage.setItem('wishSub', sub); render(); return; }
       if (e.target.id === 'wish-select') startSelect();
     });
-    $('#wish-cta').addEventListener('click', () => openSend(items.filter(inPortfolio).filter(i => toBuy(i) && (!currentGame || gameName(i) === currentGame))));
+    $('#wish-cta').addEventListener('click', sendToBuy);
     $('#wish-dock').addEventListener('click', e => { const b = e.target.closest('[data-dk]'); if (b) dock(b.dataset.dk); });
     $('#wish-banner').addEventListener('click', () => { localStorage.setItem('wishSeen', $('#wish-banner').dataset.key); goBuy(); });
     $('#btn-bell').addEventListener('click', goBuy);
@@ -346,6 +346,7 @@ const Wish = (() => {
     });
     bindSheet();
   }
+  function sendToBuy() { openSend(items.filter(inPortfolio).filter(i => toBuy(i) && (!currentGame || gameName(i) === currentGame))); }
   function goBuy() { showWish = true; sub = 'buy'; localStorage.setItem('wishSub', sub); if (['loans', 'sold'].includes(currentTab)) currentTab = 'all'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   // Click su una carta durante la selezione: la seleziona invece di aprirla
   function pick(id) {
@@ -355,5 +356,5 @@ const Wish = (() => {
     return true;
   }
 
-  return { record, seed, state, toBuy, pill, filter, renderBar, decorate, banner, renderSheet, bind, pick, series, openSend, get selecting() { return selecting; }, _log: () => log };
+  return { record, seed, state, toBuy, pill, filter, renderBar, decorate, banner, renderSheet, bind, pick, series, openSend, goBuy, sendToBuy, get selecting() { return selecting; }, _log: () => log };
 })();

@@ -659,3 +659,18 @@ dialog.bsheet { margin: auto auto 0; border-radius: 22px 22px 0 0; max-height: 8
 /* Wishlist: prezzo che sale = rosso, che scende = verde */
 .item .trend.wishc.up { color: #ff7a86; background: rgba(255,93,108,.12); }
 .item .trend.wishc.down { color: var(--good); background: rgba(61,220,151,.12); }
+
+/* ---------- Notifiche ---------- */
+.notify-box { display: grid; gap: 10px; }
+.notify-box .hint { margin: 0; }
+.hint.warn { color: #ffb86b; }
+.ncard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 2px 12px; }
+.ncard.on { border-color: rgba(61, 220, 151, .5); }
+.ncard.off { opacity: .55; }
+.nrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.nrow:last-child { border: 0; }
+.nrow b { display: block; font-size: .92rem; }
+.nrow small { color: var(--muted); font-size: .78rem; line-height: 1.5; }
+.nrow select { font: inherit; font-size: .78rem; color: #c3baff; background: none; border: 0; border-bottom: 1px dashed #8b7cff; padding: 0 2px; border-radius: 0; appearance: none; -webkit-appearance: none; width: auto; display: inline; box-shadow: none; cursor: pointer; }
+.nrow select option { color: #000; }
+.switch input:disabled + i { opacity: .5; }
