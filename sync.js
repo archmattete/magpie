@@ -175,6 +175,7 @@ const Sync = (() => {
       try {
         const r = await run();
         if (r.pulled) render();
+        if (typeof Backup !== 'undefined') Backup.maybeWeekly();   // backup settimanale, dopo una sincronizzazione riuscita
         if (manual || r.pulled) toast(r.pulled ? `Synced: ${r.pulled} changes from your other devices` : 'Everything is in sync');
         return r;
       } catch (e) {
@@ -196,6 +197,7 @@ const Sync = (() => {
 
   /* ---------- Interfaccia nel menu ---------- */
   function renderSync(state) {
+    if (typeof Backup !== 'undefined') Backup.render();
     const box = $('#sync-box');
     if (!box) return;
     const u = user();

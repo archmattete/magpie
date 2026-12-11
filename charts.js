@@ -441,62 +441,117 @@ async function priceOne(item) {
   } catch { /* senza rete: ci pensa l'aggiornamento giornaliero */ }
 }
 
-/* ---------- Storico di mercato per le carte aggiunte dopo ----------
-   hist/<gioco>-<set>.json contiene i prezzi Cardmarket passati di tutte le carte del set (normale e foil).
-   Ai giorni passati in cui una carta non c'era si aggiunge il suo prezzo di allora: così ogni carta
-   nuova ha subito il suo andamento. Se il valore è stato messo a mano, si segue la variazione in percentuale. */
+/* ---------- Storico di mercato dai prezzi passati ----------
+   Ogni notte GitHub ricostruisce i prezzi degli ultimi 90 giorni di ogni set seguito (tools/build_history.py)
+   e li pubblica nel ramo hist-data. L'app li usa per:
+   1) dare subito l'andamento passato alle carte aggiunte dopo;
+   2) riempire i giorni in cui l'app non è stata aperta.
+   Magic: prezzi Cardmarket in euro. Pokémon e Yu-Gi-Oh!: prezzi TCGplayer in dollari, usati come variazione
+   percentuale del valore della carta. Un valore messo a mano segue sempre la variazione in percentuale. */
+const HIST_URL = 'https://raw.githubusercontent.com/archmattete/magpie/hist-data/';
 const isFoilItem = i => /foil|holo|reverse/i.test(i.fields?.finish || '');
-async function backfillHistory() {
+const histNum = s => (/^\d+$/.test(String(s)) ? String(Number(s)) : String(s || '').toUpperCase());
+const histNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function histRef(i, index) {
+  const f = i.fields || {}, g = colorKey(i);
+  if (g === 'magic' && i.sref?.set && i.sref?.cn) return { pack: `magic-${String(i.sref.set).toLowerCase()}`, key: i.sref.cn };
+  if (g === 'pokemon') {
+    const a = index.alias?.[`pokemon|${histNorm(f.set)}`];
+    if (a && f.number) return { pack: a, key: histNum(String(f.number).split('/')[0]) };
+    const m = String(i.imageUrl || '').match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//);
+    if (i.pref?.set && i.pref?.n) return { pack: `pokemon-${i.pref.set}`, key: histNum(i.pref.n) };
+    if (m) return { pack: `pokemon-${m[1]}`, key: histNum(m[2]) };
+  }
+  if (g === 'yugioh') {
+    const n = String(f.number || '').toUpperCase().trim(), m = n.match(/^([A-Z0-9]+)-/);
+    if (m) return { pack: `yugioh-${m[1].toLowerCase()}`, key: n };
+  }
+  return null;
+}
+// La serie di prezzi giusta per questa copia (finitura, rarità, edizione)
+function histSeries(i, pack, e) {
+  if (!e) return null;
+  if (pack.cur === '€') return isFoilItem(i) ? e.f || e.n : e.n || e.f;
+  const f = i.fields || {};
+  let subs = e;
+  if (Array.isArray(e)) {
+    const r = histNorm(f.rarity);
+    subs = (r && e.find(x => histNorm(x.r) === r) || r && e.find(x => histNorm(x.r).includes(r) || r.includes(histNorm(x.r))) || e[0]).s;
+  }
+  const names = Object.keys(subs);
+  const first = /1st/i.test(f.edition || '');
+  const pick = re => names.find(n => re.test(n) && (first ? /1st/i.test(n) : !/1st/i.test(n))) || names.find(n => re.test(n));
+  const n = /reverse/i.test(f.finish || '') ? pick(/reverse/i) : isFoilItem(i) ? pick(/holo|foil/i) : pick(/^(normal|unlimited|1st edition|limited)$/i) || pick(/normal|unlimited/i);
+  return subs[n || names[0]];
+}
+function histPrice(pack, ser, day) {
+  const vals = ser.slice(0, -1), last = ser[ser.length - 1];
+  let j = -1;
+  for (let k = 0; k < pack.days.length; k++) if (pack.days[k] <= day) j = k; else break;
+  if (j >= 0 && j === pack.days.length - 1 && day > pack.days[j]) return last;
+  for (let k = j; k >= 0; k--) if (vals[k] != null) return vals[k];
+  return vals.find(v => v != null) ?? null;
+}
+const dayAdd = (d, n) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
+let histRunning = null;
+function backfillHistory() { return histRunning || (histRunning = backfillRun().finally(() => { histRunning = null; })); }
+async function backfillRun() {
   const td = today();
-  const past = history.filter(e => e.day < td);
-  if (!past.length) return 0;
+  if (!history.length || navigator.onLine === false) return 0;
+  let index;
+  try { index = await (await fetch(HIST_URL + 'index.json', { cache: 'no-cache' })).json(); } catch { return 0; }
+  if (!index?.lastDay) return 0;
   let tried = {};
   try { tried = JSON.parse(localStorage.getItem('histTried') || '{}'); } catch { }
-  const need = items.filter(i => counted(i) && i.sref?.set && i.sref?.cn && !tried[i.id] && past.some(e => !e.v[i.id]));
-  if (!need.length) return 0;
-  let index;
-  try { index = await (await fetch('hist/index.json', { cache: 'no-cache' })).json(); } catch { return 0; }
-  const bySet = new Map();
-  for (const i of need) {
-    const name = `magic-${String(i.sref.set).toLowerCase()}`;
-    if (!index.packs.includes(name)) { tried[i.id] = index.lastDay; continue; }
-    if (!bySet.has(name)) bySet.set(name, []);
-    bySet.get(name).push(i);
+  const stamp = index.lastDay;
+  // giorni mancanti (app non aperta), negli ultimi 90 giorni
+  const have = new Set(history.map(e => e.day));
+  const gaps = [];
+  if (localStorage.getItem('histGap') !== stamp) {
+    let d = history[0].day > dayAdd(td, -90) ? history[0].day : dayAdd(td, -90);
+    for (; d < td; d = dayAdd(d, 1)) if (!have.has(d)) gaps.push(d);
   }
-  const changed = new Set();
+  const need = items.filter(i => counted(i) && tried[i.id] !== stamp && history.some(e => e.day < td && !e.v[i.id]));
+  if (!gaps.length && !need.length) { localStorage.setItem('histGap', stamp); return 0; }
+  const targets = gaps.length ? items.filter(counted) : need;
+  const refs = new Map();
+  for (const i of targets) { const r = histRef(i, index); if (r && index.packs.includes(r.pack)) refs.set(i.id, r); }
+  const packs = new Map();
+  const names = [...new Set([...refs.values()].map(r => r.pack))];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (names.length) { const n = names.shift(); try { packs.set(n, await (await fetch(HIST_URL + n + '.json')).json()); } catch { } }
+  }));
+  // 1) crea i giorni mancanti copiando il giorno precedente
+  const created = new Set(), changed = new Set();
+  for (const d of gaps) {
+    const prev = [...history].reverse().find(e => e.day < d);
+    if (!prev) continue;
+    const e = { day: d, v: { ...prev.v }, est: true };
+    const at = history.findIndex(x => x.day > d);
+    history.splice(at < 0 ? history.length : at, 0, e);
+    created.add(e); changed.add(e);
+  }
+  // 2) prezzi del mercato di quei giorni
   let n = 0;
-  for (const [name, list] of bySet) {
-    let pack;
-    try { pack = await (await fetch(`hist/${name}.json`)).json(); } catch { continue; }
-    for (const i of list) {
-      tried[i.id] = index.lastDay;
-      const s = pack.cards[i.sref.cn];
-      const ser = s && (isFoilItem(i) ? s.f || s.n : s.n || s.f);
-      if (!ser) continue;
-      const last = ser[ser.length - 1], vals = ser.slice(0, -1);
-      const firstVal = vals.find(v => v != null);
-      const priceOn = day => {
-        let j = -1;
-        pack.days.forEach((d, k) => { if (d <= day) j = k; });
-        if (j < 0) return firstVal;
-        if (j === pack.days.length - 1 && day > pack.days[j]) return last;   // dopo la fine del pacchetto: ultimo prezzo
-        for (let k = j; k >= 0; k--) if (vals[k] != null) return vals[k];
-        return firstVal;
-      };
-      const q = Number(i.quantity) || 1, cur = Number(i.value);
-      let used = false;
-      for (const e of past) {
-        if (e.v[i.id]) continue;
-        const p = priceOn(e.day);
-        if (p == null) continue;
-        const v = i.valueManual && last ? cur * p / last : p;
-        e.v[i.id] = [Math.round(v * 100) / 100, q];
-        changed.add(e); used = true;
-      }
-      if (used) n++;
+  for (const i of targets) {
+    const r = refs.get(i.id), pack = r && packs.get(r.pack);
+    const ser = pack && histSeries(i, pack, pack.cards[r.key]);
+    if (need.includes(i)) tried[i.id] = stamp;
+    if (!ser) continue;
+    const last = ser[ser.length - 1], cur = Number(i.value), q = Number(i.quantity) || 1;
+    const ratio = pack.cur !== '€' || i.valueManual;
+    let used = false;
+    for (const e of history) {
+      if (e.day >= td || (e.v[i.id] && !created.has(e))) continue;
+      const p = histPrice(pack, ser, e.day);
+      if (p == null || (ratio && !last)) continue;
+      e.v[i.id] = [Math.round((ratio ? cur * p / last : p) * 100) / 100, q];
+      changed.add(e); used = true;
     }
+    if (used) n++;
   }
   localStorage.setItem('histTried', JSON.stringify(tried));
+  localStorage.setItem('histGap', stamp);
   if (changed.size) { await DB.putDays([...changed]); await loadHistory(); render(); }
   return n;
 }

@@ -1216,7 +1216,7 @@ function bindEvents() {
   });
   $('#photo-remove').addEventListener('click', () => { pendingPhoto = null; showPhoto(null); });
 
-  $('#btn-menu').addEventListener('click', () => { renderStats(); $('#dlg-menu').showModal(); renderSpace(); });
+  $('#btn-menu').addEventListener('click', () => { renderStats(); $('#dlg-menu').showModal(); renderSpace(); Backup.refresh(); });
   $('#btn-space-clear').addEventListener('click', clearImageCache);
   $('#btn-export').addEventListener('click', exportJSON);
   $('#btn-export-csv').addEventListener('click', exportCSV);

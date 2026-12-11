@@ -1,0 +1,10 @@
+{
+  "_note": "Sets whose market price history is rebuilt every night (tools/build_history.py). Add a line to follow a new set.",
+  "magic": ["TMT", "TMC", "PZA", "LTR", "HOB", "HOC", "HOU", "SPM", "MAR", "MSH"],
+  "pokemon": ["base1", "base2", "base3", "base4", "base5", "basep", "gym1", "gym2", "neo1", "neo2", "neo3", "neo4", "lc", "si1",
+              "ecard1", "ecard2", "ecard3", "sv01", "sv08", "svp", "me01", "me02"],
+  "pokemon_jp": [{ "set": "M6a: 30th Celebration", "group": 24721 }],
+  "yugioh": ["5DS1", "ABYR", "ALIN", "BACH", "BLMR", "BP01", "CBLZ", "DIFO", "DPCT", "ETCO", "HA07", "JUSH", "LTGY", "LVAL", "MP20", "MP21",
+             "MP22", "MP23", "MZTM", "NUMH", "ORCS", "PGLD", "PHNI", "PHRA", "POTE", "PRIO", "REDU", "SDBE", "SDGU", "SDOK", "SDWA", "SP13",
+             "SP14", "TAMA", "WISU", "YS13", "ZTIN"]
+}
