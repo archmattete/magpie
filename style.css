@@ -467,3 +467,50 @@ dialog.full .dlg-head h2 { flex: 1; white-space: nowrap; overflow: hidden; text-
 .wishseg button small { opacity: .7; margin-left: 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .wishseg button.on { opacity: 1; background: linear-gradient(135deg, #7c6cff, #5ec8ff); color: #fff; }
 .wishseg button[data-wish="1"].on { background: linear-gradient(135deg, #f5b942, #f08a3c); color: #1a1205; }
+
+/* ---------- Scansione del binder ---------- */
+.scanbtn { width: 100%; margin: 14px 0 4px; background: linear-gradient(135deg, rgba(139,124,255,.25), rgba(90,209,255,.18)); border-color: rgba(139,124,255,.5); }
+#dlg-scan { position: relative; }
+.scan-set { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.scan-set .seticon { width: 36px; height: 36px; object-fit: contain; }
+.scan-set .seticon.svg { filter: invert(1); }
+.scan-h { margin: 18px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.scan-step { display: flex; align-items: center; gap: 12px; }
+.scan-step b { font-size: 22px; min-width: 28px; text-align: center; }
+.scan-step .btn { width: 44px; padding: 8px 0; font-size: 18px; }
+select.fchip { appearance: none; color: var(--ink); }
+.scan-tip { margin: 18px 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,181,71,.1); border: 1px solid rgba(255,181,71,.3); font-size: 13px; }
+.scan-actions { display: flex; gap: 10px; margin-top: 14px; }
+.scan-actions > * { flex: 1; text-align: center; justify-content: center; }
+.scan-busy { display: grid; place-items: center; gap: 14px; padding: 80px 0; color: var(--muted); text-align: center; }
+.scan-busy .spin { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--brand); animation: scan-spin 1s linear infinite; }
+@keyframes scan-spin { to { transform: rotate(360deg); } }
+.scan-stage { position: relative; line-height: 0; border-radius: 12px; overflow: hidden; }
+.scan-stage canvas { width: 100%; height: auto; max-height: 62dvh; object-fit: contain; }
+.scan-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.scan-sum { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.scan-sum span { padding: 4px 10px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: 13px; }
+.scan-sum .g { color: var(--good); } .scan-sum .w { color: var(--accent); } .scan-sum .n { color: var(--brand2); }
+.scan-grid { display: grid; gap: 8px; }
+.scan-t { background: none; border: 0; padding: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; min-width: 0; }
+.scan-t .tc { position: relative; display: block; border-radius: 8px; overflow: hidden; border: 2px solid var(--good); aspect-ratio: 63/88; background: var(--card); }
+.scan-t.w .tc { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,181,71,.25); }
+.scan-t.n .tc { border-color: var(--brand2); }
+.scan-t.e .tc { border-color: var(--line); border-style: dashed; opacity: .6; }
+.scan-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-t .st { position: absolute; left: 4px; right: 4px; bottom: 4px; padding: 2px 5px; border-radius: 6px; background: rgba(13,15,20,.85); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-t .fl { position: absolute; top: 4px; right: 4px; font-size: 13px; text-shadow: 0 1px 3px #000; }
+.scan-t .nm { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-sheet-wrap { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 5; }
+.scan-sheet-wrap[hidden] { display: none; }
+.scan-sheet { width: 100%; max-height: 88%; overflow: auto; background: var(--bg2); border-radius: 20px 20px 0 0; padding: 10px 16px 18px; border-top: 1px solid var(--line); }
+.scan-sheet .grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 10px; }
+.scan-cands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.cand { background: var(--card); border: 2px solid transparent; border-radius: 10px; padding: 4px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cand img { width: 100%; aspect-ratio: 63/88; object-fit: cover; border-radius: 6px; display: block; }
+.cand span { display: block; font-size: 10.5px; margin-top: 4px; line-height: 1.25; }
+.cand.on { border-color: var(--brand); }
+.cand.mine { border-color: var(--accent); cursor: default; }
+.scan-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.scan-row .fchips { margin: 0; }
+#scan-body .fchips { flex-wrap: wrap; }

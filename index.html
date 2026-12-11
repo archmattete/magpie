@@ -214,6 +214,15 @@
     <div class="dlg-body" id="val-body"></div>
   </dialog>
 
+  <dialog id="dlg-scan" class="full">
+    <div class="dlg-head">
+      <button type="button" class="icon-btn" id="scan-back" aria-label="Back" hidden>‹</button>
+      <h2 id="scan-title">Scan</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body" id="scan-body"></div>
+    <div class="scan-sheet-wrap" id="scan-sheet-wrap" hidden><div class="scan-sheet" id="scan-sheet"></div></div>
+  </dialog>
   <dialog id="dlg-sets">
     <div class="dlg-head">
       <button type="button" class="icon-btn" id="sets-back" aria-label="Back" hidden>‹</button>
@@ -305,6 +314,7 @@
   <script src="cardtrader.js"></script>
   <script src="sets.js"></script>
   <script src="decks.js"></script>
+  <script src="scan.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

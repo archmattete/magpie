@@ -303,6 +303,7 @@ const SetsView = (() => {
       ${st.view === 'grid' ? `<div class="fchips">${chip('filter', 'all', 'All')}${chip('filter', 'own', `Owned ${t.have + (st.variants ? t.extra : 0)}`)}${chip('filter', 'miss', `Missing ${missing.length}`)}
         ${chip('sort', 'num', '№ ↑')}${chip('sort', 'name', 'Name')}${s.cards.some(c => c.price != null) ? chip('sort', 'value', 'Value') : ''}</div>` : ''}
       ${grid}
+      ${s.g !== 'yugioh' ? '<button class="btn scanbtn" id="sets-scan">📷 Scan a binder page</button>' : ''}
       <div class="sets-actions"><button class="btn" id="sets-wishall">♡ Wishlist missing</button><button class="btn primary" id="sets-print">🖨 Print missing</button></div>`;
   }
 
@@ -343,6 +344,56 @@ const SetsView = (() => {
     items.push(...add); await DB.putMany(add);
     G_CACHE = await groups(); render(); renderSet();
     toast(`${add.length} cards added to the wishlist`);
+  }
+
+  /* ---------- Scansione del binder (vedi scan.js) ---------- */
+  function startScan() {
+    const s = sets.get(`${st.g}:${st.key}`);
+    if (!s) return;
+    const grp = () => G_CACHE?.get(`${s.g}:${s.key}`) || { own: new Map(), wish: new Map() };
+    const order = () => s.cards.filter(c => st.variants || c.main || ownedIn(s, grp(), c));
+    Scan.open({
+      s, variants: st.variants, order,
+      pages: per => Math.max(1, Math.ceil(order().length / per)),
+      owned: c => !!ownedIn(s, grp(), c),
+      fingerprints: () => {
+        const out = [];
+        for (const c of s.cards) {
+          const it = (ownedIn(s, grp(), c) || []).find(i => i.scanfp);
+          const f = it && Scan.unpackFp(it.scanfp);
+          if (f) out.push([c.k, f]);
+        }
+        return out;
+      },
+      save: async list => {
+        const now = Date.now(), put = new Map(), fresh = new Map();
+        let added = 0, converted = 0, kept = 0;
+        for (const { card, lang, fp } of list) {
+          const own = ownedIn(s, grp(), card);
+          if (own) {
+            kept++;
+            if (fp && !own[0].scanfp) { own[0].scanfp = fp; own[0].updatedAt = now; put.set(own[0].id, own[0]); }
+            continue;
+          }
+          if (fresh.has(card.k)) { const it = fresh.get(card.k); it.quantity = (Number(it.quantity) || 1) + 1; continue; }   // stessa carta due volte nella pagina
+          const wish = ownedIn(s, grp(), card, 'wish');
+          let it;
+          if (wish) {
+            it = wish[0]; it.wishlist = false; converted++;
+            it.fields = { ...(it.fields || {}), language: lang };
+          } else {
+            it = newWish(s, card); it.wishlist = false; it.fields.language = lang; added++;
+            items.push(it);
+          }
+          if (fp) it.scanfp = fp;
+          it.updatedAt = now;
+          fresh.set(card.k, it); put.set(it.id, it);
+        }
+        if (put.size) await DB.putMany([...put.values()]);
+        G_CACHE = await groups(); render(); renderSet();
+        return { added, converted, kept };
+      }
+    });
   }
 
   /* ---------- Stampa delle mancanti (63×88 mm, 9 per foglio A4) ---------- */
@@ -430,6 +481,7 @@ const SetsView = (() => {
       if (b.dataset.wish) { toggleWish(b.dataset.wish); return; }
       if (b.id === 'sets-wishall') { wishAll(); return; }
       if (b.id === 'sets-print') { askPrint(); return; }
+      if (b.id === 'sets-scan') { startScan(); return; }
       if (b.classList.contains('sc')) {
         const s = sets.get(`${st.g}:${st.key}`);
         const grp = G_CACHE.get(`${st.g}:${st.key}`);

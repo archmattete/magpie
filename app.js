@@ -1214,6 +1214,7 @@ function bindEvents() {
   $('#btn-prices').addEventListener('click', () => refreshPrices(true));
   $('#btn-ct-test').addEventListener('click', ctTest);
   SetsView.bind();
+  Scan.bind();
   Decks.bind();
   $('#btn-ct-buys').addEventListener('click', ctImportPurchases);
   // Tocco sull'immagine: la mostra a schermo intero (la versione grande, se esiste)
