@@ -514,3 +514,8 @@ select.fchip { appearance: none; color: var(--ink); }
 .scan-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .scan-row .fchips { margin: 0; }
 #scan-body .fchips { flex-wrap: wrap; }
+.scan-mine { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 12px; align-items: start; }
+.scan-q { display: grid; gap: 6px; }
+.scan-q input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.scan-t .fl i { font-style: normal; color: var(--accent); margin-right: 3px; }
+.scan-row > span:first-child { flex: 1; } .scan-row input[type=checkbox] { flex: none; width: 22px; height: 22px; }

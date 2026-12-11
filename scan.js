@@ -8,6 +8,9 @@ const Scan = (() => {
   const INNER = { magic: [0.14, 0.15, 0.86, 0.50], pokemon: [0.14, 0.15, 0.86, 0.50] };   // parte interna dell'illustrazione
   const LAYOUTS = { '3x3': [3, 3], '4x3': [4, 3], '2x2': [2, 2] };
   const LANGS = [['EN', '🇬🇧'], ['IT', '🇮🇹'], ['JP', '🇯🇵'], ['DE', '🇩🇪'], ['FR', '🇫🇷'], ['ES', '🇪🇸'], ['PT', '🇵🇹'], ['KO', '🇰🇷'], ['ZH', '🇨🇳']];
+  const FIN = { N: ['Normal', 'Normal'], F: ['✦ Foil', 'Foil / Holo'], R: ['✧ Reverse', 'Reverse holo'], B: ['✦+ Both', null] };   // B = una normale e una foil
+  const finKeys = () => S.s.g === 'pokemon' ? ['N', 'F', 'R', 'B'] : ['N', 'F', 'B'];
+  const finChips = (cur, attr) => finKeys().map(k => `<button class="fchip${cur === k ? ' on' : ''}" data-${attr}="${k}">${FIN[k][0]}</button>`).join('');
   const flag = l => (LANGS.find(x => x[0] === l) || [, '🌐'])[1];
   const refCache = new Map();     // "g:key" → { keys, R (Float32Array n×DIM), mu }
   let S = null;                   // stato della scansione in corso
@@ -115,7 +118,7 @@ const Scan = (() => {
       while (queue.length) {
         const [c, i] = queue.shift();
         try {
-          const bmp = await loadBitmap(c.img);
+          const bmp = await loadBitmap(c.img).catch(() => new Promise(r => setTimeout(r, 600)).then(() => loadBitmap(c.img)));   // un secondo tentativo
           ctx.drawImage(bmp, 0, 0, 146, 204);
           raws[i] = rawBox(ctx.getImageData(0, 0, 146, 204), 146, 204, ...box);
         } catch { raws[i] = null; }
@@ -128,8 +131,8 @@ const Scan = (() => {
     for (const [, r] of ok) for (let i = 0; i < DIM; i++) mu[i] += r[i] / ok.length;
     const R = new Float32Array(ok.length * DIM);
     ok.forEach(([, r], n) => R.set(normalize(r, mu), n * DIM));
-    const out = { keys: ok.map(x => x[0].k), R, mu };
-    refCache.set(id, out);
+    const out = { keys: ok.map(x => x[0].k), R, mu, missing: cards.length - ok.length };
+    if (!out.missing) refCache.set(id, out);   // se qualche immagine non è arrivata, si riprova alla prossima scansione
     return out;
   }
 
@@ -187,7 +190,7 @@ const Scan = (() => {
       const glare = st.white > 0.22;
       let pick = cands[0].c, status = 'ok', note = '';
       if (exp && expScore >= best - 0.03 && expScore > 0.45) pick = exp;                       // la carta attesa è al suo posto
-      else if (best < 0.5 || (second && best - second.score < 0.04)) { status = 'check'; note = glare ? 'glare' : 'unsure'; }
+      else if (best < 0.5 || (second && best - second.score < 0.04)) { status = 'check'; note = glare ? 'glare' : 'unsure'; if (exp && cands.slice(0, 6).some(x => x.c.k === exp.k)) pick = exp; }
       else if (same.length > 1) {
         const mine = same.find(x => owned(x.c));
         if (mine) pick = mine.c;
@@ -205,7 +208,7 @@ const Scan = (() => {
   function open(ctx) {
     const g = ctx.s.g;
     const last = JSON.parse(localStorage.getItem('scanPage:' + ctx.s.g + ':' + ctx.s.key) || '0');
-    S = { ...ctx, step: 'setup', page: Math.min(last + 1, ctx.pages(9)) || 1, layout: '3x3', lang: localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
+    S = { ...ctx, step: 'setup', finish: 'N', page: Math.min(last + 1, ctx.pages(9)) || 1, layout: '3x3', lang: localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
     $('#dlg-scan').showModal();
     render();
   }
@@ -225,6 +228,9 @@ const Scan = (() => {
         <h4 class="scan-h">Language of this page</h4>
         <div class="fchips">${LANGS.slice(0, 4).map(([l, f]) => `<button class="fchip${S.lang === l ? ' on' : ''}" data-lang="${l}">${f} ${l}</button>`).join('')}
           <select class="fchip" id="scan-lang-more"><option value="">🌐 Other…</option>${LANGS.slice(4).map(([l, f]) => `<option value="${l}"${S.lang === l ? ' selected' : ''}>${f} ${l}</option>`).join('')}</select></div>
+        <h4 class="scan-h">Finish</h4>
+        <div class="fchips">${finChips(S.finish, 'fin')}</div>
+        <p class="hint">"Both" = a normal and a foil copy in the same pocket. You can change it card by card.</p>
         <div class="scan-tip">💡 Shoot from straight above, in soft light, without flash. The whole page in the frame.</div>
         <div class="scan-actions"><label class="btn">🖼️ Gallery<input type="file" accept="image/*" id="scan-file" hidden></label><label class="btn primary">📷 Take photo<input type="file" accept="image/*" capture="environment" id="scan-cam" hidden></label></div>`;
       return;
@@ -304,6 +310,7 @@ const Scan = (() => {
       refs = await setRefs(S.s, (d, n) => { const p = el().querySelector('.scan-busy p'); if (p) p.textContent = `Preparing the set (first time only)… ${d}/${n}`; });
     } catch { toast('Could not download the set images: check the connection'); S.step = 'corners'; render(); return; }
     if (!refs.keys.length) { toast('Could not download the set images: check the connection'); S.step = 'corners'; render(); return; }
+    if (refs.missing) toast(`${refs.missing} card images of this set could not be downloaded: those cards cannot be recognised this time`, 5000);
     S.msg = 'Looking for the cards…'; render();
     await new Promise(r => setTimeout(r, 30));
     const per = cols * rows, order = S.order();
@@ -331,7 +338,7 @@ const Scan = (() => {
       const r = Math.floor(c.slot / cols), q = c.slot % cols;
       t.getContext('2d').drawImage(cv, q * cw, r * ch, cw, ch, 0, 0, 189, 264);
       c.thumb = t.toDataURL('image/jpeg', 0.8);
-      c.lang = S.lang;
+      c.lang = S.lang; c.fin = S.finish;
       if (c.status !== 'empty') {
         const F = cellFeats(img, cw, ch, q * cw, r * ch, INNER[S.s.g], refs.mu);
         const pk = refs.keys.indexOf(c.pick.k);
@@ -355,27 +362,37 @@ const Scan = (() => {
       <div class="scan-sum"><span class="g">✅ ${S.cells.filter(c => c.status === 'ok' && !isNew(c)).length} in place</span>${n('check') ? `<span class="w">⚠️ ${n('check')} to check</span>` : ''}${nNew ? `<span class="n">➕ ${nNew} new</span>` : ''}${n('empty') ? `<span>⬚ ${n('empty')} empty</span>` : ''}${S.cells.some(c => c.note === 'moved') ? `<span>↔ ${S.cells.filter(c => c.note === 'moved').length} out of set order</span>` : ''}</div>
       <div class="scan-grid" style="grid-template-columns:repeat(${cols},1fr)">${S.cells.map((c, i) => `
         <button class="scan-t ${cls(c)}" data-cell="${i}" data-score="${c.best?.toFixed(3) ?? ''}">
-          <span class="tc"><img src="${c.thumb}" alt=""><span class="st">${label(c)}</span>${c.status !== 'empty' ? `<span class="fl">${flag(c.lang)}</span>` : ''}</span>
+          <span class="tc"><img src="${c.thumb}" alt=""><span class="st">${label(c)}</span>${c.status !== 'empty' ? `<span class="fl">${c.fin !== 'N' ? `<i>${FIN[c.fin][0].split(' ')[0]}</i>` : ''}${flag(c.lang)}</span>` : ''}</span>
           <span class="nm">${c.status === 'empty' ? (c.exp ? `<small>expected ${esc(c.exp.name)}</small>` : '') : c.pick ? esc(c.pick.name) : ''}</span>
         </button>`).join('')}</div>
       <p class="hint">✅ the right card is in its pocket · ⚠️ tap to choose · ➕ not in your collection yet: it will be added · ↔ recognised, but not where the set order expects it. Tap any pocket to change card or language.</p>
       <div class="scan-actions"><button class="btn" id="scan-retake">↻ Retake</button><button class="btn primary" id="scan-save"${n('check') ? ' data-left="1"' : ''}>Save page</button></div>`;
   }
 
+  const candBtn = (c, x) => `<button class="cand${c.pick && x.k === c.pick.k && c.status !== 'empty' ? ' on' : ''}" data-pick="${esc(x.k)}"><img src="${esc(x.img)}" alt="" loading="lazy"><span><b>#${esc(x.cn)}</b> ${esc(x.name)}${x.main ? '' : ' · variant'}${S.owned(x) ? ' · owned' : ''}</span></button>`;
+  function candList(c, q) {
+    q = norm(q || '').trim();
+    if (q) {
+      const hits = S.s.cards.filter(x => String(x.cn).toLowerCase() === q || norm(x.name).includes(q));
+      return hits.length ? hits.slice(0, 24).map(x => candBtn(c, x)).join('') : '<p class="hint">No card of this set matches.</p>';
+    }
+    const list = c.cands.map(x => x.c);
+    if (c.pick && !list.some(x => x.k === c.pick.k)) list.unshift(c.pick);
+    if (c.exp) { const i = list.findIndex(x => x.k === c.exp.k); if (i >= 0) list.splice(i, 1); list.splice(c.pick?.k === c.exp.k ? 0 : 1, 0, c.exp); }   // la carta attesa tra le prime
+    return list.slice(0, 6).map(x => candBtn(c, x)).join('');
+  }
   function openCell(i) {
     const c = S.cells[i];
     S.cur = i;
-    const list = [...c.cands];
-    if (c.exp) { const i = list.findIndex(x => x.c.k === c.exp.k); const e = i >= 0 ? list.splice(i, 1)[0] : { c: c.exp }; list.splice(c.pick?.k === c.exp.k ? 0 : 1, 0, e); }   // la carta attesa tra le prime
     $('#scan-sheet').innerHTML = `
       <div class="grab"></div>
       <b>Pocket ${c.slot + 1}${c.exp ? ` · expected #${esc(c.exp.cn)} ${esc(c.exp.name)}` : ''}</b>
-      <div class="hint">${c.status === 'check' ? (c.note === 'glare' ? 'A reflection covers the picture: which card is it?' : /versions/.test(c.note) ? 'Same picture, more versions: the photo cannot tell them apart.' : 'Not sure: which card is it?') : 'Change the card or its language.'}</div>
-      <div class="scan-cands">
-        <div class="cand mine"><img src="${c.thumb}" alt=""><span>Your photo</span></div>
-        ${list.slice(0, 6).map(x => `<button class="cand${c.pick && x.c.k === c.pick.k && c.status !== 'empty' ? ' on' : ''}" data-pick="${esc(x.c.k)}"><img src="${esc(x.c.img)}" alt="" loading="lazy"><span><b>#${esc(x.c.cn)}</b> ${esc(x.c.name)}${x.c.main ? '' : ' · variant'}${S.owned(x.c) ? ' · owned' : ''}</span></button>`).join('')}
-      </div>
+      <div class="hint">${c.status === 'check' ? (c.note === 'glare' ? 'A reflection covers the picture: which card is it?' : /versions/.test(c.note) ? 'Same picture, more versions: the photo cannot tell them apart.' : 'Not sure: which card is it?') : 'Change the card, language or finish.'}</div>
+      <div class="scan-mine"><div class="cand mine"><img src="${c.thumb}" alt=""><span>Your photo</span></div>
+        <div class="scan-q"><input type="search" id="scan-q" placeholder="🔍 Not here? Search name or number" autocomplete="off"><small class="hint">Searches the whole set, variants included.</small></div></div>
+      <div class="scan-cands" id="scan-cands">${candList(c)}</div>
       <div class="scan-row"><span>Language</span><span class="fchips">${LANGS.slice(0, 4).map(([l, f]) => `<button class="fchip${c.lang === l ? ' on' : ''}" data-clang="${l}">${f} ${l}</button>`).join('')}</span></div>
+      <div class="scan-row"><span>Finish</span><span class="fchips">${finChips(c.fin, 'cfin')}</span></div>
       <label class="scan-row"><span>Keep my photo as reference<br><small class="hint">next scans compare with your real card</small></span><input type="checkbox" id="scan-keep" ${S.keepRef ? 'checked' : ''}></label>
       <div class="scan-actions"><button class="btn" data-empty>⬚ Empty pocket</button><button class="btn" data-skip>Skip</button><button class="btn primary" data-ok>Confirm</button></div>`;
     $('#scan-sheet-wrap').hidden = false;
@@ -386,7 +403,10 @@ const Scan = (() => {
     const todo = S.cells.filter(c => c.status === 'ok' || c.status === 'check');
     const unsure = S.cells.filter(c => c.status === 'check').length;
     if (unsure && !confirm(`${unsure} pocket${unsure > 1 ? 's are' : ' is'} still marked ⚠️. Save them with the suggested card?`)) return;
-    const r = await S.save(todo.map(c => ({ card: c.pick, lang: c.lang, fp: S.keepRef && c.fp && c.status === 'ok' ? packFp(c.fp) : null })));
+    const r = await S.save(todo.flatMap(c => {
+      const e = { card: c.pick, lang: c.lang, fp: S.keepRef && c.fp && c.status === 'ok' ? packFp(c.fp) : null };
+      return c.fin === 'B' ? [{ ...e, finish: 'Normal' }, { ...e, finish: 'Foil / Holo' }] : [{ ...e, finish: FIN[c.fin][1] }];
+    }));
     localStorage.setItem('scanPage:' + S.s.g + ':' + S.s.key, JSON.stringify(S.page));
     toast(`Page ${S.page} saved: ${r.added} added${r.converted ? `, ${r.converted} moved from wishlist` : ''}, ${r.kept} already in your collection`, 5000);
     const per = LAYOUTS[S.layout][0] * LAYOUTS[S.layout][1];
@@ -400,6 +420,7 @@ const Scan = (() => {
       const t = e.target;
       if (t.closest('[data-pg]')) { const per = LAYOUTS[S.layout][0] * LAYOUTS[S.layout][1]; S.page = Math.max(1, Math.min(S.pages(per), S.page + Number(t.closest('[data-pg]').dataset.pg))); render(); return; }
       if (t.closest('[data-lay]')) { S.layout = t.closest('[data-lay]').dataset.lay; const per = LAYOUTS[S.layout][0] * LAYOUTS[S.layout][1]; S.page = Math.min(S.page, S.pages(per)); render(); return; }
+      if (t.closest('[data-fin]')) { S.finish = t.closest('[data-fin]').dataset.fin; render(); return; }
       if (t.closest('[data-lang]')) { S.lang = t.closest('[data-lang]').dataset.lang; localStorage.setItem('scanLang:' + S.s.g, S.lang); render(); return; }
       if (t.id === 'scan-rot') { S.photo = rotate(S.photo); S.corners = defaultCorners(S.photo); render(); return; }
       if (t.id === 'scan-go') { findCards(); return; }
@@ -407,7 +428,8 @@ const Scan = (() => {
       if (t.id === 'scan-save') { save(); return; }
       if (t.closest('[data-cell]')) { openCell(Number(t.closest('[data-cell]').dataset.cell)); return; }
       const c = S.cells?.[S.cur];
-      if (t.closest('[data-pick]')) { const k = t.closest('[data-pick]').dataset.pick; c.pick = S.s.cards.find(x => x.k === k); $('#scan-sheet').querySelectorAll('[data-pick]').forEach(b => b.classList.toggle('on', b.dataset.pick === k)); return; }
+      if (t.closest('[data-cfin]')) { c.fin = t.closest('[data-cfin]').dataset.cfin; $('#scan-sheet').querySelectorAll('[data-cfin]').forEach(b => b.classList.toggle('on', b.dataset.cfin === c.fin)); return; }
+      if (t.closest('[data-pick]')) { const k = t.closest('[data-pick]').dataset.pick; c.pick = S.s.cards.find(x => x.k === k); if (c.status === 'empty') c.status = 'check'; $('#scan-sheet').querySelectorAll('[data-pick]').forEach(b => b.classList.toggle('on', b.dataset.pick === k)); return; }
       if (t.closest('[data-clang]')) { c.lang = t.closest('[data-clang]').dataset.clang; $('#scan-sheet').querySelectorAll('[data-clang]').forEach(b => b.classList.toggle('on', b.dataset.clang === c.lang)); return; }
       if (t.closest('[data-ok]')) { if (c.status !== 'empty' || c.pick) c.status = 'ok'; closeCell(); return; }
       if (t.closest('[data-skip]')) { c.status = 'skip'; closeCell(); return; }
@@ -415,6 +437,7 @@ const Scan = (() => {
       if (t.id === 'scan-sheet-wrap') { closeCell(); return; }
       if (t.id === 'scan-back') { $('#scan-sheet-wrap').hidden = true; S.step = S.step === 'results' ? 'corners' : 'setup'; render(); }
     });
+    d.addEventListener('input', e => { if (e.target.id === 'scan-q') $('#scan-cands').innerHTML = candList(S.cells[S.cur], e.target.value); });
     d.addEventListener('change', e => {
       if (e.target.id === 'scan-file' || e.target.id === 'scan-cam') { onPhoto(e.target.files[0]); e.target.value = ''; }
       if (e.target.id === 'scan-lang-more' && e.target.value) { S.lang = e.target.value; localStorage.setItem('scanLang:' + S.s.g, S.lang); render(); }

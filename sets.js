@@ -368,26 +368,28 @@ const SetsView = (() => {
       save: async list => {
         const now = Date.now(), put = new Map(), fresh = new Map();
         let added = 0, converted = 0, kept = 0;
-        for (const { card, lang, fp } of list) {
-          const own = ownedIn(s, grp(), card);
+        const foilish = f => /foil|holo|reverse/i.test(f || '') ? (/reverse/i.test(f) ? 'R' : 'F') : 'N';
+        for (const { card, lang, fp, finish } of list) {
+          const fk = foilish(finish), key = card.k + ':' + fk;
+          if (fresh.has(key)) { const it = fresh.get(key); it.quantity = (Number(it.quantity) || 1) + 1; continue; }   // stessa carta due volte nella pagina
+          const own = (ownedIn(s, grp(), card) || []).find(i => foilish(i.fields?.finish) === fk);
           if (own) {
             kept++;
-            if (fp && !own[0].scanfp) { own[0].scanfp = fp; own[0].updatedAt = now; put.set(own[0].id, own[0]); }
+            if (fp && !own.scanfp) { own.scanfp = fp; own.updatedAt = now; put.set(own.id, own); }
             continue;
           }
-          if (fresh.has(card.k)) { const it = fresh.get(card.k); it.quantity = (Number(it.quantity) || 1) + 1; continue; }   // stessa carta due volte nella pagina
-          const wish = ownedIn(s, grp(), card, 'wish');
+          const wish = (ownedIn(s, grp(), card, 'wish') || []).find(i => !put.has(i.id));
           let it;
           if (wish) {
-            it = wish[0]; it.wishlist = false; converted++;
-            it.fields = { ...(it.fields || {}), language: lang };
+            it = wish; it.wishlist = false; converted++;
+            it.fields = { ...(it.fields || {}), language: lang, finish };
           } else {
-            it = newWish(s, card); it.wishlist = false; it.fields.language = lang; added++;
+            it = newWish(s, card); it.wishlist = false; it.fields.language = lang; it.fields.finish = finish; added++;
             items.push(it);
           }
           if (fp) it.scanfp = fp;
           it.updatedAt = now;
-          fresh.set(card.k, it); put.set(it.id, it);
+          fresh.set(key, it); put.set(it.id, it);
         }
         if (put.size) await DB.putMany([...put.values()]);
         G_CACHE = await groups(); render(); renderSet();
