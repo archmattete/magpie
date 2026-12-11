@@ -189,7 +189,7 @@ const CardTrader = (() => {
       let ct = it.ct?.bp ? it.ct : null;
       try { if (!ct) ct = await findBlueprint(it); } catch { ct = null; }
       if (!ct?.bp) { missing.push(it.title); continue; }
-      if (!it.ct?.bp) { it.ct = { ...(it.ct || {}), ...ct, none: undefined }; DB.put(it); }
+      if (!it.ct?.bp) { it.ct = { ...(it.ct || {}), ...ct, none: undefined }; if (!it._temp) DB.put(it); }
       const key = colorKey(it), f = it.fields || {};
       const lang = LANG[String(f.language || 'EN').toUpperCase().slice(0, 2)];
       const d = { blueprint_id: ct.bp, quantity: Number(it.quantity) || 1 };

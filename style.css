@@ -674,3 +674,56 @@ dialog.bsheet { margin: auto auto 0; border-radius: 22px 22px 0 0; max-height: 8
 .nrow select { font: inherit; font-size: .78rem; color: #c3baff; background: none; border: 0; border-bottom: 1px dashed #8b7cff; padding: 0 2px; border-radius: 0; appearance: none; -webkit-appearance: none; width: auto; display: inline; box-shadow: none; cursor: pointer; }
 .nrow select option { color: #000; }
 .switch input:disabled + i { opacity: .5; }
+
+/* ---------- Mazzo per colori · simboli di mana e dei set ---------- */
+@font-face { font-family: 'Keyrune'; src: url('vendor/keyrune/keyrune.woff2') format('woff2'); font-display: block; }
+.ss { font-family: 'Keyrune'; font-style: normal; font-weight: normal; display: inline-block; line-height: 1; vertical-align: -.1em; color: #c9cbd6; }
+.ss.mythic { background: linear-gradient(135deg, #b02911, #f64800 55%, #f6a000); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ssimg { width: 1em; height: 1em; vertical-align: -.12em; filter: invert(.85); }
+.ms-cost.ms-shadow { box-shadow: -.06em .07em 0 #111; }
+.pairs .ms, .cmdrow .ms, .cleg .ms, .chero .ms, .drow-h .ms, .dk-ic .ms { font-size: .78rem; margin-right: 2px; }
+.lbl { font-size: .72rem; text-transform: uppercase; letter-spacing: 1.2px; color: #b9a8ff; font-weight: 700; margin: 4px 2px -4px; flex: none; }
+.cpick { display: flex; justify-content: space-between; gap: 4px; flex: none; }
+.cpick button { flex: 1; display: grid; place-items: center; background: none; border: 0; padding: 6px 0; cursor: pointer; opacity: .38; transition: .15s; }
+.cpick button.on { opacity: 1; transform: scale(1.08); }
+.cpick .ms { font-size: 2.1rem; margin: 0; }
+.cpick button.on .ms { box-shadow: 0 0 0 3px var(--bg2), 0 0 0 5px var(--brand), -.06em .07em 0 #111; }
+.guild { text-align: center; font-size: .9rem; flex: none; }
+.guild b { font-size: 1.05rem; } .guild .ms { color: #9aa3c7; }
+.guild small { display: block; color: var(--muted); font-size: .74rem; margin-top: 2px; }
+.seg.full { width: 100%; }
+.seg.full button { white-space: normal; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+.chip2 { display: inline-flex; gap: 6px; align-items: center; background: var(--card2); border: 1px solid var(--brand); border-radius: 20px; padding: 6px 10px; font: inherit; font-size: .8rem; color: var(--ink); }
+.chip2 .ss { font-size: 1.15rem; }
+.chip2 .x { background: none; border: 0; color: var(--muted); padding: 0 0 0 2px; font: inherit; cursor: pointer; }
+.chip2.add { border-style: dashed; border-color: var(--line); color: var(--muted); background: transparent; cursor: pointer; }
+.sugg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: none; }
+.sugg:empty { display: none; }
+.sugg small { color: var(--muted); font-size: .74rem; }
+.sg { font: inherit; font-size: .74rem; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 9px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg .ss, .sg .ssimg { margin-right: 4px; }
+.setres { display: grid; gap: 4px; margin-top: 6px; }
+.setrow { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; color: var(--ink); cursor: pointer; }
+.setrow .ss, .setrow .ssimg { font-size: 1.3rem; width: 1.3rem; text-align: center; }
+.setrow span { display: flex; flex-direction: column; font-size: .85rem; } .setrow small { color: var(--muted); font-size: .72rem; }
+.lock { font-size: .82rem; color: var(--muted); flex: none; } .lock b { color: var(--ink); }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; margin-top: 8px; }
+.stats3 div { background: var(--card2); border-radius: 10px; padding: 8px 4px; } .stats3 b { display: block; font-size: 1.1rem; } .stats3 small { color: var(--muted); font-size: .7rem; }
+.tagc { display: inline-block; background: rgba(139,124,255,.15); color: #c3baff; border-radius: 12px; padding: 3px 9px; font-size: .74rem; margin: 6px 4px 0 0; }
+.btn.big { padding: 13px; flex: none; }
+.hero8 { background: linear-gradient(135deg, rgba(61,143,214,.3), rgba(43,38,48,.9)); border: 1px solid var(--line); border-radius: 16px; padding: 12px 13px; display: flex; gap: 12px; flex: none; }
+.hero8 .arts { position: relative; width: 74px; height: 84px; flex: none; }
+.hero8 .arts img { position: absolute; width: 54px; border-radius: 5px; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+.hero8 .hb { flex: 1; min-width: 0; }
+.hero8 h4 { margin: 0; font-size: 1.02rem; } .hero8 h4 .ms { font-size: .78rem; margin-right: 2px; }
+.hero8 small { color: var(--muted); font-size: .76rem; }
+.ownbar { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; margin: 8px 0 4px; } .ownbar i { display: block; height: 100%; background: var(--good); }
+.hero8 .num { font-size: .82rem; }
+.crow .mc { white-space: nowrap; } .crow .mc .ms { font-size: .58rem; margin-left: 1px; }
+.crow .own { font-size: .7rem; color: var(--good); white-space: nowrap; }
+.crow .need { font-size: .74rem; color: var(--accent); white-space: nowrap; }
+.crow .swap { width: 30px; height: 30px; border-radius: 50%; background: var(--card2); border: 1px solid var(--line); color: var(--ink); padding: 0; flex: none; cursor: pointer; }
+#swap-body { display: flex; flex-direction: column; gap: 10px; }
+.curcard { display: flex; gap: 10px; align-items: center; font-size: .86rem; } .curcard img { width: 44px; border-radius: 4px; }
+.dk-ic { display: flex !important; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1px; }

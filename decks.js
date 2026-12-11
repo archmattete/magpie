@@ -3,13 +3,21 @@
 const Decks = (() => {
   const FORMATS = { commander: 'Commander', standard: 'Standard', pauper: 'Pauper' };
   const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
-  const BASIC = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
+  const BASIC = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest', C: 'Wastes' };
+  const FMT = f => FORMATS[f] || (f === 'casual' ? 'Casual' : f);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const front = n => String(n || '').split(' // ')[0];
   const nkey = n => front(n).toLowerCase();
   const isLand = c => /\bLand\b/.test(c.type || '');
   const isBasic = c => /Basic Land/.test(c.type || '');
-  const pips = ci => (ci && ci.length ? ci : ['C']).map(c => `<span class="pip ${c}">${c}</span>`).join('');
+  // Simboli di mana veri (font Mana) e simboli dei set (font Keyrune)
+  const ms = s => `<i class="ms ms-${s} ms-cost ms-shadow"></i>`;
+  const pips = ci => (ci && ci.length ? ci : ['C']).map(c => ms(c.toLowerCase())).join('');
+  const costHTML = mc => (String(mc || '').split(' // ')[0].match(/\{[^}]+\}/g) || []).map(t => ms(t.slice(1, -1).replace('/', '').toLowerCase())).join('');
+  const setSym = (s, cls = '') => {
+    const ch = KEYRUNE[s.code] || KEYRUNE[s.parent];
+    return ch ? `<i class="ss ${cls}">&#${ch};</i>` : s.icon ? `<img class="ssimg" src="${esc(s.icon)}" alt="">` : '';
+  };
   const eur = v => (v == null ? '—' : moneyText(v));
 
   let decks = JSON.parse(localStorage.getItem('decks') || '[]');
@@ -23,6 +31,7 @@ const Decks = (() => {
     return { id: c.id, name: c.name, ci: c.color_identity || [], cmc: c.cmc ?? f0.cmc ?? 0, type: c.type_line || f0.type_line || '',
       kw: c.keywords || [], text: c.oracle_text || (c.card_faces || []).map(f => f.oracle_text || '').join(' '),
       leg: { commander: c.legalities?.commander, standard: c.legalities?.standard, pauper: c.legalities?.pauper },
+      mc: c.mana_cost || (c.card_faces || []).map(f => f.mana_cost).filter(Boolean).join(' // '), er: c.edhrec_rank ?? null,
       rarity: c.rarity, img: im.small, big: im.normal, art: im.art_crop, eur: Number(p.eur || p.eur_foil) || null,
       set: c.set_name, setc: c.set, cn: c.collector_number,
       commander: (/Legendary/.test(c.type_line || f0.type_line || '') && /Creature/.test(c.type_line || f0.type_line || '')) || /can be your commander/i.test(c.oracle_text || f0.oracle_text || '') };
@@ -69,7 +78,7 @@ const Decks = (() => {
     return mine;
   }
   const owned = name => mine?.get(nkey(name));
-  const legalIn = (c, f) => c.leg?.[f] === 'legal';
+  const legalIn = (c, f) => f === 'casual' || c.leg?.[f] === 'legal';
   const inIdentity = (c, ci) => c.ci.every(x => ci.includes(x));
 
   /* ---------- Curva di mana: barre + curva morbida ---------- */
@@ -127,7 +136,7 @@ const Decks = (() => {
     if (push) stack.push({ screen, arg });
     $('#decks-back').hidden = stack.length < 2;
     body().scrollTop = 0;
-    ({ home: renderHome, cmd: renderCommander, pair: renderPair, deck: renderDeck })[screen](arg);
+    ({ home: renderHome, cmd: renderCommander, pair: renderPair, deck: renderDeck, colors: renderColors })[screen](arg);
   }
   function back() { if (stack.length > 1) { stack.pop(); const s = stack[stack.length - 1]; go(s.screen, s.arg, false); } }
   const rerender = () => { const s = stack[stack.length - 1]; if (s) go(s.screen, s.arg, false); };
@@ -141,9 +150,10 @@ const Decks = (() => {
   }
 
   /* ---------- Schermata principale ---------- */
-  const segHTML = () => `<div class="seg">${[...Object.entries(FORMATS), ['mine', 'My decks']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  const segHTML = () => `<div class="seg">${[...Object.entries(FORMATS), ['colors', '🎨 Colours'], ['mine', 'My decks']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
   function renderHome() {
     $('#decks-title').textContent = 'Decks';
+    if (tab === 'colors') return renderColors();
     if (!mine || !mine.size) { body().innerHTML = segHTML() + '<p class="hint">No Magic cards with an automatic image yet: decks use the cards MAGPIE recognises.</p>'; return; }
     if (tab === 'commander') return renderCommanderHome();
     if (tab === 'mine') return renderMyDecks();
@@ -279,6 +289,272 @@ const Decks = (() => {
       `<div class="crow"><img src="${esc(c.img)}" alt="" loading="lazy"><span class="t">${esc(c.name)}<small>${esc(c.type)}</small></span><span class="pr">×${qty}</span></div>`).join('')}</div>`).join('')
       + `<div class="dacts"><button class="btn primary" data-start="${p}">＋ Start a ${p} deck</button></div>`;
   }
+  /* ---------- 🎨 Mazzo per colori (Casual 60): dalle tue carte, da tutto Magic o da set scelti ---------- */
+  const WUBRG = 'WUBRG';
+  const COMBO = { WU: ['Azorius', 'guild-azorius'], UB: ['Dimir', 'guild-dimir'], BR: ['Rakdos', 'guild-rakdos'], RG: ['Gruul', 'guild-gruul'], WG: ['Selesnya', 'guild-selesnya'],
+    WB: ['Orzhov', 'guild-orzhov'], UR: ['Izzet', 'guild-izzet'], BG: ['Golgari', 'guild-golgari'], WR: ['Boros', 'guild-boros'], UG: ['Simic', 'guild-simic'],
+    WUB: ['Esper'], UBR: ['Grixis'], BRG: ['Jund'], WRG: ['Naya'], WUG: ['Bant'],
+    WBG: ['Abzan', 'clan-abzan'], WUR: ['Jeskai', 'clan-jeskai'], UBG: ['Sultai', 'clan-sultai'], WBR: ['Mardu', 'clan-mardu'], URG: ['Temur', 'clan-temur'] };
+  const sortCols = cols => [...cols].sort((a, b) => WUBRG.indexOf(a) - WUBRG.indexOf(b));
+  function comboName(cols) {
+    const rc = sortCols(cols.filter(c => c !== 'C'));
+    const k = rc.join('');
+    if (!rc.length) return { name: 'Colourless', full: 'Colourless' };
+    if (rc.length === 1) return { name: `Mono-${COLOR_NAME[k]}`, full: `Mono-${COLOR_NAME[k]}` };
+    const full = rc.map(c => COLOR_NAME[c]).join('-');
+    if (COMBO[k]) return { name: COMBO[k][0], icon: COMBO[k][1], full };
+    return { name: rc.length === 4 ? 'Four-colour' : 'Five-colour', full };
+  }
+  let cb = (() => { try { return { cols: ['U', 'B'], exact: false, src: 'mine', sets: [], ...JSON.parse(localStorage.getItem('deckColors') || '{}') }; } catch { return { cols: ['U', 'B'], exact: false, src: 'mine', sets: [] }; } })();
+  const saveCb = () => localStorage.setItem('deckColors', JSON.stringify(cb));
+  const realCols = o => sortCols(o.cols.filter(c => c !== 'C'));
+  function fitsPool(c, o) {
+    if (isBasic(c)) return false;
+    const rc = realCols(o);
+    if (!c.ci.length) return isLand(c) || o.cols.includes('C') || !rc.length;
+    if (o.exact) return c.ci.length === rc.length && inIdentity(c, rc);
+    return inIdentity(c, rc);
+  }
+  const subtypes = c => (/Creature/.test(c.type) ? (c.type.split(' // ')[0].split('—')[1] || '').trim().split(/\s+/).filter(Boolean) : []);
+  const isRemoval = c => THEMES[5][1].test(c.text || '');
+  const isCreature = c => /Creature/.test(c.type.split(' // ')[0]);
+
+  // Carte disponibili per una scelta (con cache): ordinate per popolarità (EDHREC)
+  const poolMem = new Map();
+  async function poolFor(o) {
+    if (o.src === 'mine') return [...mine.values()].map(m => m.c).filter(c => fitsPool(c, o)).sort((a, b) => (a.er ?? 1e6) - (b.er ?? 1e6));
+    if (o.src === 'sets' && !o.sets.length) return [];
+    const rc = realCols(o);
+    const q = [rc.length ? `id<=${rc.join('')}` : 'id:c', '-t:basic', 'game:paper'];
+    if (o.src === 'sets') q.push(`(${o.sets.map(s => `set:${s.code}`).join(' or ')})`);
+    const key = q.join(' ');
+    if (!poolMem.has(key)) poolMem.set(key, (async () => {
+      const out = [];
+      let url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(key)}&order=edhrec&unique=cards`;
+      for (let page = 0; url && page < (o.src === 'sets' ? 8 : 3); page++) {
+        const r = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (r.status === 404) break;
+        if (!r.ok) throw new Error(`Scryfall ${r.status}`);
+        const j = await r.json();
+        out.push(...j.data.map(slim));
+        url = j.has_more ? j.next_page : null;
+        if (url) await sleep(120);
+      }
+      out.forEach(c => { if (!byName.has(nkey(c.name))) byName.set(nkey(c.name), c); });
+      return out;
+    })().catch(e => { poolMem.delete(key); throw e; }));
+    return (await poolMem.get(key)).filter(c => fitsPool(c, o));
+  }
+  const THEME_ICON = { Tokens: '🪙', '+1/+1 counters': '➕', Treasure: '💰', Artifacts: '🤖', 'Card draw': '🃏', Lifegain: '❤️', Flying: '🪽' };
+  function poolThemes(pool) {
+    const sub = new Map();
+    pool.filter(isCreature).forEach(c => subtypes(c).forEach(t => sub.set(t, (sub.get(t) || 0) + 1)));
+    const subs = [...sub].filter(([t, n]) => n >= 3 && t !== 'Human').sort((a, b) => b[1] - a[1]).slice(0, 2).map(([t]) => ({ t, ic: '🧬', sub: true }));
+    const th = themesOf(pool).filter(([n, k]) => !['Removal', 'Card draw'].includes(n) && k >= 4).slice(0, 4 - subs.length).map(([t]) => ({ t, ic: THEME_ICON[t] || '🏷️' }));
+    return [...subs, ...th];
+  }
+
+  // Costruisce 60 carte: prima le tue, poi le più giocate; curva bilanciata, 16 creature, ~20 magie, 24 terre
+  async function buildColors(o, pool) {
+    const theme = poolThemes(pool).find(t => t.sub)?.t;
+    const ownQ = c => owned(c.name)?.qty || 0;
+    const score = c => (ownQ(c) ? 0 : 1e6) + (c.er ?? 5e5) - (theme && subtypes(c).includes(theme) ? 4000 : 0);
+    const cand = pool.filter(c => !isLand(c)).sort((a, b) => score(a) - score(b));
+    const want = c => Math.max(/Legendary/.test(c.type) || c.rarity === 'mythic' ? 1 : c.rarity === 'rare' || c.rarity === 'uncommon' ? 2 : 3, Math.min(4, ownQ(c)));
+    const curve = [4, 4, 10, 8, 6, 4, 4];   // per costo 0-1, 1, 2, 3, 4, 5, 6+ (0 e 1 insieme)
+    const bucket = c => Math.max(1, Math.min(6, Math.round(c.cmc || 0)));
+    const have = new Map(), used = [0, 0, 0, 0, 0, 0, 0];
+    let cre = 0, oth = 0;
+    const add = (c, n) => { have.set(nkey(c.name), { c, qty: n }); used[bucket(c)] += n; if (isCreature(c)) cre += n; else oth += n; };
+    const room = c => (isCreature(c) ? 16 - cre : 20 - oth);
+    // prima qualche rimozione, poi tutto il resto con la curva, infine senza curva
+    for (const c of cand.filter(c => isRemoval(c) && !isCreature(c))) { if (oth >= 6) break; add(c, Math.min(want(c), 6 - oth)); }
+    for (const strict of [true, false]) for (const c of cand) {
+      if (have.has(nkey(c.name))) continue;
+      let n = Math.min(want(c), room(c));
+      if (strict) n = Math.min(n, curve[bucket(c)] + 1 - used[bucket(c)]);
+      if (n > 0) add(c, n);
+    }
+    // se mancano creature o magie, l'altra parte riempie fino a 36
+    for (const c of cand) { if (cre + oth >= 36) break; if (have.has(nkey(c.name))) continue; add(c, Math.min(want(c), 36 - cre - oth)); }
+    // terre speciali dei colori scelti (al massimo 6), poi terre base fino a 24
+    let lands = 0;
+    for (const c of pool.filter(isLand).sort((a, b) => score(a) - score(b))) {
+      if (lands >= 6) break;
+      const n = Math.min(c.ci.length || /Legendary/.test(c.type) ? 1 : 2, 6 - lands);
+      have.set(nkey(c.name), { c, qty: n }); lands += n;
+    }
+    const cn = comboName(o.cols);
+    const short = o.src === 'sets' && o.sets.length ? ' · ' + (o.sets[0].name.length > 14 ? o.sets[0].code.toUpperCase() : o.sets[0].name) : '';
+    const d = newDeck('casual', { name: `${cn.name}${theme ? ` ${theme}s` : ''}${short}`, colors: realCols(o), cards: [...have.values()],
+      sets: o.src === 'sets' ? o.sets : [], pool: { cols: o.cols, exact: o.exact, src: o.src, sets: o.src === 'sets' ? o.sets : [] }, theme: theme || null });
+    await addBasics(d, 24);
+    saveDecks();
+    return d;
+  }
+
+  // Elenco dei set Magic (Scryfall, in cache una settimana)
+  async function magicSets() {
+    const j = await SetsView.cj('https://api.scryfall.com/sets');
+    const ok = ['expansion', 'core', 'masters', 'draft_innovation', 'commander', 'funny', 'starter', 'duel_deck', 'from_the_vault', 'spellbook', 'premium_deck', 'box', 'arsenal', 'planechase', 'archenemy'];
+    return (j?.data || []).filter(s => !s.digital && ok.includes(s.set_type) && s.card_count > 0)
+      .map(s => ({ code: s.code, name: s.name, parent: s.parent_set_code || null, icon: s.icon_svg_uri, date: s.released_at, type: s.set_type }));
+  }
+  const setChip = s => `<span class="chip2">${setSym(s, 'mythic')} ${esc(s.name)} <button class="x" data-cbunset="${esc(s.code)}" aria-label="Remove">✕</button></span>`;
+  let setQuery = null, colorsTok = 0;
+  async function renderColors() {
+    $('#decks-title').textContent = 'Decks';
+    const cn = comboName(cb.cols), rc = realCols(cb);
+    const segB = (attr, val, on, label) => `<button class="${on ? 'on' : ''}" data-${attr}="${val}">${label}</button>`;
+    body().innerHTML = segHTML() + `
+      <div class="lbl">Colours</div>
+      <div class="cpick">${[...WUBRG, 'C'].map(c => `<button class="${cb.cols.includes(c) ? 'on' : ''}" data-cbcol="${c}" aria-label="${COLOR_NAME[c] || 'Colourless'}">${ms(c.toLowerCase())}</button>`).join('')}</div>
+      <div class="guild">${cn.icon ? `<i class="ms ms-${cn.icon}"></i> ` : ''}<b>${cn.name}</b>${cn.full !== cn.name ? ` · ${cn.full}` : ''}<small>Tap the colours: any combination, from one to five · ◇ adds colourless cards</small></div>
+      <div class="seg full">${segB('cbexact', '0', !cb.exact, 'Within these colours')}${segB('cbexact', '1', cb.exact, 'Exactly these')}</div>
+      <div class="lbl">Cards from</div>
+      <div class="seg full">${segB('cbsrc', 'mine', cb.src === 'mine', '📦 My cards')}${segB('cbsrc', 'all', cb.src === 'all', '🌍 All cards')}${segB('cbsrc', 'sets', cb.src === 'sets', '🏷️ Sets')}</div>
+      ${cb.src === 'sets' ? `<div class="chips">${cb.sets.map(setChip).join('')}<button class="chip2 add" data-cbaddset="1">＋ Add a set</button></div>
+        <div id="cb-setfind"></div><div class="sugg" id="cb-sugg"></div>` : ''}
+      <div class="lock">Format: <b>Casual · 60 cards</b> — no legality limits, perfect for theme decks</div>
+      <div class="dbox" id="cb-preview"><p class="hint">${rc.length || cb.cols.includes('C') ? 'Looking for cards…' : 'Choose at least one colour.'}</p></div>
+      <button class="btn primary big" data-cbbuild="1" disabled>✨ Build my deck</button>
+      <p class="hint">Your cards first, then the most played cards${cb.src === 'sets' ? ' of the set' : ''}. You can change any card after with ⇄.</p>`;
+    if (cb.src === 'sets') { renderSetFind(); suggestSets(); }
+    if (!rc.length && !cb.cols.includes('C')) return;
+    const tok = ++colorsTok;
+    let pool;
+    try { pool = await poolFor(cb); } catch (e) { if (tok === colorsTok) $('#cb-preview').innerHTML = `<p class="hint">⚠️ Scryfall is not reachable right now (${esc(e.message)}).</p>`; return; }
+    if (tok !== colorsTok || !$('#cb-preview')) return;
+    if (!pool.length) { $('#cb-preview').innerHTML = `<p class="hint">${cb.src === 'sets' && !cb.sets.length ? 'Add at least one set.' : 'No cards in these colours here.'}</p>`; return; }
+    const own = pool.filter(c => owned(c.name)).length;
+    const where = cb.src === 'mine' ? 'in your collection' : cb.src === 'all' ? 'most played' : 'in ' + (cb.sets.length === 1 ? cb.sets[0].name : `${cb.sets.length} sets`);
+    $('#cb-preview').innerHTML = `<div class="drow-h"><b>${esc(cn.full)} ${esc(where)}</b><span>${pool.length}${cb.src === 'all' && pool.length >= 500 ? '+' : ''} cards</span></div>
+      <div class="stats3"><div><b>${own}</b><small>you own</small></div><div><b>${pool.filter(isCreature).length}</b><small>creatures</small></div><div><b>${pool.filter(isRemoval).length}</b><small>removal</small></div></div>
+      ${(() => { const t = poolThemes(pool); return t.length ? `<div class="hint" style="margin-top:8px">Themes found</div>${t.map(x => `<span class="tagc">${x.ic} ${esc(x.t)}</span>`).join('')}` : ''; })()}
+      ${pool.filter(c => !isLand(c)).length < 20 ? '<p class="hint">⚠️ Few cards: the deck will be mostly basic lands. Add colours or sets.</p>' : ''}`;
+    const b = body().querySelector('[data-cbbuild]');
+    if (b) b.disabled = false;
+  }
+  function renderSetFind() {
+    const box = $('#cb-setfind');
+    if (!box) return;
+    if (setQuery == null) { box.innerHTML = ''; return; }
+    box.innerHTML = `<input type="search" id="cb-setq" placeholder="Search a set: name or code…" autocomplete="off" value="${esc(setQuery)}"><div class="setres" id="cb-setres"></div>`;
+    const q = $('#cb-setq');
+    q.focus();
+    const run = async () => {
+      setQuery = q.value;
+      const v = q.value.trim().toLowerCase();
+      const all = await magicSets().catch(() => []);
+      const hits = (v ? all.filter(s => s.code === v || s.name.toLowerCase().includes(v)) : all).filter(s => !cb.sets.some(x => x.code === s.code)).slice(0, 8);
+      const res = $('#cb-setres');
+      if (res) res.innerHTML = hits.map(s => `<button class="setrow" data-cbset="${esc(s.code)}">${setSym(s)}<span>${esc(s.name)}<small>${s.code.toUpperCase()} · ${(s.date || '').slice(0, 4)}</small></span></button>`).join('') || '<p class="hint">No set found.</p>';
+    };
+    let t = null;
+    q.oninput = () => { clearTimeout(t); t = setTimeout(run, 200); };
+    run();
+  }
+  async function suggestSets() {
+    const all = await magicSets().catch(() => []);
+    const today = new Date().toISOString().slice(0, 10);
+    const sug = all.filter(s => ['expansion', 'draft_innovation', 'commander', 'core'].includes(s.type) && s.date <= today && !cb.sets.some(x => x.code === s.code))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+    const box = $('#cb-sugg');
+    if (box) box.innerHTML = sug.length ? `<small>Add:</small>${sug.map(s => `<button class="sg" data-cbset="${esc(s.code)}">${setSym(s)}${esc(s.name)}</button>`).join('')}` : '';
+  }
+  async function colorsClick(ds, b) {
+    if (ds.cbcol) {
+      const c = ds.cbcol;
+      cb.cols = cb.cols.includes(c) ? cb.cols.filter(x => x !== c) : [...cb.cols, c];
+      saveCb(); renderColors(); return true;
+    }
+    if (ds.cbexact) { cb.exact = ds.cbexact === '1'; saveCb(); renderColors(); return true; }
+    if (ds.cbsrc) { cb.src = ds.cbsrc; saveCb(); renderColors(); return true; }
+    if (ds.cbaddset) { setQuery = setQuery == null ? '' : null; renderSetFind(); return true; }
+    if (ds.cbset) {
+      const s = (await magicSets()).find(x => x.code === ds.cbset);
+      if (s && !cb.sets.some(x => x.code === s.code)) cb.sets.push({ code: s.code, name: s.name, parent: s.parent, icon: s.icon });
+      setQuery = null; saveCb(); renderColors(); return true;
+    }
+    if (ds.cbunset) { cb.sets = cb.sets.filter(x => x.code !== ds.cbunset); saveCb(); renderColors(); return true; }
+    if (ds.cbbuild) {
+      b.disabled = true; b.textContent = 'Building…';
+      try { const d = await buildColors(cb, await poolFor(cb)); go('deck', d.id); toast(`"${d.name}" saved in My decks`); }
+      catch (e) { toast('⚠️ ' + e.message); b.disabled = false; b.textContent = '✨ Build my deck'; }
+      return true;
+    }
+    return false;
+  }
+
+  /* ---------- ⇄ Sostituire una carta ---------- */
+  let swapCtx = null;
+  async function altsFor(d, c) {
+    const cmc = Math.round(c.cmc || 0);
+    const group = x => (isLand(x) ? 'land' : isCreature(x) ? 'cre' : 'oth');
+    const inDeck = new Set(d.cards.map(x => nkey(x.c.name)));
+    const okCard = x => !inDeck.has(nkey(x.name)) && !isBasic(x) && group(x) === group(c) && (isLand(c) || Math.abs(Math.round(x.cmc || 0) - cmc) <= 1)
+      && legalIn(x, d.format) && (!d.colors.length || inIdentity(x, d.colors)) && (!d.sets?.length || d.sets.some(s => s.code === x.setc) || owned(x.name));
+    const q = [d.colors.length ? `id<=${d.colors.join('')}` : 'id:c', '-t:basic', 'game:paper', d.format === 'casual' ? '' : `legal:${d.format}`,
+      d.sets?.length ? `(${d.sets.map(s => `set:${s.code}`).join(' or ')})` : '',
+      isLand(c) ? 't:land' : isCreature(c) ? 't:creature' : '-t:creature -t:land', isLand(c) ? '' : `cmc>=${Math.max(0, cmc - 1)} cmc<=${cmc + 1}`].filter(Boolean).join(' ');
+    let web = [];
+    try {
+      const j = await SetsView.cj(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(q)}&order=edhrec&unique=cards`);
+      web = (j?.data || []).map(slim);
+      web.forEach(x => { if (!byName.has(nkey(x.name))) byName.set(nkey(x.name), x); });
+    } catch { /* nessun risultato o offline */ }
+    const mineList = [...mine.values()].map(m => m.c);
+    const seen = new Set(), out = [];
+    for (const x of [...mineList, ...web]) { const k = nkey(x.name); if (seen.has(k) || !okCard(x)) continue; seen.add(k); out.push(x); }
+    return out;
+  }
+  function swapRows() {
+    const { d, c, alts, mode } = swapCtx;
+    let list = alts || [];
+    if (mode === 'mine') list = list.filter(x => owned(x.name));
+    const near = x => Math.abs((x.cmc || 0) - (c.cmc || 0));
+    list = [...list].sort(mode === 'cheap' ? (a, b) => (owned(a.name) ? 0 : a.eur ?? 99) - (owned(b.name) ? 0 : b.eur ?? 99) : (a, b) => near(a) - near(b) || (a.er ?? 1e6) - (b.er ?? 1e6)).slice(0, 15);
+    const x = d.cards.find(y => nkey(y.c.name) === nkey(c.name));
+    $('#swap-body').innerHTML = `
+      <div class="curcard"><img src="${esc(c.img)}" alt=""><div><b>${esc(c.name)}</b> ×${x?.qty || 0}<div class="hint">Replace with a card of the same colours${d.sets?.length ? `, from ${esc(d.sets.map(s => s.name).join(' / '))}` : ''}${isLand(c) ? '' : ', close in cost'}</div></div></div>
+      <div class="seg full">${[['similar', 'Similar'], ['mine', 'Yours only'], ['cheap', 'Cheapest']].map(([k, l]) => `<button class="${mode === k ? 'on' : ''}" data-swmode="${k}">${l}</button>`).join('')}</div>
+      <div class="dbox">${alts == null ? '<p class="hint">Looking for alternatives…</p>' : list.map(a => `<div class="crow${owned(a.name) ? '' : ' miss'}"><img src="${esc(a.img)}" alt="" loading="lazy">
+        <span class="t">${esc(a.name)} <span class="mc">${costHTML(a.mc)}</span><small>${esc(a.type)}${isLand(a) ? '' : ` · cost ${Math.round(a.cmc || 0)}`}</small></span>
+        ${owned(a.name) ? '<span class="own">✓ yours</span>' : `<span class="need">${eur(a.eur)}</span>`}<button class="btn sm" data-swuse="${esc(a.name)}">Use</button></div>`).join('') || '<p class="hint">No alternatives found.</p>'}</div>
+      <div class="dacts"><button class="btn" data-swdec="1"${x ? '' : ' disabled'}>− Remove 1</button><button class="btn" data-swinc="1"${x && x.qty < maxCopies(d, c) ? '' : ' disabled'}>＋ Add 1</button></div>
+      <p class="hint">The curve and the "to buy" total update right away.</p>`;
+  }
+  async function openSwap(d, c) {
+    swapCtx = { d, c, alts: null, mode: 'similar' };
+    swapRows();
+    $('#dlg-swap').showModal();
+    const alts = await altsFor(d, c);
+    if (swapCtx?.c === c) { swapCtx.alts = alts; swapRows(); }
+  }
+  function swapClick(e) {
+    const b = e.target.closest('button');
+    if (!b || !swapCtx) return;
+    const { d, c } = swapCtx, ds = b.dataset;
+    const x = d.cards.find(y => nkey(y.c.name) === nkey(c.name));
+    if (ds.swmode) { swapCtx.mode = ds.swmode; swapRows(); return; }
+    if (ds.swinc && x) { x.qty = Math.min(maxCopies(d, c), x.qty + 1); saveDecks(); swapRows(); rerender(); return; }
+    if (ds.swdec && x) { x.qty--; if (x.qty <= 0) d.cards = d.cards.filter(y => y !== x); saveDecks(); swapRows(); rerender(); return; }
+    if (ds.swuse) {
+      const a = swapCtx.alts.find(y => y.name === ds.swuse);
+      const qty = x?.qty || 1;
+      if (x) d.cards = d.cards.filter(y => y !== x);
+      addCard(d, a, qty); saveDecks();
+      $('#dlg-swap').close(); rerender();
+      toast(`${front(c.name)} → ${front(a.name)}`);
+    }
+  }
+
+  // Le carte che mancano, come oggetti wishlist temporanei (per CardTrader)
+  function missingItems(d) {
+    return d.cards.filter(x => !isBasic(x.c) && (owned(x.c.name)?.qty || 0) < x.qty)
+      .map(x => ({ ...wishItem(x.c), quantity: x.qty - (owned(x.c.name)?.qty || 0), _temp: true }));
+  }
+
   const TYPE_ORDER = ['Creature', 'Planeswalker', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Battle', 'Land'];
   const typeOf = c => TYPE_ORDER.find(t => new RegExp(`\\b${t}\\b`).test(c.type.split(' // ')[0])) || 'Other';
   function groupByType(list) {
@@ -297,13 +573,13 @@ const Decks = (() => {
   function renderMyDecks() {
     body().innerHTML = segHTML() + (decks.length ? decks.map(d => `<button class="cmdrow" data-deck="${d.id}">
         ${d.commander ? `<img src="${esc(d.commander.art || d.commander.img)}" alt="">` : `<span class="dk-ic">${pips(deckColors(d))}</span>`}
-        <span class="t"><span class="n">${esc(d.name)}</span><span class="s">${FORMATS[d.format]} · ${deckSize(d)}/${target(d)} cards · ${pips(deckColors(d))}</span></span>
+        <span class="t"><span class="n">${esc(d.name)}</span><span class="s">${FMT(d.format)} · ${deckSize(d)}/${target(d)} cards · ${pips(deckColors(d))}</span></span>
         <span class="chev">›</span></button>`).join('')
       : '<p class="hint">No decks yet. Start one from a commander (Commander tab) or from a colour pair (Standard / Pauper), or create an empty one.</p>')
       + `<div class="dacts"><button class="btn" data-newdeck="standard">＋ Empty Standard</button><button class="btn" data-newdeck="pauper">＋ Empty Pauper</button></div>`;
   }
-  function newDeck(format, { name, colors, commander, cards = [] } = {}) {
-    const d = { id: uid(), name: name || `New ${FORMATS[format]} deck`, format, colors: colors || [], commander: commander || null, cards: [], createdAt: Date.now() };
+  function newDeck(format, { name, colors, commander, cards = [], ...extra } = {}) {
+    const d = { id: uid(), name: name || `New ${FMT(format)} deck`, format, colors: colors || [], commander: commander || null, cards: [], createdAt: Date.now(), ...extra };
     for (const { c, qty } of cards) addCard(d, c, qty);
     decks.unshift(d); saveDecks();
     return d;
@@ -316,7 +592,7 @@ const Decks = (() => {
     else d.cards.push({ c, qty: Math.min(maxCopies(d, c), qty) });
   }
   async function addBasics(d, want) {
-    const cols = deckColors(d).length ? deckColors(d) : ['W'];
+    const cols = deckColors(d).length ? deckColors(d) : d.format === 'casual' ? ['C'] : ['W'];
     const lands = d.cards.filter(x => isLand(x.c)).reduce((s, x) => s + x.qty, 0);
     let need = Math.max(0, want - lands);
     if (!need) return 0;
@@ -365,7 +641,7 @@ const Decks = (() => {
   function legalityIssues(d) {
     const out = [];
     for (const x of d.cards) {
-      if (!legalIn(x.c, d.format)) out.push(`${x.c.name} is not legal in ${FORMATS[d.format]}`);
+      if (!legalIn(x.c, d.format)) out.push(`${x.c.name} is not legal in ${FMT(d.format)}`);
       if (d.format === 'commander' && d.colors.length && !inIdentity(x.c, d.colors)) out.push(`${x.c.name} is outside the commander's colors`);
     }
     const n = deckSize(d), t = target(d);
@@ -385,26 +661,42 @@ const Decks = (() => {
     const groups = groupByType(all);
     body().innerHTML = `
       ${d.commander ? `<div class="chero small"><img src="${esc(d.commander.art || d.commander.big)}" alt=""><div class="ov"><b>${esc(front(d.commander.name))}</b><span>${pips(d.colors)} Commander</span></div></div>` : ''}
-      <div class="dbox"><div class="drow-h"><b>${FORMATS[d.format]} · ${n}/${t} cards</b><span>${pips(deckColors(d))}</span></div>
+      ${d.format === 'casual' ? casualHero(d, n, toBuy.length, cost) : ''}
+      <div class="dbox"><div class="drow-h"><b>${d.format === 'casual' ? 'Mana curve' : `${FMT(d.format)} · ${n}/${t} cards`}</b><span>${d.format === 'casual' ? `${all.filter(x => isCreature(x.c)).reduce((s, x) => s + x.qty, 0)} creatures · ${n - lands - all.filter(x => isCreature(x.c)).reduce((s, x) => s + x.qty, 0)} other · ${lands} lands` : pips(deckColors(d))}</span></div>
+        ${d.format === 'casual' ? '' : `
         <div class="bar"><i style="width:${Math.min(100, n / t * 100)}%"></i></div>
-        <div class="flegal"><div><b>${lands}</b><small>Lands</small></div><div><b>${n - lands - (d.commander ? 1 : 0)}</b><small>Spells</small></div><div><b>${toBuy.length}</b><small>To buy · ${moneyText(cost)}</small></div></div>
+        <div class="flegal"><div><b>${lands}</b><small>Lands</small></div><div><b>${n - lands - (d.commander ? 1 : 0)}</b><small>Spells</small></div><div><b>${toBuy.length}</b><small>To buy · ${moneyText(cost)}</small></div></div>`}
         ${curveSVG(curveCounts(all))}
         ${issues.length ? `<div class="issues">${issues.slice(0, 5).map(i => `<div>⚠️ ${esc(i)}</div>`).join('')}${issues.length > 5 ? `<div>… and ${issues.length - 5} more</div>` : ''}</div>` : '<div class="ok">✓ Legal and complete</div>'}
       </div>
+      ${toBuy.length ? `<div class="dacts"><button class="btn" data-wishdeck="${d.id}">⭐ Missing → wishlist</button><button class="btn primary" data-ctdeck="${d.id}">🛒 Buy on CardTrader</button></div>` : ''}
       <div class="dacts wrap">
         ${d.format === 'commander' && n < 100 ? `<button class="btn primary" data-fill="${d.id}">✨ Fill with EDHREC picks</button>` : ''}
         ${d.format !== 'commander' && lands < 24 ? `<button class="btn" data-lands="${d.id}">＋ Basic lands (to 24)</button>` : ''}
         <button class="btn" data-addcards="${d.id}">＋ Add cards</button>
         <button class="btn" data-export="${d.id}">⤴ Export list</button>
-        ${toBuy.length ? `<button class="btn" data-wishdeck="${d.id}">♡ Missing to wishlist</button>` : ''}
       </div>
       ${groups.map(([g, list]) => `<div class="dh3">${g} · ${list.reduce((s, y) => s + y.qty, 0)}</div><div class="dbox">${list.map(({ c, qty }) => {
         const own = owned(c.name)?.qty || 0;
         return `<div class="crow${own >= qty || isBasic(c) ? '' : ' miss'}"><img src="${esc(c.img)}" alt="" loading="lazy" data-big="${esc(c.big)}">
-          <span class="t">${esc(c.name)}<small>${isBasic(c) ? 'basic land' : own >= qty ? `owned${own > qty ? ` (${own})` : ''}` : own ? `own ${own} of ${qty} · ${eur(c.eur)}` : `to buy · ${eur(c.eur)}`}</small></span>
-          <span class="qty"><button data-dec="${esc(c.name)}">−</button><b>${qty}</b><button data-inc="${esc(c.name)}">＋</button></span></div>`; }).join('')}</div>`).join('')}
+          <span class="t">${esc(c.name)} <span class="mc">${costHTML(c.mc)}</span><small>${esc(c.type)}</small></span>
+          ${isBasic(c) ? '' : own >= qty ? '<span class="own">✓ yours</span>' : `<span class="need">${own ? `${own}/${qty} · ` : ''}${eur((c.eur || 0) * (qty - own))}</span>`}
+          <span class="pr">×${qty}</span><button class="swap" data-swap="${esc(c.name)}" aria-label="Change">⇄</button></div>`; }).join('')}</div>`).join('')}
       <div class="dh3">Combos</div><div class="dbox" id="combo-box"><button class="btn" data-combos="${d.id}">🔎 Find combos in this deck</button></div>
       <div class="dacts"><button class="btn" data-rename="${d.id}">✎ Rename</button><button class="btn danger" data-deldeck="${d.id}">🗑 Delete deck</button></div>`;
+  }
+
+  function casualHero(d, n, nBuy, cost) {
+    const nonland = d.cards.filter(x => !isLand(x.c) && x.c.img);
+    const arts = [...nonland.filter(x => owned(x.c.name)), ...nonland].slice(0, 2);
+    const own = d.cards.reduce((s, x) => s + (isBasic(x.c) ? x.qty : Math.min(x.qty, owned(x.c.name)?.qty || 0)), 0);
+    const non = d.cards.filter(x => !isLand(x.c)), q = non.reduce((s, x) => s + x.qty, 0);
+    const avg = q ? Math.round(non.reduce((s, x) => s + (x.c.cmc || 0) * x.qty, 0) / q * 10) / 10 : 0;
+    const style = avg <= 2.6 ? 'Aggro' : avg <= 3.6 ? 'Midrange' : 'Control';
+    return `<div class="hero8"><div class="arts">${arts.map((x, i) => `<img src="${esc(x.c.img)}" alt="" style="${i ? 'left:20px;top:0;transform:rotate(6deg)' : 'left:0;top:8px;transform:rotate(-8deg)'}">`).join('')}</div>
+      <div class="hb"><h4>${pips(d.colors)} ${n} cards · Casual</h4><small>${style} · avg cost ${avg}${d.theme ? ` · ${esc(d.theme)}` : ''}${(d.sets || []).map(s => ` · ${setSym(s)} ${esc(s.code.toUpperCase())}`).join('')}</small>
+      <div class="ownbar"><i style="width:${n ? Math.min(100, own / n * 100) : 0}%"></i></div>
+      <div class="num"><b class="good">✅ You own ${own} of ${n}</b>${nBuy ? ` · ${n - own} to buy ≈ <b>${moneyText(cost)}</b>` : ' · complete!'}</div></div></div>`;
   }
 
   /* ---------- Aggiungere carte ---------- */
@@ -418,7 +710,7 @@ const Decks = (() => {
       const mineHits = [...mine.values()].map(m => m.c).filter(c => fits(c) && (!q || c.name.toLowerCase().includes(q.toLowerCase())) && !d.cards.some(x => nkey(x.c.name) === nkey(c.name)));
       let web = [];
       if (q.length >= 3) {
-        const parts = [q, `legal:${d.format}`];
+        const parts = [q, d.format === 'casual' ? 'game:paper' : `legal:${d.format}`];
         if (d.colors.length && (d.format === 'commander' || !$('#dadd-any').checked)) parts.push(`id<=${d.colors.join('')}`);
         const j = await fetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(parts.join(' '))}&order=edhrec`).then(r => r.ok ? r.json() : null).catch(() => null);
         web = (j?.data || []).slice(0, 30).map(slim).filter(c => !owned(c.name));
@@ -545,6 +837,7 @@ const Decks = (() => {
     $('#dlg-decks').addEventListener('cancel', e => { if (stack.length > 1) { e.preventDefault(); back(); } });
     $('#dadd-close').addEventListener('click', () => { $('#dlg-dadd').close(); rerender(); });
     $('#dlg-dadd').addEventListener('close', rerender);
+    $('#swap-body').addEventListener('click', swapClick);
     $('#dexp-copy-arena').addEventListener('click', () => copyFrom('#dexp-arena'));
     $('#dexp-copy-plain').addEventListener('click', () => copyFrom('#dexp-plain'));
     body().addEventListener('click', async e => {
@@ -553,6 +846,9 @@ const Decks = (() => {
       const ds = b.dataset;
       const deck = id => decks.find(x => x.id === id);
       if (ds.big) { $('#viewer-img').src = ds.big; $('#dlg-viewer').showModal(); return; }
+      if (await colorsClick(ds, b)) return;
+      if (ds.swap) { const d = decks.find(x => x.id === stack[stack.length - 1].arg); const x = d?.cards.find(y => nkey(y.c.name) === nkey(ds.swap)); if (x) openSwap(d, x.c); return; }
+      if (ds.ctdeck) { const list = missingItems(deck(ds.ctdeck)); if (list.length) Wish.openSend(list); return; }
       if (ds.tab) { tab = ds.tab; stack.length = 0; go('home'); return; }
       if (ds.cmd) { go('cmd', ds.cmd); return; }
       if (ds.pair) { pairSel[tab] = ds.pair; renderFormatHome(tab); return; }
