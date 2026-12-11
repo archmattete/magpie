@@ -328,6 +328,8 @@ function render() {
 
   scheduleSnapshot();
   renderHero(list);
+  navList = list.map(i => i.id);
+  const trend = trendStart(list);
 
   $('#list').innerHTML = list.map(i => {
     const def = TYPES[i.type] || { icon: '❔', label: '' };
@@ -345,6 +347,12 @@ function render() {
         </div>`;
     const left = [], right = [];
     if (q > 1) left.push(`<span class="pill qty">×${q}</span>`);
+    let trendChip = '';
+    const t0 = trend.get(i.id), tv = Number(i.value);
+    if (i.wishlist && t0 > 0 && tv > 0 && !i.sold) {   // solo wishlist: per le carte possedute la variazione è nella scheda
+      const pct = (tv - t0) / t0 * 100;
+      if (Math.abs(pct) >= 0.5) trendChip = `<span class="trend ${pct > 0 ? 'up' : 'down'}" title="Change · ${rangeKey}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct) < 10 ? Math.abs(pct).toFixed(1) : Math.round(Math.abs(pct))}%</span>`;
+    }
     if (/foil|holo|reverse/i.test(f.finish || '')) right.push('<span class="pill foil">✦ Foil</span>');
     if (f.grade) right.push(`<span class="pill grade">${esc(f.grade)}</span>`);
     if (!i.photo && i.imageUrl && i.imageExact === false) left.push('<span class="pill approx" title="Similar image: same card, maybe a different print">≈</span>');
@@ -362,7 +370,7 @@ function render() {
       price = `<span class="val">${i.soldPrice != null ? money(i.soldPrice) : '—'}</span>`;
       if (i.soldPrice != null && i.paid != null) price += gainHTML(i.soldPrice - i.paid * q, i.paid * q);
     } else if (i.value != null && i.value !== '') {
-      price = `<span class="val">${money(i.value * q)}</span>`;
+      price = `<span class="val">${money(i.value * q)}</span>${trendChip}`;
       if (i.paid != null) price += gainHTML((i.value - i.paid) * q, i.paid * q);
     } else {
       price = '<span class="val none">no value</span>';
@@ -399,6 +407,44 @@ function colorKey(i) {
   if (g.includes('digimon')) return 'digimon';
   if (g.includes('harry')) return 'hp';
   return 'carte';
+}
+
+// Valore di ogni oggetto all'inizio del periodo scelto (1W, 1M…): storico per la collezione, registro per la wishlist
+function trendStart(list) {
+  const first = new Map();
+  const n = RANGES[rangeKey], from = isFinite(n) ? dayAdd(today(), -n) : '';
+  for (const i of list) {
+    if (!i.wishlist || i.sold) continue;
+    const s = Wish.series(i), k = s.findIndex(e => e.day >= from);
+    const e = k < 0 ? null : s[Math.max(0, k - 1)];
+    if (e && e.day < today()) first.set(i.id, e.v); else first.delete(i.id);
+  }
+  return first;
+}
+
+/* ---------- Scorrere da una scheda all'altra ---------- */
+let navList = [];
+let formAtOpen = '';
+function navStep(dir) {
+  if (!editing) return;
+  const k = navList.indexOf(editing.id);
+  const id = navList[k + dir];
+  if (k < 0 || !id) return;
+  const dirty = JSON.stringify(readForm()) !== formAtOpen || pendingPhoto !== undefined;
+  if (dirty && !confirm('Discard the changes to this card?')) return;
+  const body = $('#dlg-item .dlg-body');
+  openItem(items.find(i => i.id === id));
+  body.scrollTop = 0;
+  const card = $('#dlg-item');
+  card.classList.remove('nav-l', 'nav-r'); void card.offsetWidth; card.classList.add(dir > 0 ? 'nav-r' : 'nav-l');
+}
+function navUI() {
+  const k = editing ? navList.indexOf(editing.id) : -1;
+  $('#item-nav').hidden = k < 0 || navList.length < 2;
+  if (k < 0) return;
+  $('#nav-prev').disabled = k === 0;
+  $('#nav-next').disabled = k === navList.length - 1;
+  $('#nav-pos').textContent = `${k + 1} / ${navList.length}`;
 }
 
 function gainHTML(diff, base) {
@@ -505,6 +551,8 @@ function openItem(item) {
   Wish.renderSheet(item);
   Where.render(item);
   $('#btn-delete').hidden = !item;
+  navUI();
+  formAtOpen = item ? JSON.stringify(readForm()) : '';
   $('#locations').innerHTML = [...new Set(items.map(i => i.location).filter(Boolean))].map(l => `<option value="${esc(l)}">`).join('');
   $('#dlg-item').showModal();
   if (!item) form.title.focus();
@@ -1162,6 +1210,21 @@ async function findAllImages() {
 /* ===================== Avvio ===================== */
 
 function bindEvents() {
+  $('#nav-prev').addEventListener('click', () => navStep(-1));
+  $('#nav-next').addEventListener('click', () => navStep(1));
+  // swipe orizzontale sulla scheda (non su grafici e campi)
+  let sx = null, sy = 0, st = 0;
+  $('#dlg-item').addEventListener('touchstart', e => {
+    const t = e.target;
+    sx = t.closest('.chart-box, input, select, textarea, .fchips, .seg, .tabs') ? null : e.touches[0].clientX;
+    sy = e.touches[0].clientY; st = Date.now();
+  }, { passive: true });
+  $('#dlg-item').addEventListener('touchend', e => {
+    if (sx == null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - st < 600) navStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
   Wish.bind();
   Where.bind();
   $('#tabs').addEventListener('click', e => {
