@@ -285,7 +285,7 @@ function renderGames(list) {
 
 function sorted(list) {
   let by = $('#sort').value;
-  if (by === 'value' && valuesHidden()) by = 'game';   // l'ordine per valore rivelerebbe le carte più care
+  if ((by === 'value' || by === 'valueAsc') && valuesHidden()) by = 'game';   // l'ordine per valore rivelerebbe le carte più care
   const creator = i => norm(i.fields?.[TYPES[i.type]?.creator]);
   // Numero nel set: "013/198" → 13, "LOB-EN001" → 1, "OP15-045" → 45 (senza numero in fondo)
   const setNo = i => { const m = String(i.fields?.number || '').split('/')[0].match(/(\d+)\D*$/); return m ? Number(m[1]) : Infinity; };
@@ -303,6 +303,8 @@ function sorted(list) {
     game: (a, b) => gameRank(a) - gameRank(b) || (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
     year: (a, b) => (Number(b.fields?.year) || 0) - (Number(a.fields?.year) || 0),
     value: (a, b) => (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
+    // dal più economico; le carte senza valore in fondo
+    valueAsc: (a, b) => (a.value == null || a.value === '') - (b.value == null || b.value === '') || (a.value || 0) * (a.quantity || 1) - (b.value || 0) * (b.quantity || 1),
   }[by];
   return [...list].sort(cmp);
 }
@@ -1043,10 +1045,12 @@ function applyPrivacy() {
   eye.hidden = !privacyOn;
   eye.textContent = hidden ? '🙈' : '👁️';
   eye.setAttribute('aria-label', hidden ? 'Show values' : 'Hide values');
-  const opt = $('#sort option[value="value"]');
-  opt.hidden = opt.disabled = hidden;
-  if (hidden && $('#sort').value === 'value') $('#sort').value = 'game';
-  if (!hidden && localStorage.getItem('sort') === 'value') $('#sort').value = 'value';
+  for (const v of ['value', 'valueAsc']) {
+    const opt = $(`#sort option[value="${v}"]`);
+    opt.hidden = opt.disabled = hidden;
+    if (hidden && $('#sort').value === v) $('#sort').value = 'game';
+    if (!hidden && localStorage.getItem('sort') === v) $('#sort').value = v;
+  }
   $('#privacy-toggle').checked = privacyOn;
 }
 
