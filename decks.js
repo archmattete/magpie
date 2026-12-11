@@ -117,7 +117,7 @@ const Decks = (() => {
 
   /* ---------- Temi dalle carte (parole chiave e testo) ---------- */
   const THEMES = [['Tokens', /\btokens?\b/i], ['+1/+1 counters', /\+1\/\+1 counter/i], ['Treasure', /Treasure/], ['Artifacts', /\bartifacts?\b/i],
-    ['Card draw', /\bdraw\b/i], ['Removal', /destroy target|exile target|damage to (any|target)/i], ['Lifegain', /gain \d+ life|you gain life/i], ['Flying', /\bFlying\b/]];
+    ['Card draw', /\bdraw\b/i], ['Removal', /\b(destroy|exile)s? (target|all|each|up to)|deals? [^.]*damage to (any target|target|each (creature|opponent's creature)|that creature)|(target|each) (creature|opponent's creature)[^.]* gets? [-−]\d+\/[-−]\d+|gets? [-−]\d+\/[-−]\d+ until|sacrifices? (a|an|that|target) (creature|nonland permanent|permanent)|\bfights? (target|another|up to)|return (target|up to one target) (creature|nonland permanent)[^.]* to (its|their) owner's hand|put target (creature|nonland permanent) on (the )?(top|bottom)|can't attack or block|can't attack and|loses all abilities/i], ['Lifegain', /gain \d+ life|you gain life/i], ['Flying', /\bFlying\b/]];
   const themesOf = cards => {
     const t = new Map();
     for (const c of cards) for (const [n, rx] of THEMES) {
@@ -268,7 +268,7 @@ const Decks = (() => {
     const non = x.cards.filter(({ c }) => !isLand(c));
     const cheap = non.filter(({ c }) => c.cmc <= 2).length;
     const style = x.avg <= 2.6 ? 'aggro — cheap cards, attack early' : x.avg <= 3.6 ? 'midrange — solid creatures and answers' : 'control / big spells — slow it down and win late';
-    const removal = x.cards.filter(({ c }) => THEMES[5][1].test(c.text)).length;
+    const removal = x.cards.filter(({ c }) => isRemoval(c)).length;
     const tips = [`<b>Style:</b> ${style} (average cost ${x.avg}, ${x.cre} creatures).${x.themes.length ? ` Main themes: ${x.themes.slice(0, 3).map(t => t[0]).join(', ')}.` : ''}`];
     tips.push(`<b>To reach 60:</b> about 24 lands and ${Math.max(0, 36 - non.length)} more spells.`);
     if (cheap < 8) tips.push(`<b>Few cheap cards</b> (${cheap} at cost 1–2): aim for 10–14 so you can play something every turn.`);
@@ -316,7 +316,8 @@ const Decks = (() => {
     return inIdentity(c, rc);
   }
   const subtypes = c => (/Creature/.test(c.type) ? (c.type.split(' // ')[0].split('—')[1] || '').trim().split(/\s+/).filter(Boolean) : []);
-  const isRemoval = c => THEMES[5][1].test(c.text || '');
+  // frasi che parlano del cimitero (es. "exile target card from a graveyard") non sono rimozioni
+  const isRemoval = c => String(c.text || '').replace(/\([^)]*\)/g, '').split(/[.\n]/).some(t => !/graveyard/i.test(t) && THEMES[5][1].test(t));
   const isCreature = c => /Creature/.test(c.type.split(' // ')[0]);
 
   // Carte disponibili per una scelta (con cache): ordinate per popolarità (EDHREC)
@@ -555,8 +556,9 @@ const Decks = (() => {
       .map(x => ({ ...wishItem(x.c), quantity: x.qty - (owned(x.c.name)?.qty || 0), _temp: true }));
   }
 
-  const TYPE_ORDER = ['Creature', 'Planeswalker', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Battle', 'Land'];
-  const typeOf = c => TYPE_ORDER.find(t => new RegExp(`\\b${t}\\b`).test(c.type.split(' // ')[0])) || 'Other';
+  const TYPE_ORDER = ['Creature', 'Removal', 'Planeswalker', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Battle', 'Land'];
+  // le rimozioni (non creature) hanno una sezione loro: ogni carta compare una volta sola
+  const typeOf = c => (!isLand(c) && !isCreature(c) && isRemoval(c)) ? 'Removal' : TYPE_ORDER.filter(t => t !== 'Removal').find(t => new RegExp(`\\b${t}\\b`).test(c.type.split(' // ')[0])) || 'Other';
   function groupByType(list) {
     const g = new Map();
     for (const x of [...list].sort((a, b) => a.c.cmc - b.c.cmc || a.c.name.localeCompare(b.c.name))) {
@@ -676,12 +678,12 @@ const Decks = (() => {
         <button class="btn" data-addcards="${d.id}">＋ Add cards</button>
         <button class="btn" data-export="${d.id}">⤴ Export list</button>
       </div>
-      ${groups.map(([g, list]) => `<div class="dh3">${g} · ${list.reduce((s, y) => s + y.qty, 0)}</div><div class="dbox">${list.map(({ c, qty }) => {
+      ${groups.map(([g, list]) => { const nq = list.reduce((s, y) => s + y.qty, 0); return `<div class="dh3">${g === 'Removal' ? '🗡️ Removal' : g} · ${nq}${g === 'Removal' ? `<span class="dh3n${nq < 4 ? ' low' : ''}">${nq < 4 ? 'few: aim for 4–8' : nq > 10 ? 'plenty' : 'good: 4–8 is ideal'}</span>` : ''}</div><div class="dbox">${list.map(({ c, qty }) => {
         const own = owned(c.name)?.qty || 0;
         return `<div class="crow${own >= qty || isBasic(c) ? '' : ' miss'}"><img src="${esc(c.img)}" alt="" loading="lazy" data-big="${esc(c.big)}">
-          <span class="t">${esc(c.name)} <span class="mc">${costHTML(c.mc)}</span><small>${esc(c.type)}</small></span>
+          <span class="t">${esc(c.name)} <span class="mc">${costHTML(c.mc)}</span><small>${isCreature(c) && isRemoval(c) ? '🗡️ ' : ''}${esc(c.type)}</small></span>
           ${isBasic(c) ? '' : own >= qty ? '<span class="own">✓ yours</span>' : `<span class="need">${own ? `${own}/${qty} · ` : ''}${eur((c.eur || 0) * (qty - own))}</span>`}
-          <span class="pr">×${qty}</span><button class="swap" data-swap="${esc(c.name)}" aria-label="Change">⇄</button></div>`; }).join('')}</div>`).join('')}
+          <span class="pr">×${qty}</span><button class="swap" data-swap="${esc(c.name)}" aria-label="Change">⇄</button></div>`; }).join('')}</div>`; }).join('')}
       <div class="dh3">Combos</div><div class="dbox" id="combo-box"><button class="btn" data-combos="${d.id}">🔎 Find combos in this deck</button></div>
       <div class="dacts"><button class="btn" data-rename="${d.id}">✎ Rename</button><button class="btn danger" data-deldeck="${d.id}">🗑 Delete deck</button></div>`;
   }
