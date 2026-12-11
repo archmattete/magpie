@@ -172,6 +172,24 @@ const SetsView = (() => {
     return it ? it.photo || it.imageUrl : '';
   }
   const imgTag = (src, name) => src ? `<img src="${esc(src)}" alt="${esc(name)}" loading="lazy">` : `<div class="noimg">${esc(name)}</div>`;
+  const isFoil = i => /foil|holo|reverse/i.test(i.fields?.finish || '');
+  // ×2 normali, ✦1 foil: due bollini separati
+  function qtyBadges(list) {
+    const n = qtyOf(list.filter(i => !isFoil(i))), f = qtyOf(list.filter(isFoil));
+    return `<span class="qs">${n ? `<span class="q">×${n}</span>` : ''}${f ? `<span class="q foil">✦${f}</span>` : ''}</span>`;
+  }
+  // Più copie della stessa carta: si sceglie quale aprire
+  function openCopies(c, list) {
+    if (list.length === 1) { openItem(list[0]); return; }
+    $('#copies-title').textContent = c.name;
+    $('#copies-body').innerHTML = list.map(i => {
+      const f = i.fields || {};
+      return `<button class="copy-row" data-copy="${esc(i.id)}"><span class="pill${isFoil(i) ? ' foil' : ''}">${isFoil(i) ? (/reverse/i.test(f.finish) ? '✧ Reverse' : '✦ Foil') : 'Normal'}</span>
+        <span class="cr-main"><b>×${Number(i.quantity) || 1}</b> · ${esc(f.language || '—')}${f.condition || i.condition ? ` · ${esc(f.condition || i.condition)}` : ''}${i.wishlist ? ' · ⭐ wishlist' : ''}</span><span class="cr-go">›</span></button>`;
+    }).join('');
+    $('#copies-body').onclick = e => { const b = e.target.closest('[data-copy]'); if (!b) return; $('#dlg-copies').close(); openItem(list.find(i => i.id === b.dataset.copy)); };
+    $('#dlg-copies').showModal();
+  }
   const qtyOf = list => (list || []).reduce((t, i) => t + (Number(i.quantity) || 1), 0);
 
   function stats(s, grp) {
@@ -275,10 +293,10 @@ const SetsView = (() => {
     const tile = c => {
       const own = ownedIn(s, grp, c), wish = ownedIn(s, grp, c, 'wish');
       const p = pos.get(c.k);
-      return `<div class="sc${own ? '' : ' miss'}" data-k="${esc(c.k)}">
+      return `<div class="sc${own ? '' : ' miss'}${own && own.some(isFoil) ? ' foilfx' : ''}" data-k="${esc(c.k)}">
         ${imgTag(imgOf(s, grp, c), c.name)}
         <span class="n">${esc(c.cn)}</span>
-        ${own ? `<span class="q">×${qtyOf(own)}</span>` : `<button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
+        ${own ? qtyBadges(own) : `<button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
         ${st.view === 'grid' && st.sort !== 'num' && p ? `<span class="ps">p.${p.page}·${p.slot}</span>` : ''}
       </div>`;
     };
@@ -489,7 +507,7 @@ const SetsView = (() => {
         const grp = G_CACHE.get(`${st.g}:${st.key}`);
         const c = s.cards.find(x => x.k === b.dataset.k);
         const own = ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish');
-        if (own) openItem(own[0]);
+        if (own) openCopies(c, own);
         else if (c.big) { $('#viewer-img').src = c.big; $('#dlg-viewer').showModal(); }
       }
     });

@@ -365,7 +365,7 @@ function render() {
     }
 
     return `<button class="item${i.wishlist && !i.sold ? ' wish' : ''}" data-id="${esc(i.id)}" data-g="${g}">
-      <div class="thumb">
+      <div class="thumb${/foil|holo|reverse/i.test(f.finish || '') ? ' foilfx' : ''}">
         ${left.length ? `<div class="corner l">${left.join('')}</div>` : ''}
         ${right.length ? `<div class="corner r">${right.join('')}</div>` : ''}
         ${thumb}
@@ -450,6 +450,15 @@ function showPhoto(src) {
   img.hidden = !src;
   img.src = src || '';
   $('#photo-remove').hidden = !src;
+  showFoil();
+}
+// Bollino foil sull'immagine della scheda
+function showFoil() {
+  const fin = $('#item-form').elements['f_finish']?.value || '';
+  const on = /foil|holo|reverse/i.test(fin) && !$('#photo-preview').hidden;
+  $('#pv-wrap').classList.toggle('foilfx', on);
+  $('#pv-foil').hidden = !on;
+  $('#pv-foil').textContent = /reverse/i.test(fin) ? '✧ Reverse' : '✦ Foil';
 }
 
 function openItem(item) {
@@ -1193,6 +1202,7 @@ function bindEvents() {
   });
   $('#type-select').addEventListener('change', e => renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}));
   $('#item-form').addEventListener('submit', saveItem);
+  $('#item-form').addEventListener('change', e => { if (/finish/.test(e.target.name)) showFoil(); });
   $('#item-form').addEventListener('input', e => { if (['paid', 'value', 'quantity', 'soldPrice', 'sold'].includes(e.target.name)) updateProfit(); });
   $('#btn-delete').addEventListener('click', deleteItem);
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));

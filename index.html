@@ -64,7 +64,7 @@
       </div>
       <div class="dlg-body">
         <div class="photo-box">
-          <img id="photo-preview" alt="" title="Tap to view full screen" hidden>
+          <div class="pv-wrap" id="pv-wrap"><img id="photo-preview" alt="" title="Tap to view full screen" hidden><span class="pill foil pv-foil" id="pv-foil" hidden>✦ Foil</span></div>
           <label class="btn">📷 Photo
             <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
           </label>
@@ -214,6 +214,10 @@
     <div class="dlg-body" id="val-body"></div>
   </dialog>
 
+  <dialog id="dlg-copies">
+    <div class="dlg-head"><h2 id="copies-title">Your copies</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="copies-body"></div>
+  </dialog>
   <dialog id="dlg-scan" class="full">
     <div class="dlg-head">
       <button type="button" class="icon-btn" id="scan-back" aria-label="Back" hidden>‹</button>
