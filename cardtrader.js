@@ -10,10 +10,11 @@ const CardTrader = (() => {
   const numKey = s => String(s ?? '').split('/')[0].trim().toUpperCase().replace(/^0+(?=\d)/, '');
   const digits = s => { const m = String(s ?? '').split('/')[0].match(/(\d+)\D*$/); return m ? Number(m[1]) : null; };
 
-  async function call(path, params = {}) {
+  async function call(path, params = {}, method = 'GET', body) {
     if (!Sync.user()) throw new Error('Sign in to MAGPIE sync first');
     const q = new URLSearchParams({ path, ...params });
-    const r = await fetch(`${FN}?${q}`, { headers: { Authorization: `Bearer ${await Sync.token()}`, apikey: SUPA_KEY } });
+    const r = await fetch(`${FN}?${q}`, { method, headers: { Authorization: `Bearer ${await Sync.token()}`, apikey: SUPA_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined });
     const t = await r.text();
     let j = null; try { j = JSON.parse(t); } catch { /* testo */ }
     if (!r.ok) {
@@ -22,6 +23,7 @@ const CardTrader = (() => {
       if (why === 'not configured') throw new Error('Supabase secrets missing (MAGPIE_OWNER / CARDTRADER_TOKEN)');
       if (r.status === 401) throw new Error('CardTrader refused the token (401): check CARDTRADER_TOKEN');
       if (r.status === 404) throw new Error('Function "cardtrader" not found on Supabase');
+      if (why === 'method' || why === 'write not allowed' || r.status === 405) throw new Error('Update the "cardtrader" function on Supabase to the new version first');
       throw new Error(`${r.status} ${why}`);
     }
     return j;
@@ -174,7 +176,42 @@ const CardTrader = (() => {
     return parts.join(' · ');
   }
 
-  return { call, test, market, diagnose, loadFor, fresh, link, purchases, findBlueprint, clean };
+  /* ---------- Wishlist su CardTrader ----------
+     Una wishlist "MAGPIE · To buy" per gioco: ogni invio la sostituisce con le carte di adesso. */
+  const WL_NAME = 'MAGPIE · To buy';
+  async function sendWishlist(list, onProgress = () => {}) {
+    const byGame = new Map(), missing = [], made = [];
+    let k = 0;
+    for (const it of list) {
+      onProgress(++k, list.length);
+      let ct = it.ct?.bp ? it.ct : null;
+      try { if (!ct) ct = await findBlueprint(it); } catch { ct = null; }
+      if (!ct?.bp) { missing.push(it.title); continue; }
+      if (!it.ct?.bp) { it.ct = { ...(it.ct || {}), ...ct, none: undefined }; DB.put(it); }
+      const key = colorKey(it), f = it.fields || {};
+      const lang = LANG[String(f.language || 'EN').toUpperCase().slice(0, 2)];
+      const d = { blueprint_id: ct.bp, quantity: Number(it.quantity) || 1 };
+      if (lang) d.language = lang;
+      if (key === 'magic') d.foil = isFoilItem(it) ? 'true' : 'false';
+      if (key === 'pokemon' && /reverse/i.test(f.finish || '')) d.reverse = 'true';
+      if (/1st/i.test(f.edition || '')) d.first_edition = true;
+      if (!byGame.has(key)) byGame.set(key, []);
+      byGame.get(key).push(d);
+    }
+    for (const [key, deckItems] of byGame) {
+      const game = (await games()).find(g => GAME_RX[key].test(`${g.name} ${g.display_name || ''}`));
+      if (!game) { missing.push(...deckItems.map(() => '?')); continue; }
+      // sostituisce la wishlist MAGPIE già presente per questo gioco
+      const old = list_(await call('wishlists', { game_id: game.id, limit: 100 })).filter(w => w.name === WL_NAME && (w.game_id == null || w.game_id === game.id));
+      for (const w of old) await call(`wishlists/${w.id}`, {}, 'DELETE');
+      const res = await call('wishlists', {}, 'POST', { deck: { game_id: game.id, name: WL_NAME, public: false, deck_items_attributes: deckItems } });
+      made.push({ game: game.display_name || game.name, id: res?.id, n: deckItems.length });
+    }
+    return { made, missing };
+  }
+  const list_ = list;
+
+  return { sendWishlist, call, test, market, diagnose, loadFor, fresh, link, purchases, findBlueprint, clean };
 })();
 
 /* ---------- Interfaccia ---------- */
