@@ -7,7 +7,7 @@ uses them as percentage changes of the card's own value).
 Usage: python tools/build_history.py hist/sets.json OUT_DIR
 OUT_DIR keeps state/ between runs, so each night only the new day's archive is downloaded.
 """
-import datetime, gzip, io, json, lzma, os, re, shutil, sys, tempfile, time, urllib.request
+import datetime, gzip, io, json, lzma, os, re, shutil, sys, tempfile, time, urllib.error, urllib.request
 
 import py7zr
 
@@ -143,14 +143,32 @@ wanted = set(want)
 
 # ---------------- Daily archives ----------------
 days = [(TODAY - datetime.timedelta(days=k)).isoformat() for k in range(DAYS_KEPT, 0, -1)]
-for d in days:
+fails = 0
+for d in reversed(days):                     # prima i giorni più recenti
     if d in state['days']:
         continue
-    try:
-        blob = get(f'https://tcgcsv.com/archive/tcgplayer/prices-{d}.ppmd.7z', binary=True, tries=2)
-    except Exception as e:
-        print(' ', d, 'no archive', e, flush=True)
+    if fails >= 3:
+        print('  too many errors: the other days are read next night', flush=True)
+        break
+    time.sleep(2)                            # gentile con tcgcsv.com
+    blob = None
+    for k in range(4):
+        try:
+            blob = urllib.request.urlopen(urllib.request.Request(f'https://tcgcsv.com/archive/tcgplayer/prices-{d}.ppmd.7z', headers=UA), timeout=300).read()
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                break
+            print(' ', d, 'HTTP', e.code, '- waiting', flush=True)
+            time.sleep(60 * (k + 1) if e.code == 429 else 10)
+        except Exception as e:
+            print(' ', d, e, flush=True)
+            time.sleep(10)
+    if blob is None:
+        fails += 1
+        print(' ', d, 'no archive', flush=True)
         continue
+    fails = 0
     tmp = tempfile.mkdtemp()
     try:
         with py7zr.SevenZipFile(io.BytesIO(blob)) as z:
