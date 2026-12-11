@@ -1276,7 +1276,7 @@ async function init() {
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
   if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   render();
-  applyBundledFixes();
+  applyBundledFixes().then(() => backfillHistory()).catch(() => {});
   maybeRefreshPrices();
   Sync.init();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

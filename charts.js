@@ -440,3 +440,63 @@ async function priceOne(item) {
     render();
   } catch { /* senza rete: ci pensa l'aggiornamento giornaliero */ }
 }
+
+/* ---------- Storico di mercato per le carte aggiunte dopo ----------
+   hist/<gioco>-<set>.json contiene i prezzi Cardmarket passati di tutte le carte del set (normale e foil).
+   Ai giorni passati in cui una carta non c'era si aggiunge il suo prezzo di allora: così ogni carta
+   nuova ha subito il suo andamento. Se il valore è stato messo a mano, si segue la variazione in percentuale. */
+const isFoilItem = i => /foil|holo|reverse/i.test(i.fields?.finish || '');
+async function backfillHistory() {
+  const td = today();
+  const past = history.filter(e => e.day < td);
+  if (!past.length) return 0;
+  let tried = {};
+  try { tried = JSON.parse(localStorage.getItem('histTried') || '{}'); } catch { }
+  const need = items.filter(i => counted(i) && i.sref?.set && i.sref?.cn && !tried[i.id] && past.some(e => !e.v[i.id]));
+  if (!need.length) return 0;
+  let index;
+  try { index = await (await fetch('hist/index.json', { cache: 'no-cache' })).json(); } catch { return 0; }
+  const bySet = new Map();
+  for (const i of need) {
+    const name = `magic-${String(i.sref.set).toLowerCase()}`;
+    if (!index.packs.includes(name)) { tried[i.id] = index.lastDay; continue; }
+    if (!bySet.has(name)) bySet.set(name, []);
+    bySet.get(name).push(i);
+  }
+  const changed = new Set();
+  let n = 0;
+  for (const [name, list] of bySet) {
+    let pack;
+    try { pack = await (await fetch(`hist/${name}.json`)).json(); } catch { continue; }
+    for (const i of list) {
+      tried[i.id] = index.lastDay;
+      const s = pack.cards[i.sref.cn];
+      const ser = s && (isFoilItem(i) ? s.f || s.n : s.n || s.f);
+      if (!ser) continue;
+      const last = ser[ser.length - 1], vals = ser.slice(0, -1);
+      const firstVal = vals.find(v => v != null);
+      const priceOn = day => {
+        let j = -1;
+        pack.days.forEach((d, k) => { if (d <= day) j = k; });
+        if (j < 0) return firstVal;
+        if (j === pack.days.length - 1 && day > pack.days[j]) return last;   // dopo la fine del pacchetto: ultimo prezzo
+        for (let k = j; k >= 0; k--) if (vals[k] != null) return vals[k];
+        return firstVal;
+      };
+      const q = Number(i.quantity) || 1, cur = Number(i.value);
+      let used = false;
+      for (const e of past) {
+        if (e.v[i.id]) continue;
+        const p = priceOn(e.day);
+        if (p == null) continue;
+        const v = i.valueManual && last ? cur * p / last : p;
+        e.v[i.id] = [Math.round(v * 100) / 100, q];
+        changed.add(e); used = true;
+      }
+      if (used) n++;
+    }
+  }
+  localStorage.setItem('histTried', JSON.stringify(tried));
+  if (changed.size) { await DB.putDays([...changed]); await loadHistory(); render(); }
+  return n;
+}

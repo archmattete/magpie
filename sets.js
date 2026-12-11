@@ -91,7 +91,7 @@ const SetsView = (() => {
           const p = c.prices || {};
           const eur = Number(p.eur || p.eur_foil) || null;
           return { k: c.id, cn: c.collector_number, n: numOf(c.collector_number), name: c.name, img: im.small, big: im.normal || im.large,
-            imgUrl: im.normal, price: eur, cur: '€', main, rarity: c.rarity };
+            imgUrl: im.normal, price: eur, priceFoil: Number(p.eur_foil) || null, cur: '€', main, rarity: c.rarity };
         }),
       };
       if (!out.cards.some(c => c.main)) out.cards.forEach(c => { c.main = true; });   // set senza numerazione "principale"
@@ -403,6 +403,7 @@ const SetsView = (() => {
             it.fields = { ...(it.fields || {}), language: lang, finish };
           } else {
             it = newWish(s, card); it.wishlist = false; it.fields.language = lang; it.fields.finish = finish; added++;
+            if (fk !== 'N' && card.priceFoil != null) it.value = card.priceFoil;   // le foil hanno il loro prezzo
             items.push(it);
           }
           if (fp) it.scanfp = fp;
@@ -410,6 +411,7 @@ const SetsView = (() => {
           fresh.set(key, it); put.set(it.id, it);
         }
         if (put.size) await DB.putMany([...put.values()]);
+        await backfillHistory().catch(() => {});   // storico di mercato delle carte appena aggiunte
         G_CACHE = await groups(); render(); renderSet();
         return { added, converted, kept };
       }
