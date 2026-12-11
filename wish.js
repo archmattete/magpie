@@ -231,20 +231,25 @@ const Wish = (() => {
       <div class="hint">List to paste in CardTrader:</div>
       <textarea class="send-text" readonly rows="5">${esc(list.map(lineOf).join('\n'))}</textarea>
       <div class="send-btns"><button class="btn" id="send-copy">📋 Copy list</button><button class="btn" id="send-csv">⬇️ CSV file</button></div>
+      <div class="seg sm wl-mode">${[['new', '➕ New each time'], ['replace', '🔁 Replace the last one']].map(([k, l]) => `<button type="button" class="${wlMode() === k ? 'on' : ''}" data-wlmode="${k}">${l}</button>`).join('')}</div>
       <button class="btn primary send-sync" id="send-ct">🔗 Create the wishlist on CardTrader</button>
-      <p class="hint" id="send-ct-out">Creates (or replaces) the private wishlist "MAGPIE · To buy" on your CardTrader account, one per game. Then open it on CardTrader and buy it with CardTrader Zero.</p>
+      <p class="hint" id="send-ct-out">${wlHint()}</p>
       <p class="hint">After you buy them, tap a card → "✅ Bought" to move it to your collection.</p>`;
     $('#dlg-send').showModal();
   }
+  const wlMode = () => localStorage.getItem('ctWlMode') || 'new';
+  const wlHint = () => wlMode() === 'new'
+    ? 'Creates a new private wishlist on CardTrader, one per game, numbered: MAGPIE_mtg_wishlist_1, _2… Old ones stay as they are.'
+    : 'Creates the private wishlist "MAGPIE · To buy" on CardTrader, one per game, replacing the previous one.';
   async function sendCT(btn) {
     const out = $('#send-ct-out');
     if (!Sync.user()) { out.textContent = '⚠️ Sign in to Sync in the menu first: CardTrader works through your MAGPIE account.'; return; }
     btn.disabled = true;
     try {
-      const r = await CardTrader.sendWishlist(sending, (k, n) => { out.textContent = `Matching cards on CardTrader… ${k}/${n}`; });
+      const r = await CardTrader.sendWishlist(sending, (k, n) => { out.textContent = `Matching cards on CardTrader… ${k}/${n}`; }, wlMode());
       const tot = r.made.reduce((s, m) => s + m.n, 0);
       out.innerHTML = r.made.length
-        ? `✅ ${r.made.map(m => `${esc(m.game)}: ${m.n} ${m.n === 1 ? 'card' : 'cards'}`).join(' · ')} in "MAGPIE · To buy".${r.missing.length ? `<br>⚠️ Not found on CardTrader: ${esc(r.missing.join(', '))}.` : ''}<br><a href="https://www.cardtrader.com/wishlists" target="_blank" rel="noopener">Open my CardTrader wishlists ↗</a>`
+        ? `✅ ${r.made.map(m => `${esc(m.game)}: ${m.n} ${m.n === 1 ? 'card' : 'cards'} in "${esc(m.name)}"`).join(' · ')}.${r.missing.length ? `<br>⚠️ Not found on CardTrader: ${esc(r.missing.join(', '))}.` : ''}<br><a href="https://www.cardtrader.com/wishlists" target="_blank" rel="noopener">Open my CardTrader wishlists ↗</a>`
         : `⚠️ No card could be matched on CardTrader${r.missing.length ? ': ' + esc(r.missing.join(', ')) : ''}.`;
       if (tot) toast(`${tot} cards sent to CardTrader`);
     } catch (e) { out.textContent = '⚠️ ' + e.message; }
@@ -335,7 +340,10 @@ const Wish = (() => {
     $('#wish-dock').addEventListener('click', e => { const b = e.target.closest('[data-dk]'); if (b) dock(b.dataset.dk); });
     $('#wish-banner').addEventListener('click', () => { localStorage.setItem('wishSeen', $('#wish-banner').dataset.key); goBuy(); });
     $('#btn-bell').addEventListener('click', goBuy);
-    $('#send-body').addEventListener('click', e => { if (e.target.id === 'send-copy') copyList(); if (e.target.id === 'send-csv') csv(); if (e.target.id === 'send-ct') sendCT(e.target); });
+    $('#send-body').addEventListener('click', e => { if (e.target.id === 'send-copy') copyList(); if (e.target.id === 'send-csv') csv(); if (e.target.id === 'send-ct') sendCT(e.target);
+      const m = e.target.closest('[data-wlmode]');
+      if (m) { localStorage.setItem('ctWlMode', m.dataset.wlmode); $('#send-body').querySelectorAll('[data-wlmode]').forEach(b => b.classList.toggle('on', b === m)); $('#send-ct-out').textContent = wlHint(); }
+    });
     bindSheet();
   }
   function goBuy() { showWish = true; sub = 'buy'; localStorage.setItem('wishSub', sub); if (['loans', 'sold'].includes(currentTab)) currentTab = 'all'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }

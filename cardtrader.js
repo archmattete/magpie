@@ -177,9 +177,11 @@ const CardTrader = (() => {
   }
 
   /* ---------- Wishlist su CardTrader ----------
-     Una wishlist "MAGPIE · To buy" per gioco: ogni invio la sostituisce con le carte di adesso. */
+     mode 'new': ogni invio crea una wishlist nuova numerata per gioco (MAGPIE_mtg_wishlist_1, _2…)
+     mode 'replace': una sola wishlist "MAGPIE · To buy" per gioco, sostituita a ogni invio */
   const WL_NAME = 'MAGPIE · To buy';
-  async function sendWishlist(list, onProgress = () => {}) {
+  const WL_CODE = { magic: 'mtg', pokemon: 'pkm', yugioh: 'ygo', onepiece: 'op' };
+  async function sendWishlist(list, onProgress = () => {}, mode = 'new') {
     const byGame = new Map(), missing = [], made = [];
     let k = 0;
     for (const it of list) {
@@ -201,11 +203,24 @@ const CardTrader = (() => {
     for (const [key, deckItems] of byGame) {
       const game = (await games()).find(g => GAME_RX[key].test(`${g.name} ${g.display_name || ''}`));
       if (!game) { missing.push(...deckItems.map(() => '?')); continue; }
-      // sostituisce la wishlist MAGPIE già presente per questo gioco
-      const old = list_(await call('wishlists', { game_id: game.id, limit: 100 })).filter(w => w.name === WL_NAME && (w.game_id == null || w.game_id === game.id));
-      for (const w of old) await call(`wishlists/${w.id}`, {}, 'DELETE');
-      const res = await call('wishlists', {}, 'POST', { deck: { game_id: game.id, name: WL_NAME, public: false, deck_items_attributes: deckItems } });
-      made.push({ game: game.display_name || game.name, id: res?.id, n: deckItems.length });
+      let name = WL_NAME;
+      if (mode === 'replace') {
+        // sostituisce la wishlist MAGPIE già presente per questo gioco
+        const old = list_(await call('wishlists', { game_id: game.id, limit: 100 })).filter(w => w.name === WL_NAME && (w.game_id == null || w.game_id === game.id));
+        for (const w of old) await call(`wishlists/${w.id}`, {}, 'DELETE');
+      } else {
+        // prossimo numero libero, guardando tutte le pagine delle wishlist
+        const pre = `MAGPIE_${WL_CODE[key] || key}_wishlist_`;
+        let max = 0;
+        for (let page = 1; page < 20; page++) {
+          const ws = list_(await call('wishlists', { game_id: game.id, page, limit: 100 }));
+          for (const w of ws) { const m = String(w.name || '').match(new RegExp('^' + pre + '(\\d+)$')); if (m) max = Math.max(max, Number(m[1])); }
+          if (ws.length < 100) break;
+        }
+        name = pre + (max + 1);
+      }
+      const res = await call('wishlists', {}, 'POST', { deck: { game_id: game.id, name, public: false, deck_items_attributes: deckItems } });
+      made.push({ game: game.display_name || game.name, id: res?.id, n: deckItems.length, name });
     }
     return { made, missing };
   }
