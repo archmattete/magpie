@@ -269,10 +269,14 @@ const SetsView = (() => {
     }
     return cards;
   }
-  // Posizione nel binder: ordine di numero, 9 tasche per pagina
+  // Formato del binder, per gioco: 3×3 (9 tasche) o 4×3 (12 tasche, tipico Yu-Gi-Oh!)
+  const FMTS = { '3x3': [3, 3], '4x3': [4, 3], '2x2': [2, 2] };
+  const binderFmt = g => { const f = localStorage.getItem('binderFmt:' + g); return FMTS[f] ? f : g === 'yugioh' ? '4x3' : '3x3'; };
+  const perPage = g => FMTS[binderFmt(g)][0] * FMTS[binderFmt(g)][1];
+  // Posizione nel binder: ordine di numero, 9 o 12 tasche per pagina
   function slots(s, grp) {
-    const order = s.cards.filter(c => st.variants || c.main || ownedIn(s, grp, c));
-    return new Map(order.map((c, i) => [c.k, { page: Math.floor(i / 9) + 1, slot: (i % 9) + 1 }]));
+    const order = s.cards.filter(c => st.variants || c.main || ownedIn(s, grp, c)), per = perPage(s.g);
+    return new Map(order.map((c, i) => [c.k, { page: Math.floor(i / per) + 1, slot: (i % per) + 1 }]));
   }
 
   async function renderSet() {
@@ -295,17 +299,18 @@ const SetsView = (() => {
       const p = pos.get(c.k);
       return `<div class="sc${own ? '' : ' miss'}${own && own.some(isFoil) ? ' foilfx' : ''}" data-k="${esc(c.k)}">
         ${imgTag(imgOf(s, grp, c), c.name)}
-        <span class="n">${esc(c.cn)}</span>
+        <span class="n">${esc(s.g === 'yugioh' ? String(c.cn).replace(/^[A-Z0-9]+-[A-Z]*(?=\d)/i, '') : c.cn)}</span>
         ${own ? qtyBadges(own) : `<button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
         ${st.view === 'grid' && st.sort !== 'num' && p ? `<span class="ps">p.${p.page}·${p.slot}</span>` : ''}
       </div>`;
     };
     let grid;
     if (st.view === 'binder') {
-      const pages = [];
-      for (let i = 0; i < cards.length; i += 9) pages.push(cards.slice(i, i + 9));
-      grid = pages.map((pg, n) => `<div class="pg"><span>Binder page ${n + 1} · slots ${n * 9 + 1}–${n * 9 + pg.length}</span><span>${pg.filter(c => ownedIn(s, grp, c)).length}/${pg.length}</span></div>
-        <div class="pgbox"><div class="sgrid">${pg.map(tile).join('')}</div></div>`).join('');
+      const pages = [], per = perPage(s.g), fmt = binderFmt(s.g);
+      for (let i = 0; i < cards.length; i += per) pages.push(cards.slice(i, i + per));
+      grid = `<div class="bfmt"><span>📒 Your binder</span>${Object.keys(FMTS).map(f => `<button class="fchip${fmt === f ? ' on' : ''}" data-bfmt="${f}">${f.replace('x', '×')}${f === fmt ? ` · ${FMTS[f][0] * FMTS[f][1]}` : ''}</button>`).join('')}</div>`
+        + pages.map((pg, n) => `<div class="pg"><span>Binder page ${n + 1} · slots ${n * per + 1}–${n * per + pg.length}</span><span>${pg.filter(c => ownedIn(s, grp, c)).length}/${pg.length}</span></div>
+        <div class="pgbox"><div class="sgrid c${FMTS[fmt][0]}">${pg.map(tile).join('')}</div></div>`).join('');
     } else grid = `<div class="sgrid">${cards.map(tile).join('')}</div>`;
     const chip = (attr, k, l) => `<button class="fchip${st[attr] === k ? ' on' : ''}" data-${attr}="${k}">${l}</button>`;
     const missing = s.cards.filter(c => (st.variants || c.main) && !ownedIn(s, grp, c));
@@ -371,7 +376,7 @@ const SetsView = (() => {
     const grp = () => G_CACHE?.get(`${s.g}:${s.key}`) || { own: new Map(), wish: new Map() };
     const order = () => s.cards.filter(c => st.variants || c.main || ownedIn(s, grp(), c));
     Scan.open({
-      s, variants: st.variants, order,
+      s, variants: st.variants, order, layout: binderFmt(s.g),
       pages: per => Math.max(1, Math.ceil(order().length / per)),
       owned: c => !!ownedIn(s, grp(), c),
       fingerprints: () => {
@@ -497,6 +502,7 @@ const SetsView = (() => {
       if (b.dataset.gg) { st.g = b.dataset.gg; renderList(); return; }
       if (b.dataset.ls) { st.listSort = b.dataset.ls; renderList(); return; }
       if (b.dataset.set) { st.screen = 'set'; st.key = b.dataset.set; st.g = b.dataset.g; st.filter = 'all'; st.sort = 'num'; renderSet(); $('#sets-body').scrollTop = 0; return; }
+      if (b.dataset.bfmt) { localStorage.setItem('binderFmt:' + st.g, b.dataset.bfmt); renderSet(); return; }
       if (b.dataset.view) { st.view = b.dataset.view; renderSet(); return; }
       if (b.dataset.filter) { st.filter = b.dataset.filter; renderSet(); return; }
       if (b.dataset.sort) { st.sort = b.dataset.sort; renderSet(); return; }

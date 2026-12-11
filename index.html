@@ -22,6 +22,7 @@
       <div class="logo"><img src="icon.svg" alt=""></div>
       <h1><img src="magpie-wordmark.svg" alt="Magpie"></h1>
       <button class="icon-btn" id="btn-eye" aria-label="Show values" hidden>🙈</button>
+      <button class="icon-btn bell" id="btn-bell" aria-label="Price alerts" hidden>🔔<i></i></button>
       <button class="icon-btn" id="btn-menu" aria-label="Menu">⋯</button>
     </div>
     <div class="search-row">
@@ -34,7 +35,9 @@
 
   <main>
     <section class="hero" id="hero"></section>
+    <button class="wish-banner" id="wish-banner" hidden></button>
     <div class="wishseg" id="wishseg"></div>
+    <div class="wishsub" id="wishsub" hidden></div>
     <nav class="tabs games" id="games" hidden></nav>
     <div class="toolbar">
       <span id="count"></span>
@@ -54,6 +57,8 @@
   </main>
 
   <button class="fab" id="btn-add" aria-label="Add">+</button>
+  <button class="wish-cta" id="wish-cta" hidden></button>
+  <div class="wish-dock" id="wish-dock" hidden></div>
 
   <!-- Item card -->
   <dialog id="dlg-item">
@@ -71,6 +76,8 @@
           <button type="button" class="btn ghost" id="photo-remove" hidden>Remove image</button>
         </div>
         <section id="item-market" class="item-market" hidden></section>
+        <section id="item-alert" class="item-alert" hidden></section>
+        <section id="item-where" class="item-where" hidden></section>
         <label>Collection
           <select name="type" id="type-select" required></select>
         </label>
@@ -216,6 +223,14 @@
     <div class="dlg-body" id="val-body"></div>
   </dialog>
 
+  <dialog id="dlg-send" class="bsheet">
+    <div class="dlg-head"><div><h2>🛒 Send to CardTrader</h2><div class="hint" id="send-sub"></div></div><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="send-body"></div>
+  </dialog>
+  <dialog id="dlg-product" class="bsheet">
+    <div class="dlg-head"><h2 id="prod-title">Product</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="prod-body"></div>
+  </dialog>
   <dialog id="dlg-copies">
     <div class="dlg-head"><h2 id="copies-title">Your copies</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="dlg-body" id="copies-body"></div>
@@ -322,6 +337,8 @@
   <script src="sets.js"></script>
   <script src="decks.js"></script>
   <script src="scan.js"></script>
+  <script src="wish.js"></script>
+  <script src="where.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -54,7 +54,116 @@ def write(name, data):
         json.dump(data, f, separators=(',', ':'))
 
 
-packs, alias = [], {}
+packs, alias, msets = [], {}, {}
+
+# ---------------- Magic: where to find each card (boosters, bundles, decks) ----------------
+def build_where(msets):
+    """where-magic-<set>.json: for each product of the set, which cards it holds and with what odds per pack."""
+    ref = {}                                  # uuid → "SET:number"
+    names = {}
+    for code, s in msets.items():
+        for c in s['cards']:
+            ref[c['uuid']] = f"{code}:{c['number']}"
+            names[f"{code}:{c['number']}"] = c['name']
+    index = {}
+    for code, s in msets.items():
+        # odds per pack (normal and foil kept apart)
+        boosters = {}
+        for bcode, b in (s.get('booster') or {}).items():
+            tw = b.get('boostersTotalWeight') or sum(v['weight'] for v in b['boosters'])
+            p = {}
+            for var in b['boosters']:
+                miss = {}
+                for sheet, cnt in var['contents'].items():
+                    sh = b['sheets'].get(sheet)
+                    if not sh or not sh.get('totalWeight'):
+                        continue
+                    k = 1 if sh.get('foil') else 0
+                    for uuid, w in sh['cards'].items():
+                        r = ref.get(uuid)
+                        if not r:
+                            continue
+                        m = miss.setdefault(r, [1.0, 1.0])
+                        m[k] *= (1 - w / sh['totalWeight']) ** cnt
+                for r, m in miss.items():
+                    acc = p.setdefault(r, [0.0, 0.0])
+                    for k in (0, 1):
+                        acc[k] += var['weight'] / tw * (1 - m[k])
+            boosters[bcode] = {'name': b.get('name', bcode), 'p': {r: [float(f'{v[0]:.4g}'), float(f'{v[1]:.4g}')] for r, v in p.items()}}
+        # decks (theme decks, land packs …)
+        decks = {}
+        for d in s.get('decks') or []:
+            cs = {}
+            for part in ('commander', 'mainBoard', 'sideBoard'):
+                for c in d.get(part) or []:
+                    r = ref.get(c['uuid'])
+                    if r:
+                        cs[r] = cs.get(r, 0) + c.get('count', 1)
+            if cs:
+                decks[d['name']] = cs
+        # sealed products and their prices (TCGplayer, USD → EUR)
+        prices = {}
+        if s.get('tcgplayerGroupId'):
+            try:
+                for x in get(f"https://tcgcsv.com/tcgplayer/1/{s['tcgplayerGroupId']}/prices")['results']:
+                    if x.get('marketPrice') is not None:
+                        prices[x['productId']] = round(x['marketPrice'] * 0.93, 2)
+            except Exception as e:
+                print('  where prices', code, e, flush=True)
+        by_uuid = {sp['uuid']: sp for sp in s.get('sealedProduct') or []}
+
+        def flat(sp, mul=1, out=None, depth=0):
+            out = out or {'packs': {}, 'decks': {}, 'cards': {}, 'other': []}
+            ct = sp.get('contents') or {}
+            for x in ct.get('pack') or []:
+                if x.get('set', '').upper() == code:
+                    out['packs'][x['code']] = out['packs'].get(x['code'], 0) + mul
+            for x in ct.get('deck') or []:
+                out['decks'][x['name']] = out['decks'].get(x['name'], 0) + mul
+            for x in ct.get('card') or []:
+                r = ref.get(x.get('uuid'))
+                if r:
+                    k = r + (':f' if x.get('foil') else ':n')
+                    out['cards'][k] = out['cards'].get(k, 0) + mul
+            if depth == 0:
+                out['other'] += [x['name'] for x in ct.get('other') or []]
+            for x in ct.get('sealed') or []:
+                sub = by_uuid.get(x.get('uuid'))
+                if sub and depth < 4:
+                    if depth == 0:
+                        out['other'].append(f"{x.get('count', 1)} × {sub['name']}")
+                    flat(sub, mul * x.get('count', 1), out, depth + 1)
+            return out
+        products = []
+        for sp in s.get('sealedProduct') or []:
+            if re.search(r'case|minimal packaging|set of', sp['name'], re.I) or sp.get('category') in ('booster_case', 'bundle_case', 'limited_aid_case'):
+                continue
+            f = flat(sp)
+            if not (f['packs'] or f['decks'] or f['cards']):
+                continue
+            pid = (sp.get('identifiers') or {}).get('tcgplayerProductId')
+            pid = int(pid) if pid and str(pid).isdigit() else None
+            products.append({'name': sp['name'].replace(s['name'] + ' ', '') or sp['name'], 'full': sp['name'], 'cat': sp.get('category'), 'sub': sp.get('subtype'),
+                             'tcg': pid, 'ct': (sp.get('identifiers') or {}).get('cardtraderId'), 'price': prices.get(pid),
+                             **{k: v for k, v in f.items() if v}})
+        cards = set()
+        for b in boosters.values():
+            cards |= set(b['p'])
+        for d in decks.values():
+            cards |= set(d)
+        for pr in products:
+            cards |= {k.rsplit(':', 1)[0] for k in pr.get('cards', {})}
+        write(f'where-magic-{code.lower()}', {'set': code, 'name': s['name'], 'boosters': boosters, 'decks': decks, 'products': products,
+                                             'names': {r: names[r] for r in cards if r in names}})
+        for r in cards:
+            st_ = r.split(':')[0]
+            index.setdefault(st_, set()).add(f'where-magic-{code.lower()}')
+        print('  where', code, len(products), 'products', len(cards), 'cards', flush=True)
+    global where_index
+    where_index = {k: sorted(v) for k, v in index.items()}
+
+
+where_index = {}
 
 # ---------------- Magic (MTGJSON) ----------------
 if cfg.get('magic'):
@@ -68,6 +177,7 @@ if cfg.get('magic'):
         except Exception as e:
             print('  skip', code, e)
             continue
+        msets[code] = s
         cards = {}
         for c in s['cards']:
             p = allp.get(c['uuid'], {}).get('paper', {})
@@ -84,6 +194,11 @@ if cfg.get('magic'):
         packs.append(name)
         print(' ', name, len(cards), flush=True)
     del allp
+    try:
+        build_where(msets)
+    except Exception as e:
+        print('  where: failed', e, flush=True)
+    msets = None
 
 # ---------------- TCGplayer products to follow ----------------
 st_path = f'{OUT}/state/tcg.json.gz'
@@ -224,5 +339,5 @@ if tdays:
 
 alldays = sorted(set(tdays) | set(mdays if cfg.get('magic') else []))
 write('index', {'built': datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z', 'lastDay': alldays[-1] if alldays else None,
-                'packs': sorted(packs), 'alias': alias})
+                'packs': sorted(packs), 'alias': alias, 'where': where_index})
 print('done', len(packs), 'packs')

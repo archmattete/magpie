@@ -315,6 +315,8 @@ function render() {
   let list = items.filter(inPortfolio).filter(tabFilter(currentTab));
   renderGames(list);
   if (currentGame) list = list.filter(i => gameName(i) === currentGame);
+  Wish.renderBar(list);
+  list = Wish.filter(list);
   if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
   list = sorted(list);
 
@@ -369,6 +371,7 @@ function render() {
         ${left.length ? `<div class="corner l">${left.join('')}</div>` : ''}
         ${right.length ? `<div class="corner r">${right.join('')}</div>` : ''}
         ${thumb}
+        ${Wish.pill(i)}
       </div>
       <div class="info">
         <div class="t">${esc(i.title)}</div>
@@ -377,6 +380,9 @@ function render() {
       </div>
     </button>`;
   }).join('');
+  Wish.decorate();
+  Wish.banner();
+  Wish.record();
 }
 
 const GAME_ICONS = { magic: '🔮', pokemon: '⚡', yugioh: '👁️', onepiece: '🏴‍☠️', digimon: '🦖', hp: '🪄' };
@@ -494,6 +500,8 @@ function openItem(item) {
   showPhoto(item?.photo || item?.imageUrl);
   updateProfit();
   renderItemMarket(item);
+  Wish.renderSheet(item);
+  Where.render(item);
   $('#btn-delete').hidden = !item;
   $('#locations').innerHTML = [...new Set(items.map(i => i.location).filter(Boolean))].map(l => `<option value="${esc(l)}">`).join('');
   $('#dlg-item').showModal();
@@ -1150,6 +1158,8 @@ async function findAllImages() {
 /* ===================== Avvio ===================== */
 
 function bindEvents() {
+  Wish.bind();
+  Where.bind();
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
     if (b) { currentTab = b.dataset.tab; render(); }
@@ -1168,6 +1178,7 @@ function bindEvents() {
   $('#sort').addEventListener('change', () => { localStorage.setItem('sort', $('#sort').value); render(); });
   $('#list').addEventListener('click', e => {
     const b = e.target.closest('[data-id]');
+    if (b && Wish.pick(b.dataset.id)) return;
     if (b) openItem(items.find(i => i.id === b.dataset.id));
   });
   $('#btn-add').addEventListener('click', () => openItem(null));
@@ -1276,7 +1287,7 @@ async function init() {
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
   if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   render();
-  applyBundledFixes().then(() => backfillHistory()).catch(() => {});
+  applyBundledFixes().then(() => backfillHistory()).catch(() => {}).then(() => Wish.seed()).catch(() => {});
   maybeRefreshPrices();
   Sync.init();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

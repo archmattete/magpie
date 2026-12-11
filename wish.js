@@ -1,0 +1,349 @@
+/* ===================== Wishlist: avvisi di prezzo, To buy / Waiting, invio a CardTrader =====================
+   item.alert = { mode: 'below' | 'drop', price, pct, days }   (avviso sul prezzo)
+   item.buy   = 'yes' (spostata a mano in To buy) | 'no' (tenuta in Waiting) | undefined (decide l'avviso)
+   Il prezzo di ogni giorno delle carte in wishlist è tenuto in localStorage (wishLog), riempito dai
+   prezzi di ogni giorno e, per il passato, dai pacchetti dello storico notturno. */
+const Wish = (() => {
+  const KEEP = 120;
+  let log = {};
+  try { log = JSON.parse(localStorage.getItem('wishLog') || '{}'); } catch { }
+  const saveLog = () => { try { localStorage.setItem('wishLog', JSON.stringify(log)); } catch { } };
+  let sub = localStorage.getItem('wishSub') || 'buy';      // sezione aperta: 'buy' | 'wait'
+  let selecting = false;
+  const sel = new Set();
+
+  const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
+  const eur = n => moneyText(n);
+  const isWish = i => i.wishlist && !i.sold;
+
+  /* ---------- Registro dei prezzi ---------- */
+  function record() {
+    const td = today(), from = dayAdd(td, -KEEP);
+    let ch = false;
+    for (const i of items) {
+      if (!isWish(i)) continue;
+      const v = num(i.value);
+      if (v == null) continue;
+      const l = log[i.id] || (log[i.id] = {});
+      if (l[td] !== v) { l[td] = v; ch = true; }
+    }
+    for (const id of Object.keys(log)) {
+      const it = items.find(i => i.id === id);
+      if (!it || !isWish(it)) { delete log[id]; ch = true; continue; }
+      for (const d of Object.keys(log[id])) if (d < from) { delete log[id][d]; ch = true; }
+    }
+    if (ch) saveLog();
+  }
+  // Prezzi passati dai pacchetti dello storico (una volta per aggiornamento notturno)
+  let seeding = null;
+  async function seed() {
+    if (seeding) return seeding.then(() => seed());
+    if (navigator.onLine === false) return;
+    seeding = (async () => {
+      let index;
+      try { index = await (await fetch(HIST_URL + 'index.json', { cache: 'no-cache' })).json(); } catch { return; }
+      if (!index?.lastDay) return;
+      let tried = {};
+      try { tried = JSON.parse(localStorage.getItem('wishSeed') || '{}'); } catch { }
+      const stamp = index.lastDay, td = today();
+      const list = items.filter(i => isWish(i) && i.type === 'carte' && tried[i.id] !== stamp);
+      const refs = new Map();
+      for (const i of list) { const r = histRef(i, index); tried[i.id] = stamp; if (r && index.packs.includes(r.pack)) refs.set(i.id, r); }
+      const names = [...new Set([...refs.values()].map(r => r.pack))], packs = new Map();
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        while (names.length) { const n = names.shift(); try { packs.set(n, await (await fetch(HIST_URL + n + '.json')).json()); } catch { } }
+      }));
+      let ch = false;
+      for (const i of list) {
+        const r = refs.get(i.id), pack = r && packs.get(r.pack);
+        const ser = pack && histSeries(i, pack, pack.cards[r.key]);
+        if (!ser) continue;
+        const last = ser[ser.length - 1], cur = num(i.value);
+        const abs = pack.cur === '€' && !i.valueManual;
+        if (!abs && (!last || cur == null)) continue;
+        const l = log[i.id] || (log[i.id] = {});
+        for (let k = 0; k < KEEP; k++) {
+          const d = dayAdd(td, -k - 1);
+          if (l[d] != null || d < pack.days[0]) continue;
+          const p = histPrice(pack, ser, d);
+          if (p == null) continue;
+          l[d] = Math.round((abs ? p : cur * p / last) * 100) / 100;
+          ch = true;
+        }
+      }
+      localStorage.setItem('wishSeed', JSON.stringify(tried));
+      if (ch) { saveLog(); render(); }
+    })().finally(() => { seeding = null; });
+    return seeding;
+  }
+  // Serie [{day, v}] in ordine di data
+  const series = i => Object.entries(log[i.id] || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, v]) => ({ day, v }));
+  function priceAgo(i, days) {
+    const d = dayAdd(today(), -days), s = series(i);
+    let p = null;
+    for (const e of s) { if (e.day <= d) p = e.v; else break; }
+    return p ?? (s.length && s[0].day <= dayAdd(today(), -Math.ceil(days / 2)) ? s[0].v : null);
+  }
+
+  /* ---------- Stato dell'avviso ---------- */
+  function state(i) {
+    const a = i.alert, now = num(i.value);
+    if (!a || !isWish(i)) return null;
+    if (a.mode === 'drop') {
+      const ref = priceAgo(i, a.days || 7);
+      const ch = ref && now != null ? (now - ref) / ref * 100 : null;
+      const hit = ch != null && ch <= -(a.pct || 20);
+      return { hit, now, ref, ch, label: ch != null ? `${ch > 0 ? '+' : ch < 0 ? '−' : ''}${Math.abs(Math.round(ch))}% in ${a.days || 7} days` : `watching −${a.pct || 20}%` };
+    }
+    const target = num(a.price);
+    if (target == null) return null;
+    return { hit: now != null && now <= target, now, target, need: now ? (target - now) / now * 100 : null,
+      label: `${now != null ? eur(now) + ' · ' : ''}target ${eur(target)}` };
+  }
+  const hit = i => !!state(i)?.hit;
+  const toBuy = i => isWish(i) && (i.buy === 'yes' || (i.buy !== 'no' && hit(i)));
+  const hits = () => items.filter(inPortfolio).filter(i => isWish(i) && i.buy !== 'no' && hit(i));
+
+  // Etichetta sotto l'immagine nella lista
+  function pill(i) {
+    if (!isWish(i)) return '';
+    const s = state(i);
+    if (i.buy === 'yes' && !s?.hit) return `<div class="wpill on">✋ ${num(i.value) != null ? eur(num(i.value)) + ' · ' : ''}moved by you</div>`;
+    if (s) return `<div class="wpill${s.hit ? ' on' : ''}">🔔 ${esc(s.label)}</div>`;
+    return '';
+  }
+
+  /* ---------- Sezioni nella wishlist ---------- */
+  const inView = () => wishView();
+  function filter(list) {
+    if (!inView()) return list;
+    return list.filter(i => (sub === 'buy') === toBuy(i));
+  }
+  function renderBar(scope) {
+    const box = $('#wishsub');
+    if (!inView()) { box.hidden = true; box.innerHTML = ''; $('#wish-cta').hidden = true; if (selecting) stopSelect(); return; }
+    const all = scope.filter(isWish);
+    const buy = all.filter(toBuy), wait = all.filter(i => !toBuy(i));
+    const tot = buy.reduce((s, i) => s + (num(i.value) || 0) * (Number(i.quantity) || 1), 0);
+    const al = wait.filter(i => i.alert).length;
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="tab2s">
+        <button class="tab2 buy${sub === 'buy' ? ' on' : ''}" data-sub="buy"><b>🛒 To buy · ${buy.length}</b><small class="money">${eur(tot)} in total</small></button>
+        <button class="tab2 wait${sub === 'wait' ? ' on' : ''}" data-sub="wait"><b>⏳ Waiting · ${wait.length}</b><small>${al} with a price alert</small></button>
+      </div>
+      <div class="sub-row"><span class="hint">${sub === 'buy' ? 'At or under your price · ✋ added by you' : 'Set a price alert: the card moves to To buy when it gets there'}</span>
+        <button class="btn sm" id="wish-select">☑ Select</button></div>`;
+    const cta = $('#wish-cta');
+    cta.hidden = selecting || sub !== 'buy' || !buy.length;
+    cta.textContent = `🛒 Send ${buy.length} ${buy.length === 1 ? 'card' : 'cards'} to CardTrader`;
+    renderDock();
+  }
+  function decorate() {
+    if (!inView()) return;
+    for (const el of document.querySelectorAll('#list .item.wish')) {
+      const i = items.find(x => x.id === el.dataset.id);
+      el.classList.toggle('buy', !!i && toBuy(i));
+      el.classList.toggle('picked', sel.has(el.dataset.id));
+      if (selecting && !el.querySelector('.tick')) el.querySelector('.thumb').insertAdjacentHTML('beforeend', '<span class="tick"></span>');
+    }
+  }
+  function banner() {
+    const n = hits().length, box = $('#wish-banner');
+    const seen = localStorage.getItem('wishSeen') || '';
+    const key = hits().map(i => i.id).sort().join(',');
+    box.hidden = !n || (inView() && sub === 'buy') || seen === key;
+    box.innerHTML = n ? `🔔 <b>${n} wishlist ${n === 1 ? 'card' : 'cards'}</b> reached your price · tap to see ${n === 1 ? 'it' : 'them'}` : '';
+    box.dataset.key = key;
+    const bell = $('#btn-bell');
+    bell.hidden = !n;
+    bell.querySelector('i').textContent = n;
+  }
+
+  /* ---------- Selezione multipla ---------- */
+  function startSelect() { selecting = true; sel.clear(); document.body.classList.add('selecting'); render(); }
+  function stopSelect() { selecting = false; sel.clear(); document.body.classList.remove('selecting'); $('#wish-dock').hidden = true; }
+  function renderDock() {
+    const d = $('#wish-dock');
+    d.hidden = !selecting;
+    if (!selecting) return;
+    const list = items.filter(i => sel.has(i.id));
+    const tot = list.reduce((s, i) => s + (num(i.value) || 0) * (Number(i.quantity) || 1), 0);
+    d.innerHTML = `
+      <div class="dock-top"><button class="icon-btn" data-dk="close" aria-label="Cancel">✕</button><b>${sel.size} selected</b><span class="money">${eur(tot)}</span><button class="btn sm" data-dk="all">All</button></div>
+      <div class="dock-btns">
+        <button class="btn" data-dk="buy" ${sel.size ? '' : 'disabled'}>🛒 Move to To buy</button>
+        <button class="btn" data-dk="alert" ${sel.size ? '' : 'disabled'}>🔔 Set price alert</button>
+        <button class="btn" data-dk="wait" ${sel.size ? '' : 'disabled'}>⏳ Move to Waiting</button>
+        ${sub === 'buy' ? `<button class="btn primary" data-dk="send" ${sel.size ? '' : 'disabled'}>🛒 Send to CardTrader</button>` : ''}
+      </div>`;
+  }
+  async function bulk(fn) {
+    const list = items.filter(i => sel.has(i.id)), now = Date.now();
+    list.forEach(i => { fn(i); i.updatedAt = now; });
+    await DB.putMany(list);
+    return list;
+  }
+  async function dock(act) {
+    if (act === 'close') { stopSelect(); render(); return; }
+    if (act === 'all') {
+      const ids = [...document.querySelectorAll('#list .item')].map(e => e.dataset.id);
+      if (ids.every(id => sel.has(id))) sel.clear(); else ids.forEach(id => sel.add(id));
+      decorate(); renderDock(); return;
+    }
+    if (!sel.size) return;
+    if (act === 'send') { openSend(items.filter(i => sel.has(i.id))); return; }
+    if (act === 'buy' || act === 'wait') {
+      const n = (await bulk(i => { i.buy = act === 'buy' ? 'yes' : 'no'; })).length;
+      toast(`${n} ${n === 1 ? 'card' : 'cards'} moved to ${act === 'buy' ? 'To buy' : 'Waiting'}`);
+      stopSelect(); render(); return;
+    }
+    if (act === 'alert') {
+      const a = prompt('Price alert for the selected cards.\n\nWrite a drop in percent (e.g. 20 = alert when the price drops 20% in 7 days)\nor a share of today\'s price with "of" (e.g. "80 of" = alert at 80% of today\'s price).', '20');
+      if (a == null) return;
+      const m = a.trim().match(/^(\d+(?:[.,]\d+)?)\s*(of)?/i);
+      if (!m) { toast('Write a number, e.g. 20'); return; }
+      const v = Number(m[1].replace(',', '.'));
+      const n = (await bulk(i => {
+        if (m[2]) { const now = num(i.value); if (now != null) i.alert = { mode: 'below', price: Math.round(now * v) / 100 }; }
+        else i.alert = { mode: 'drop', pct: v, days: 7 };
+        if (i.buy === 'no') i.buy = undefined;
+      })).length;
+      toast(`Price alert set on ${n} ${n === 1 ? 'card' : 'cards'}`);
+      stopSelect(); render();
+    }
+  }
+
+  /* ---------- Invio a CardTrader ---------- */
+  let sending = [];
+  const lineOf = i => { const f = i.fields || {}; return `${Number(i.quantity) || 1} ${i.title}${f.set ? ` (${f.set})` : ''}${f.number ? ' ' + f.number : ''}`; };
+  function openSend(list) {
+    sending = list;
+    const tot = list.reduce((s, i) => s + (num(i.value) || 0) * (Number(i.quantity) || 1), 0);
+    $('#send-sub').innerHTML = `${list.length} ${list.length === 1 ? 'card' : 'cards'} · <span class="money">${eur(tot)}</span> at today's prices`;
+    $('#send-body').innerHTML = `
+      <div class="send-list">${list.map(i => {
+        const f = i.fields || {}, img = i.photo || i.imageUrl;
+        return `<div class="send-row">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph0">🃏</span>'}
+          <div><b>${esc(i.title)}</b><small>${esc([f.set, f.number, f.language, /foil|holo|reverse/i.test(f.finish || '') ? f.finish : ''].filter(Boolean).join(' · '))}</small></div>
+          <span class="money">${num(i.value) != null ? eur(num(i.value) * (Number(i.quantity) || 1)) : '—'}</span></div>`;
+      }).join('')}</div>
+      <div class="hint">List to paste in CardTrader:</div>
+      <textarea class="send-text" readonly rows="5">${esc(list.map(lineOf).join('\n'))}</textarea>
+      <div class="send-btns"><button class="btn" id="send-copy">📋 Copy list</button><button class="btn" id="send-csv">⬇️ CSV file</button></div>
+      <button class="btn send-sync" disabled>🔗 Sync with my CardTrader wishlist · soon</button>
+      <p class="hint">After you buy them, tap a card → "✅ Bought" to move it to your collection.</p>`;
+    $('#dlg-send').showModal();
+  }
+  async function copyList() {
+    const txt = sending.map(lineOf).join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('List copied: paste it in CardTrader'); }
+    catch { const t = $('#send-body .send-text'); t.select(); document.execCommand('copy'); toast('List copied'); }
+  }
+  function csv() {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Quantity', 'Name', 'Game', 'Set', 'Number', 'Language', 'Finish', 'Price EUR'],
+      ...sending.map(i => { const f = i.fields || {}; return [Number(i.quantity) || 1, i.title, f.game, f.set, f.number, f.language, f.finish, num(i.value) ?? '']; })];
+    const blob = new Blob([rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `magpie-to-buy-${today()}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  /* ---------- Box "Price alert" nella scheda ---------- */
+  function spark(i, target) {
+    const s = series(i).slice(-90);
+    if (s.length < 2) return '';
+    const W = 300, H = 64, vals = s.map(e => e.v).concat(target != null ? [target] : []);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const x = k => 4 + k / (s.length - 1) * (W - 8), y = v => 6 + (1 - (v - lo) / (hi - lo)) * (H - 16);
+    const d = s.map((e, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(e.v).toFixed(1)}`).join('');
+    return `<svg class="al-spark money" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#8b7cff" stroke-width="2"/>
+      ${target != null ? `<line x1="4" x2="${W - 4}" y1="${y(target)}" y2="${y(target)}" stroke="#3ddc97" stroke-width="1.5" stroke-dasharray="5 4"/>` : ''}</svg>
+      <div class="al-axis"><span>${shortDay(s[0].day)}</span>${target != null ? `<span class="good">target ${eur(target)}</span>` : ''}<span>today</span></div>`;
+  }
+  function renderSheet(item) {
+    const box = $('#item-alert');
+    if (!item || !isWish(item)) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    const a = item.alert, s = state(item), now = num(item.value);
+    const mode = a?.mode || 'below';
+    const tb = toBuy(item);
+    box.innerHTML = `
+      <div class="al-head"><b>🔔 Price alert</b><label class="switch"><input type="checkbox" id="al-on" ${a ? 'checked' : ''}><i></i></label></div>
+      ${a ? `
+        <div class="fchips"><button type="button" class="fchip${mode === 'below' ? ' on' : ''}" data-al="below">Below a price</button><button type="button" class="fchip${mode === 'drop' ? ' on' : ''}" data-al="drop">Drops by %</button></div>
+        <div class="al-row">${mode === 'below'
+          ? `<label class="al-in">€ <input id="al-price" type="number" inputmode="decimal" step="0.01" min="0" value="${a.price ?? ''}"></label>
+             <span class="hint">${now != null ? `now <span class="money">${eur(now)}</span>` : 'no price yet'}${s?.need != null ? `<br>${s.hit ? '✅ reached' : `needs ${Math.round(s.need) > 0 ? '+' : '−'}${Math.abs(Math.round(s.need))}%`}` : ''}</span>`
+          : `<label class="al-in">− <input id="al-pct" type="number" inputmode="numeric" min="1" max="95" value="${a.pct ?? 20}"> % in 7 days</label>
+             <span class="hint">${s?.ch != null ? `now ${s.ch > 0 ? '+' : ''}${Math.round(s.ch)}%${s.hit ? ' · ✅ reached' : ''}` : 'needs a few days of prices'}</span>`}</div>
+        ${spark(item, mode === 'below' ? num(a.price) : s?.ref ? s.ref * (1 - (a.pct || 20) / 100) : null)}
+        <p class="hint">Checked every day with the nightly prices. You see it when you open MAGPIE.</p>`
+        : '<p class="hint">Turn it on to move this card to 🛒 To buy when the price is right.</p>'}
+      <div class="al-foot">
+        <span class="hint">${tb ? '🛒 In To buy' : '⏳ In Waiting'}</span>
+        <button type="button" class="btn sm" id="al-move">${tb ? '⏳ Move to Waiting' : '🛒 Move to To buy'}</button>
+        <button type="button" class="btn sm good" id="al-bought">✅ Bought</button>
+      </div>`;
+  }
+  async function saveAlert(item, patch) {
+    Object.assign(item, patch, { updatedAt: Date.now() });
+    if (editing && editing.id === item.id) Object.assign(editing, patch);
+    await DB.put(item);
+    renderSheet(item); render();
+  }
+  function bindSheet() {
+    const box = $('#item-alert');
+    const cur = () => editing && items.find(i => i.id === editing.id);
+    box.addEventListener('change', e => {
+      const it = cur(); if (!it) return;
+      if (e.target.id === 'al-on') {
+        const now = num(it.value);
+        saveAlert(it, { alert: e.target.checked ? { mode: 'below', price: now != null ? Math.round(now * 80) / 100 : null } : undefined, buy: it.buy === 'no' ? undefined : it.buy });
+      }
+      if (e.target.id === 'al-price') saveAlert(it, { alert: { ...it.alert, price: num(e.target.value) } });
+      if (e.target.id === 'al-pct') saveAlert(it, { alert: { ...it.alert, pct: Math.max(1, Math.min(95, num(e.target.value) || 20)), days: 7 } });
+    });
+    box.addEventListener('click', e => {
+      const it = cur(); if (!it) return;
+      const m = e.target.closest('[data-al]');
+      if (m) { saveAlert(it, { alert: { ...it.alert, mode: m.dataset.al, pct: it.alert.pct ?? 20, days: 7 } }); return; }
+      if (e.target.id === 'al-move') { saveAlert(it, { buy: toBuy(it) ? 'no' : 'yes' }); return; }
+      if (e.target.id === 'al-bought') {
+        const f = $('#item-form');
+        f.wishlist.checked = false;
+        if (f.paid.value === '' && f.value.value !== '') f.paid.value = f.value.value;
+        if (!f.paidDate.value) f.paidDate.value = showDate(today());
+        Object.assign(it, { alert: undefined, buy: undefined });
+        if (editing) Object.assign(editing, { alert: undefined, buy: undefined });
+        f.requestSubmit();
+      }
+    });
+  }
+
+  function bind() {
+    $('#wishsub').addEventListener('click', e => {
+      const t = e.target.closest('[data-sub]');
+      if (t) { sub = t.dataset.sub; localStorage.setItem('wishSub', sub); render(); return; }
+      if (e.target.id === 'wish-select') startSelect();
+    });
+    $('#wish-cta').addEventListener('click', () => openSend(items.filter(inPortfolio).filter(i => toBuy(i) && (!currentGame || gameName(i) === currentGame))));
+    $('#wish-dock').addEventListener('click', e => { const b = e.target.closest('[data-dk]'); if (b) dock(b.dataset.dk); });
+    $('#wish-banner').addEventListener('click', () => { localStorage.setItem('wishSeen', $('#wish-banner').dataset.key); goBuy(); });
+    $('#btn-bell').addEventListener('click', goBuy);
+    $('#send-body').addEventListener('click', e => { if (e.target.id === 'send-copy') copyList(); if (e.target.id === 'send-csv') csv(); });
+    bindSheet();
+  }
+  function goBuy() { showWish = true; sub = 'buy'; localStorage.setItem('wishSub', sub); if (['loans', 'sold'].includes(currentTab)) currentTab = 'all'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  // Click su una carta durante la selezione: la seleziona invece di aprirla
+  function pick(id) {
+    if (!selecting) return false;
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    decorate(); renderDock();
+    return true;
+  }
+
+  return { record, seed, state, toBuy, pill, filter, renderBar, decorate, banner, renderSheet, bind, pick, series, openSend, get selecting() { return selecting; }, _log: () => log };
+})();

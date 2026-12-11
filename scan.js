@@ -208,7 +208,7 @@ const Scan = (() => {
   function open(ctx) {
     const g = ctx.s.g;
     const last = JSON.parse(localStorage.getItem('scanPage:' + ctx.s.g + ':' + ctx.s.key) || '0');
-    S = { ...ctx, step: 'setup', finish: 'N', page: Math.min(last + 1, ctx.pages(9)) || 1, layout: '3x3', lang: localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
+    S = { ...ctx, step: 'setup', finish: 'N', page: Math.min(last + 1, ctx.pages(LAYOUTS[ctx.layout || '3x3'][0] * LAYOUTS[ctx.layout || '3x3'][1])) || 1, layout: ctx.layout || '3x3', lang: localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
     $('#dlg-scan').showModal();
     render();
   }
