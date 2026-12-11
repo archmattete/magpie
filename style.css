@@ -656,3 +656,6 @@ dialog.bsheet { margin: auto auto 0; border-radius: 22px 22px 0 0; max-height: 8
 @keyframes navR { from { transform: translateX(40px); opacity: .3; } }
 @keyframes navL { from { transform: translateX(-40px); opacity: .3; } }
 .wl-mode { flex: none; }
+/* Wishlist: prezzo che sale = rosso, che scende = verde */
+.item .trend.wishc.up { color: #ff7a86; background: rgba(255,93,108,.12); }
+.item .trend.wishc.down { color: var(--good); background: rgba(61,220,151,.12); }

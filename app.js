@@ -351,7 +351,7 @@ function render() {
     const t0 = trend.get(i.id), tv = Number(i.value);
     if (i.wishlist && t0 > 0 && tv > 0 && !i.sold) {   // solo wishlist: per le carte possedute la variazione è nella scheda
       const pct = (tv - t0) / t0 * 100;
-      if (Math.abs(pct) >= 0.5) trendChip = `<span class="trend ${pct > 0 ? 'up' : 'down'}" title="Change · ${rangeKey}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct) < 10 ? Math.abs(pct).toFixed(1) : Math.round(Math.abs(pct))}%</span>`;
+      if (Math.abs(pct) >= 0.5) trendChip = `<span class="trend ${pct > 0 ? 'up' : 'down'} wishc" title="Change · ${rangeKey}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct) < 10 ? Math.abs(pct).toFixed(1) : Math.round(Math.abs(pct))}%</span>`;
     }
     if (/foil|holo|reverse/i.test(f.finish || '')) right.push('<span class="pill foil">✦ Foil</span>');
     if (f.grade) right.push(`<span class="pill grade">${esc(f.grade)}</span>`);
@@ -466,7 +466,7 @@ function renderHero(list) {
   const top = [...list].filter(i => !isSold).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
   const label = wishView() ? 'Wishlist value' : isSold ? 'Total sold' : 'Collection value';
   const where = (currentPortfolio === 'tutti' ? 'All portfolios' : pfName(currentPortfolio)) + (currentGame ? ' · ' + currentGame : '');
-  const trend = isSold || wishView() ? { svg: '', delta: '' } : heroTrend(list);
+  const trend = isSold ? { svg: '', delta: '' } : wishView() ? wishHeroTrend(list) : heroTrend(list);
   $('#hero').hidden = !items.length;
   $('#hero').classList.toggle('clickable', !isSold && !wishView());
   $('#hero').innerHTML = `${trend.svg}

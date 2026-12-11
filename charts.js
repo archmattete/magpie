@@ -70,12 +70,14 @@ function seriesFor(days, pred) {
   });
 }
 
-function deltaHTML(a, b, label) {
+// invert: per la wishlist un prezzo che sale è una cattiva notizia (rosso), che scende una buona (verde)
+function deltaHTML(a, b, label, invert = false) {
   if (a == null || b == null || !isFinite(a) || !isFinite(b)) return '';
   const d = b - a, pct = a ? Math.abs(d / a * 100).toFixed(1) : null;
   const cls = d > 0.004 ? 'pos' : d < -0.004 ? 'neg' : 'flat';
+  const color = invert && cls !== 'flat' ? (cls === 'pos' ? 'neg' : 'pos') : cls;
   const arrow = cls === 'pos' ? '▲' : cls === 'neg' ? '▼' : '•';
-  return `<span class="delta ${cls}"><span class="money">${arrow} ${moneyText(Math.abs(d))}${pct != null ? ` (${d >= 0 ? '+' : '−'}${pct}%)` : ''}</span> <span class="dl">· ${esc(label)}</span></span>`;
+  return `<span class="delta ${color}"><span class="money">${arrow} ${moneyText(Math.abs(d))}${pct != null ? ` (${d >= 0 ? '+' : '−'}${pct}%)` : ''}</span> <span class="dl">· ${esc(label)}</span></span>`;
 }
 const rangeLabel = (days, key = rangeKey) => {
   if (days.length && isFinite(RANGES[key]) && dayNum(days[0].day) >= dayNum(today()) - RANGES[key]) return `since ${longDay(days[0].day)}`;
@@ -215,6 +217,25 @@ function heroTrend(list) {
   const svg = `<svg class="hero-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
     <path d="${d}L${W},${H}L0,${H}Z" class="area"/><path d="${d}" class="line" vector-effect="non-scaling-stroke"/></svg>`;
   return { svg, delta: deltaHTML(vals[0], vals[vals.length - 1], rangeLabel(days, '1M')) };
+}
+
+// Wishlist: quanto costerebbero oggi le carte dell'elenco, giorno per giorno nell'ultimo mese (registro prezzi wishlist)
+function wishHeroTrend(list) {
+  const td = today(), from = dayAdd(td, -30), days = [];
+  for (let d = from; d <= td; d = dayAdd(d, 1)) days.push(d);
+  const per = list.map(i => ({ q: Number(i.quantity) || 1, s: Wish.series(i), now: Number(i.value) || 0 }));
+  if (!per.some(p => p.s.length > 1 && p.s[0].day < td)) return { svg: '', delta: '' };
+  const vals = days.map(d => per.reduce((tot, p) => {
+    let v = null;
+    for (const e of p.s) { if (e.day <= d) v = e.v; else break; }
+    return tot + (v ?? p.s[0]?.v ?? p.now) * p.q;   // prima del primo prezzo noto: il primo prezzo
+  }, 0));
+  const W = 360, H = 120, a = Math.min(...vals), b = Math.max(...vals);
+  const pts = vals.map((v, k) => [k / (vals.length - 1) * W, H - 8 - (b > a ? (v - a) / (b - a) : 0.5) * (H * 0.75)]);
+  const d = pts.map((p, k) => `${k ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+  const svg = `<svg class="hero-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${d}L${W},${H}L0,${H}Z" class="area"/><path d="${d}" class="line" vector-effect="non-scaling-stroke"/></svg>`;
+  return { svg, delta: deltaHTML(vals[0], vals[vals.length - 1], 'last month', true) };
 }
 
 /* ---------- Scheda "Collection value" ---------- */
@@ -366,7 +387,7 @@ function renderItemMarket(item) {
     <div class="mk-head" data-reveal>
       <div class="hint">${wish ? 'Market value · wishlist' : 'Value per copy'}</div>
       <div class="val-big money">${cur != null ? moneyText(cur) : '—'}</div>
-      ${vals.length > 1 ? deltaHTML(vals[0], vals[vals.length - 1], rangeLabel(days)) : ''}
+      ${vals.length > 1 ? deltaHTML(vals[0], vals[vals.length - 1], rangeLabel(days), wish) : ''}
     </div>
     ${vals.length > 1 || !wish && vals.length ? `${rangeChips()}<div class="chart-box money" data-reveal id="item-chart"></div>` : ''}
     ${wish && vals.length > 1 ? wishStats(item, days, vals) : ''}
