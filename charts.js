@@ -140,7 +140,7 @@ function drawChart(host, opts) {
       svgEl('stop', { offset: 1, 'stop-color': s.color, 'stop-opacity': 0 }, gr);
       svgEl('path', { d: `${path(s.vals)}L${x(days.length - 1)},${y(lo)}L${x(0)},${y(lo)}Z`, fill: `url(#${id})` }, svg);
     }
-    if (days.length > 1) svgEl('path', { d: path(s.vals), fill: 'none', stroke: s.color, 'stroke-width': s.width || 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    if (days.length > 1) svgEl('path', { d: path(s.vals), fill: 'none', stroke: s.color, 'stroke-width': s.width || 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...(s.dash ? { 'stroke-dasharray': s.dash } : {}) }, svg);
     else svgEl('circle', { cx: x(0), cy: y(s.vals[0]), r: 4, fill: s.color }, svg);
   });
 
@@ -301,11 +301,42 @@ function renderValue() {
 
 /* ---------- Scheda della singola carta: andamento e prezzi di mercato ---------- */
 
+// Minimo, massimo e obiettivo del periodo (carte in wishlist)
+function wishStats(item, days, vals) {
+  const per = { '1W': 'week', '1M': 'month', '3M': '3 months', '1Y': 'year', All: 'history' }[rangeKey] || 'period';
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const a = item.alert, now = Number(item.value);
+  let tgt = '';
+  if (a?.mode === 'below' && a.price != null) {
+    const t = Number(a.price);
+    tgt = `<div class="mk-row"><span>🔔 Your target<small>${now <= t ? 'reached' : `needs −${Math.round((1 - t / now) * 100)}%`}</small></span><b class="money good">${moneyText(t)}</b></div>`;
+  } else if (a?.mode === 'drop') {
+    const st = Wish.state(item);
+    tgt = `<div class="mk-row"><span>🔔 Your alert<small>drops by ${a.pct || 20}% in 7 days</small></span><b class="${st?.hit ? 'good' : ''}">${esc(st?.label || '—')}</b></div>`;
+  }
+  return `<div class="mk-list">
+    <div class="mk-row"><span>Lowest in ${per}<small>${longDay(days[vals.indexOf(lo)].day)}</small></span><b class="money good">${moneyText(lo)}</b></div>
+    <div class="mk-row"><span>Highest in ${per}<small>${longDay(days[vals.indexOf(hi)].day)}</small></span><b class="money">${moneyText(hi)}</b></div>
+    ${tgt}</div>`;
+}
+
 function renderItemMarket(item) {
   const box = $('#item-market');
   if (!item) { box.hidden = true; box.innerHTML = ''; return; }
-  const days = inRange().filter(e => e.v[item.id]);
-  const vals = days.map(e => e.v[item.id][0]);
+  // Le carte in wishlist non sono nello storico della collezione: usano il registro dei prezzi della wishlist
+  const wish = item.wishlist && !item.sold && typeof Wish !== 'undefined';
+  let days, vals;
+  if (wish) {
+    const n = RANGES[rangeKey], from = isFinite(n) ? dayAdd(today(), -n) : '';
+    const all = Wish.series(item);
+    const k = all.findIndex(e => e.day >= from);
+    const s = k < 0 ? all.slice(-1) : all.slice(Math.max(0, k - 1));
+    days = s.map(e => ({ day: e.day }));
+    vals = s.map(e => e.v);
+  } else {
+    days = inRange().filter(e => e.v[item.id]);
+    vals = days.map(e => e.v[item.id][0]);
+  }
   const m = item.market;
   const isCard = item.type === 'carte';
   if (!vals.length && !m && !isCard) { box.hidden = true; return; }
@@ -333,17 +364,22 @@ function renderItemMarket(item) {
 
   box.innerHTML = `
     <div class="mk-head" data-reveal>
-      <div class="hint">Value per copy</div>
+      <div class="hint">${wish ? 'Market value · wishlist' : 'Value per copy'}</div>
       <div class="val-big money">${cur != null ? moneyText(cur) : '—'}</div>
       ${vals.length > 1 ? deltaHTML(vals[0], vals[vals.length - 1], rangeLabel(days)) : ''}
     </div>
-    ${vals.length ? `${rangeChips()}<div class="chart-box money" data-reveal id="item-chart"></div>` : ''}
-    ${vals.length === 1 ? '<p class="hint">The history starts today and grows every day.</p>' : ''}
+    ${vals.length > 1 || !wish && vals.length ? `${rangeChips()}<div class="chart-box money" data-reveal id="item-chart"></div>` : ''}
+    ${wish && vals.length > 1 ? wishStats(item, days, vals) : ''}
+    ${wish && vals.length <= 1 ? '<div class="chart-empty">📈 The history starts today and grows every day</div>' : ''}
+    ${!wish && vals.length === 1 ? '<p class="hint">The history starts today and grows every day.</p>' : ''}
     ${rows.length ? `<div class="mk-list">${rows.map(r => `<div class="mk-row"><span>${esc(r[0])}${r[1] ? `<small>${esc(r[1])}</small>` : ''}</span><b>${r[2]}</b></div>`).join('')}</div>` : ''}
     ${notes.length ? `<p class="hint">${notes.map(esc).join(' ')}</p>` : ''}`;
-  if (vals.length) {
+  if (vals.length > 1 || !wish && vals.length) {
+    const tgt = wish && item.alert?.mode === 'below' && item.alert.price != null ? Number(item.alert.price) : null;
+    const series = [{ vals, color: '#8b7cff', width: 2.2, area: true, name: wish ? 'Price' : 'Value' }];
+    if (tgt != null) series.push({ vals: vals.map(() => tgt), color: '#3ddc97', width: 1.6, name: 'Target', dash: '6 5' });
     // il dialogo deve essere visibile per misurare la larghezza
-    requestAnimationFrame(() => drawChart($('#item-chart'), { days, series: [{ vals, color: '#8b7cff', width: 2.2, area: true, name: 'Value' }], height: 170 }));
+    requestAnimationFrame(() => drawChart($('#item-chart'), { days, series, height: 170 }));
     bindRanges(box, () => renderItemMarket(items.find(i => i.id === item.id) || item));
   }
 }

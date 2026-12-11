@@ -251,18 +251,6 @@ const Wish = (() => {
   }
 
   /* ---------- Box "Price alert" nella scheda ---------- */
-  function spark(i, target) {
-    const s = series(i).slice(-90);
-    if (s.length < 2) return '';
-    const W = 300, H = 64, vals = s.map(e => e.v).concat(target != null ? [target] : []);
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi === lo) { hi += 1; lo -= 1; }
-    const x = k => 4 + k / (s.length - 1) * (W - 8), y = v => 6 + (1 - (v - lo) / (hi - lo)) * (H - 16);
-    const d = s.map((e, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(e.v).toFixed(1)}`).join('');
-    return `<svg class="al-spark money" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#8b7cff" stroke-width="2"/>
-      ${target != null ? `<line x1="4" x2="${W - 4}" y1="${y(target)}" y2="${y(target)}" stroke="#3ddc97" stroke-width="1.5" stroke-dasharray="5 4"/>` : ''}</svg>
-      <div class="al-axis"><span>${shortDay(s[0].day)}</span>${target != null ? `<span class="good">target ${eur(target)}</span>` : ''}<span>today</span></div>`;
-  }
   function renderSheet(item) {
     const box = $('#item-alert');
     if (!item || !isWish(item)) { box.hidden = true; box.innerHTML = ''; return; }
@@ -279,7 +267,6 @@ const Wish = (() => {
              <span class="hint">${now != null ? `now <span class="money">${eur(now)}</span>` : 'no price yet'}${s?.need != null ? `<br>${s.hit ? '✅ reached' : `needs ${Math.round(s.need) > 0 ? '+' : '−'}${Math.abs(Math.round(s.need))}%`}` : ''}</span>`
           : `<label class="al-in">− <input id="al-pct" type="number" inputmode="numeric" min="1" max="95" value="${a.pct ?? 20}"> % in 7 days</label>
              <span class="hint">${s?.ch != null ? `now ${s.ch > 0 ? '+' : ''}${Math.round(s.ch)}%${s.hit ? ' · ✅ reached' : ''}` : 'needs a few days of prices'}</span>`}</div>
-        ${spark(item, mode === 'below' ? num(a.price) : s?.ref ? s.ref * (1 - (a.pct || 20) / 100) : null)}
         <p class="hint">Checked every day with the nightly prices. You see it when you open MAGPIE.</p>`
         : '<p class="hint">Turn it on to move this card to 🛒 To buy when the price is right.</p>'}
       <div class="al-foot">
@@ -292,7 +279,7 @@ const Wish = (() => {
     Object.assign(item, patch, { updatedAt: Date.now() });
     if (editing && editing.id === item.id) Object.assign(editing, patch);
     await DB.put(item);
-    renderSheet(item); render();
+    renderSheet(item); renderItemMarket(item); render();
   }
   function bindSheet() {
     const box = $('#item-alert');
