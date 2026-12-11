@@ -231,7 +231,7 @@ const Wish = (() => {
       <div class="hint">List to paste in CardTrader:</div>
       <textarea class="send-text" readonly rows="5">${esc(list.map(lineOf).join('\n'))}</textarea>
       <div class="send-btns"><button class="btn" id="send-copy">📋 Copy list</button><button class="btn" id="send-csv">⬇️ CSV file</button></div>
-      <div class="seg sm wl-mode">${[['new', '➕ New each time'], ['replace', '🔁 Replace the last one']].map(([k, l]) => `<button type="button" class="${wlMode() === k ? 'on' : ''}" data-wlmode="${k}">${l}</button>`).join('')}</div>
+      <div class="seg sm wl-mode">${[['new', '➕ New each time'], ['replace', '🔁 Always the same list']].map(([k, l]) => `<button type="button" class="${wlMode() === k ? 'on' : ''}" data-wlmode="${k}">${l}</button>`).join('')}</div>
       <button class="btn primary send-sync" id="send-ct">🔗 Create the wishlist on CardTrader</button>
       <p class="hint" id="send-ct-out">${wlHint()}</p>
       <p class="hint">After you buy them, tap a card → "✅ Bought" to move it to your collection.</p>`;
