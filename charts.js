@@ -511,9 +511,12 @@ async function backfillRun() {
     let d = history[0].day > dayAdd(td, -90) ? history[0].day : dayAdd(td, -90);
     for (; d < td; d = dayAdd(d, 1)) if (!have.has(d)) gaps.push(d);
   }
+  // Una volta: i giorni stimati vecchi (import a giorni alterni) vanno ricalcolati con gli stessi prezzi
+  // dei giorni aggiunti dopo, altrimenti la curva fa a dente di sega
+  const redo = localStorage.getItem('histRedo') !== '2';
   const need = items.filter(i => counted(i) && tried[i.id] !== stamp && history.some(e => e.day < td && !e.v[i.id]));
-  if (!gaps.length && !need.length) { localStorage.setItem('histGap', stamp); return 0; }
-  const targets = gaps.length ? items.filter(counted) : need;
+  if (!gaps.length && !need.length && !redo) { localStorage.setItem('histGap', stamp); return 0; }
+  const targets = gaps.length || redo ? items.filter(counted) : need;
   const refs = new Map();
   for (const i of targets) { const r = histRef(i, index); if (r && index.packs.includes(r.pack)) refs.set(i.id, r); }
   const packs = new Map();
@@ -539,10 +542,10 @@ async function backfillRun() {
     if (need.includes(i)) tried[i.id] = stamp;
     if (!ser) continue;
     const last = ser[ser.length - 1], cur = Number(i.value), q = Number(i.quantity) || 1;
-    const ratio = pack.cur !== '€' || i.valueManual;
+    const ratio = true;   // sempre in proporzione al valore della carta: i prezzi del mercato possono riferirsi a un'altra stampa
     let used = false;
     for (const e of history) {
-      if (e.day >= td || (e.v[i.id] && !created.has(e))) continue;
+      if (e.day >= td || (e.v[i.id] && !created.has(e) && !(redo && e.est))) continue;
       const p = histPrice(pack, ser, e.day);
       if (p == null || (ratio && !last)) continue;
       e.v[i.id] = [Math.round((ratio ? cur * p / last : p) * 100) / 100, q];
@@ -552,6 +555,7 @@ async function backfillRun() {
   }
   localStorage.setItem('histTried', JSON.stringify(tried));
   localStorage.setItem('histGap', stamp);
+  if (redo && (packs.size || !refs.size)) localStorage.setItem('histRedo', '2');
   if (changed.size) { await DB.putDays([...changed]); await loadHistory(); render(); }
   return n;
 }

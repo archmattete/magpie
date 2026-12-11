@@ -59,7 +59,7 @@ const Wish = (() => {
         const ser = pack && histSeries(i, pack, pack.cards[r.key]);
         if (!ser) continue;
         const last = ser[ser.length - 1], cur = num(i.value);
-        const abs = pack.cur === '€' && !i.valueManual;
+        const abs = false;   // in proporzione al valore della carta, come lo storico della collezione
         if (!abs && (!last || cur == null)) continue;
         const l = log[i.id] || (log[i.id] = {});
         for (let k = 0; k < KEEP; k++) {
