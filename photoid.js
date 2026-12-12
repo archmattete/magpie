@@ -145,7 +145,7 @@ const PhotoID = (() => {
   function cleanName(s, card = true) {
     let t = String(s || '').replace(/[|_~=+<>{}[\]\\/@#$%^*“”"»«©®]/g, ' ').replace(/[^\p{L}\p{N}' ,.:\-&!?]/gu, ' ').replace(/\s+/g, ' ').trim();
     const w = t.split(' ');
-    const junk = x => (card && /^[A-Z]{2,4}\)?$/.test(x) && !/^(EX|GX|V|VMAX|VSTAR|LV|BREAK)$/.test(x)) || /\d/.test(x) && !/^\d+$/.test(x) || (x.length <= 2 && !/^(of|the|to|in|on|de|la|le|el|ex|gx|v|vmax|vstar|a|an|o|d)$/i.test(x) && !/^[A-Z][a-z]?$/.test(x)) || !/[\p{L}]/u.test(x);
+    const junk = x => (card && /^[A-Z]{2,4}\)?$/.test(x) && !/^(EX|GX|V|VMAX|VSTAR|LV|BREAK)$/.test(x)) || /\d/.test(x) && !/^\d+$/.test(x) || (x.length <= 2 && !/^(of|the|to|in|on|de|la|le|el|ex|gx|v|vmax|vstar|a|an)$/i.test(x) && !/^[A-Z][a-z]?$/.test(x)) || !/[\p{L}]/u.test(x);
     while (w.length && junk(w[0])) w.shift();
     while (w.length && (junk(w[w.length - 1]) || /^\d+$/.test(w[w.length - 1]) || /^(HP|PS|KP|PV)$/i.test(w[w.length - 1]))) w.pop();
     return w.join(' ').replace(/^[,.:\-\s]+|[,.:\-\s]+$/g, '');
