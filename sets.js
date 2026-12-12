@@ -141,7 +141,7 @@ const SetsView = (() => {
   async function groups() {
     const out = new Map();
     for (const i of items.filter(inPortfolio)) {
-      if (i.sold) continue;
+      if (gone(i)) continue;
       const r = refFor(i);
       if (!r) continue;
       if (r.g === 'yugioh') r.key = await ygoSetName(r);

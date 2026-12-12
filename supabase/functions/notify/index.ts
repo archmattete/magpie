@@ -179,8 +179,8 @@ async function runUser(uid: string, prefsIn: any, index: any, force = "") {
   const weekly = force === "weekly" || (prefs.weekly && now.wday === Number(prefs.wday) && now.hour >= Number(prefs.hour) && st.weekly !== now.date);
   if (!morning && !weekly) return sent;
   const list = await userItems(uid);
-  const wish = list.filter((i) => i.wishlist && !i.sold);
-  const owned = list.filter((i) => !i.wishlist && !i.sold && Number(i.value) > 0);
+  const wish = list.filter((i) => i.wishlist && !i.sold && !i.gifted);
+  const owned = list.filter((i) => !i.wishlist && !i.sold && !i.gifted && Number(i.value) > 0);
 
   if (morning && index.lastDay < addDays(now.date, -3)) st.daily = now.date;   // nightly prices are stale: nothing to compare today
   else if (morning) {

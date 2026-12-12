@@ -26,7 +26,7 @@ const GAME_COLORS = { magic: '#ff8a3d', pokemon: '#ffcb05', yugioh: '#b06cff', o
 const dayNum = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
 const shortDay = d => `${d.slice(5, 7)}/${d.slice(8, 10)}`;
 const longDay = d => d.replace(/-/g, '/');
-const counted = i => !i.sold && !i.wishlist && i.value != null && i.value !== '' && !isNaN(Number(i.value));
+const counted = i => !gone(i) && !i.wishlist && i.value != null && i.value !== '' && !isNaN(Number(i.value));
 
 /* ---------- Fotografie giornaliere ---------- */
 
@@ -345,7 +345,7 @@ function renderItemMarket(item) {
   const box = $('#item-market');
   if (!item) { box.hidden = true; box.innerHTML = ''; return; }
   // Le carte in wishlist non sono nello storico della collezione: usano il registro dei prezzi della wishlist
-  const wish = item.wishlist && !item.sold && typeof Wish !== 'undefined';
+  const wish = item.wishlist && !gone(item) && typeof Wish !== 'undefined';
   let days, vals;
   if (wish) {
     const n = RANGES[rangeKey], from = isFinite(n) ? dayAdd(today(), -n) : '';
@@ -454,7 +454,7 @@ function applyMarket(it, m) {
 
 async function refreshPrices(manual = false) {
   if (priceJob) return;
-  const list = items.filter(i => i.type === 'carte' && i.imageUrl && !i.sold);
+  const list = items.filter(i => i.type === 'carte' && i.imageUrl && !gone(i));
   if (!list.length) { if (manual) toast('No recognised cards to price yet'); return; }
   priceJob = true;
   const btn = $('#btn-prices');

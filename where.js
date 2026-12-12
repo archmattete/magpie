@@ -90,7 +90,7 @@ const Where = (() => {
     cur = item;
     showAll = false;
     const g = item && item.type === 'carte' && (!item.fields?.product || item.fields.product === 'Single card') ? colorKey(item) : null;
-    if (!g || !['magic', 'yugioh', 'pokemon'].includes(g) || !item.wishlist || item.sold) { box.hidden = true; box.innerHTML = ''; return; }
+    if (!g || !['magic', 'yugioh', 'pokemon'].includes(g) || !item.wishlist || gone(item)) { box.hidden = true; box.innerHTML = ''; return; }
     finish = /foil|holo|reverse/i.test(item.fields?.finish || '') ? 'F' : 'N';
     box.hidden = false;
     box.innerHTML = '<div class="wh-head"><b>📦 Where to find it</b></div><p class="hint">Looking for products…</p>';
@@ -167,7 +167,7 @@ const Where = (() => {
 
   /* ---------- Scheda prodotto ---------- */
   function wishOthers(pred) {
-    return items.filter(i => i.wishlist && !i.sold && i.id !== cur?.id && i.type === 'carte').map(i => ({ i, p: pred(i) })).filter(x => x.p > 0).sort((a, b) => b.p - a.p);
+    return items.filter(i => i.wishlist && !gone(i) && i.id !== cur?.id && i.type === 'carte').map(i => ({ i, p: pred(i) })).filter(x => x.p > 0).sort((a, b) => b.p - a.p);
   }
   async function openMagicProduct(setCode, full) {
     const res = magicCache?.res;
@@ -209,7 +209,7 @@ const Where = (() => {
   function openYgoSet(name) {
     const s = ygoSets.find(x => x.name === name);
     if (!s) return;
-    const others = items.filter(i => i.wishlist && !i.sold && i.id !== cur.id && colorKey(i) === 'yugioh' && String(i.fields?.number || '').toUpperCase().startsWith(s.prefix + '-'));
+    const others = items.filter(i => i.wishlist && !gone(i) && i.id !== cur.id && colorKey(i) === 'yugioh' && String(i.fields?.number || '').toUpperCase().startsWith(s.prefix + '-'));
     const singles = [cur, ...others].reduce((t, i) => t + (num(i.value) || 0), 0);
     $('#prod-title').textContent = s.name;
     $('#prod-body').innerHTML = `
@@ -231,7 +231,7 @@ const Where = (() => {
   async function addProduct() {
     const p = prodToAdd;
     if (!p) return;
-    if (items.some(i => i.wishlist && !i.sold && norm(i.title) === norm(p.title))) { toast('Already in your wishlist'); return; }
+    if (items.some(i => i.wishlist && !gone(i) && norm(i.title) === norm(p.title))) { toast('Already in your wishlist'); return; }
     const kind = { booster_pack: 'Booster pack', booster_box: 'Booster box / display', bundle: 'Bundle / ETB', deck: 'Precon deck', multiple_decks: 'Precon deck', box_set: 'Collection box / tin' }[p.cat] || 'Other sealed';
     const now = Date.now();
     const it = { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: p.title, quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',

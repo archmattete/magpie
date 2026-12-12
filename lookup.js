@@ -26,7 +26,7 @@ const Lookup = (() => {
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
     eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
-  let typeTimer = null, gbKey = null, gbBusy = false, readBox = '', extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
+  let edState = null, lastPhoto = '', typeTimer = null, gbKey = null, gbBusy = false, readBox = '', extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
 
   /* ---------- Utilità ---------- */
   async function getJSON(url, opts) {
@@ -140,7 +140,7 @@ const Lookup = (() => {
         data: { title: name, fields: { series: name, author: [...new Set(staff)].join(', '), year: m.startDate?.year || '' }, img: m.coverImage?.large, src: 'AniList', focus: 'f_issue' } };
     });
   }
-  const bookRow = (o, kind) => ({ row: { img: o.img, title: o.title, sub: [[o.authors, o.publisher, o.year].filter(Boolean).join(' · '), [o.lang, o.pages ? `${o.pages} pages` : '', o.isbn ? `ISBN ${o.isbn}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('<br>') }, data: bookData(o, kind) });
+  const bookRow = (o, kind) => ({ row: { img: o.img, title: o.title, sub: [[o.authors, o.publisher, o.year].filter(Boolean).join(' · '), [o.lang, o.pages ? `${o.pages} pages` : '', o.isbn ? `ISBN ${o.isbn}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('<br>') }, data: bookData(o, kind), book: o, kind });
   async function bookList(q) {
     gbBusy = false;
     let list = await googleBooks(q).catch(() => null);
@@ -375,6 +375,46 @@ const Lookup = (() => {
     renderPrints();
   }
 
+  /* ---------- Libri: quale edizione (e copertina) hai ---------- */
+  const mainTitle = t => norm(String(t || '').split(/[:.(]/)[0]).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const lastNames = a => norm(a).split(/[,&]/).map(x => x.trim().split(' ').pop()).filter(x => x && x.length > 1);
+  async function openEditions(r) {
+    const base = r.book, kind = r.kind, my = ++tok;
+    edState = { base, kind, list: null, sel: lastPhoto ? 'mine' : 0 };
+    renderEditions();
+    const t = mainTitle(base.title), au = lastNames(base.authors)[0] || '';
+    const same = o => sim(mainTitle(o.title), t) >= 0.8 && (!au || !o.authors || lastNames(o.authors).some(x => sim(x, au) >= 0.8));
+    const found = [base, ...results.filter(x => x.book && x.book !== base).map(x => x.book).filter(same)];
+    try {
+      const q = `intitle:${String(base.title).split(/[:(]/)[0].trim()}${au ? ` inauthor:${au}` : ''}`;
+      const { list } = await bookList(q);
+      found.push(...list.filter(same));
+    } catch { /* restano quelle già trovate */ }
+    if (my !== tok || edState?.base !== base) return;
+    const seen = new Set(), eds = [];
+    for (const o of found) {
+      const k = o.isbn || norm([o.publisher, o.year, o.title].join('|'));
+      if (seen.has(k)) continue;
+      seen.add(k); eds.push(o);
+    }
+    edState.list = [eds[0], ...eds.slice(1).sort((a, b) => !!b.img - !!a.img || Number(b.year || 0) - Number(a.year || 0))].slice(0, 24);
+    // una sola edizione e nessuna foto: niente da scegliere
+    if (edState.list.length === 1 && !lastPhoto) { const d = bookData(base, kind); edState = null; await fill(d); return; }
+    renderEditions();
+  }
+  function renderEditions() {
+    const s = edState, b = s.base;
+    const res = $('#lk-res');
+    const head = `<div class="lk-chosen">${b.img ? `<img src="${esc(b.img)}" alt="">` : placeholder(b.title)}<div><b>${esc(b.title)}</b><small>${esc([b.authors, s.list ? `${s.list.length} edition${s.list.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '))}</small></div><button type="button" class="btn sm" data-lk="back">‹ Other books</button></div>`;
+    if (!s.list) { res.innerHTML = readBox + head + '<p class="hint">Looking for other editions…</p>'; return; }
+    const tile = (k, img, t, sub, extra = '') => `<button type="button" class="lk-pt lk-ed${s.sel === k ? ' on' : ''}${k === 'mine' ? ' mine' : ''}" data-lked="${k}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : placeholder(t)}<b>${esc(t)}</b><small>${esc(sub)}</small>${extra}</button>`;
+    res.innerHTML = readBox + head + `<div class="lbl">Which cover do you have?</div>
+      <div class="lk-prints">${lastPhoto ? tile('mine', lastPhoto, '📷 My photo', 'the cover you shot', '<span class="p">exact</span>') : ''}
+      ${s.list.map((o, k) => tile(k, o.img, o.publisher || o.title, [o.year, o.lang !== 'Italian' && o.lang !== 'English' ? o.lang : '', o.isbn].filter(Boolean).join(' · '))).join('')}</div>
+      <button type="button" class="btn primary lk-use" data-lk="useed">✓ Use this ${s.sel === 'mine' ? 'photo' : 'edition'}</button>
+      <p class="hint">${s.sel === 'mine' ? 'Your photo becomes the cover; title, author and the rest come from the first edition: check them below.' : 'Fills publisher, year, ISBN and the cover of this edition.'}</p>`;
+  }
+
   /* ---------- Compilare la scheda ---------- */
   async function fill(d) {
     const f = form();
@@ -537,6 +577,12 @@ const Lookup = (() => {
     sm.width = 120; sm.height = Math.round(120 * shot.canvas.height / shot.canvas.width);
     sm.getContext('2d').drawImage(shot.canvas, 0, 0, sm.width, sm.height);
     const img = sm.toDataURL('image/jpeg', 0.8);
+    if (shot.mode === 'cover') {
+      const k = Math.min(1, 800 / Math.max(shot.canvas.width, shot.canvas.height)), big = document.createElement('canvas');
+      big.width = Math.round(shot.canvas.width * k); big.height = Math.round(shot.canvas.height * k);
+      big.getContext('2d').drawImage(shot.canvas, 0, 0, big.width, big.height);
+      lastPhoto = big.toDataURL('image/jpeg', 0.82);
+    }
     const card = shot.mode === 'card';
     const res = $('#lk-res');
     const first = PhotoID.firstTime(card ? 'eng' : 'ita+eng');
@@ -664,10 +710,22 @@ const Lookup = (() => {
     }
     if (ds.lk === 'undo') { undo(); return; }
     if (ds.lk === 'again') { render(); if (lastQ) run(true); return; }
-    if (ds.lk === 'back') { cardState = null; run(true); return; }
+    if (ds.lk === 'back') { const cardStateWasCard = !!cardState; cardState = null; edState = null; if (results.length && !cardStateWasCard) showResults({ list: results }); else run(true); return; }
+    if (ds.lked != null && edState) { edState.sel = ds.lked === 'mine' ? 'mine' : Number(ds.lked); renderEditions(); return; }
+    if (ds.lk === 'useed' && edState?.list) {
+      const s = edState;
+      edState = null;
+      if (s.sel === 'mine') {
+        const d = bookData(s.base, s.kind); d.img = '';
+        await fill(d);
+        pendingPhoto = lastPhoto; showPhoto(lastPhoto);
+      } else await fill(bookData(s.list[s.sel], s.kind));
+      return;
+    }
     if (ds.lkr != null) {
       const r = results[Number(ds.lkr)];
       if (r.cardPick) { openCard(r.cardPick); return; }
+      if (r.book) { openEditions(r); return; }
       b.classList.add('on');
       await fill(r.data);
       return;
@@ -691,7 +749,7 @@ const Lookup = (() => {
   return {
     // nuova scheda: mostra la ricerca; modifica: nascosta
     show(isNew) {
-      extra = null; filledFrom = ''; results = []; cardState = null; lastQ = ''; tok++;
+      extra = null; filledFrom = ''; results = []; cardState = null; edState = null; lastPhoto = ''; lastQ = ''; tok++;
       form().querySelectorAll('.lk-f').forEach(el => el.classList.remove('lk-f'));
       const box = $('#lookup');
       if (!isNew) { box.hidden = true; box.innerHTML = ''; return; }

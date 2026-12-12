@@ -14,7 +14,7 @@ const Wish = (() => {
 
   const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
   const eur = n => moneyText(n);
-  const isWish = i => i.wishlist && !i.sold;
+  const isWish = i => i.wishlist && !gone(i);
 
   /* ---------- Registro dei prezzi ---------- */
   function record() {

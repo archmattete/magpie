@@ -57,7 +57,7 @@ const Decks = (() => {
   let mine = null;   // Map nome → { c, qty, items }
   async function loadMine(force) {
     if (mine && !force) return mine;
-    const own = items.filter(i => i.type === 'carte' && colorKey(i) === 'magic' && !i.wishlist && !i.sold && CardImages.refOf(i)?.src === 'scryfall');
+    const own = items.filter(i => i.type === 'carte' && colorKey(i) === 'magic' && !i.wishlist && !gone(i) && CardImages.refOf(i)?.src === 'scryfall');
     const cacheKey = 'magicCards';
     const cached = JSON.parse(localStorage.getItem(cacheKey) || '{}');
     const fresh = Date.now() - (cached.at || 0) < 7 * 864e5;
@@ -225,7 +225,7 @@ const Decks = (() => {
     const mc = new Map(missCards.map(x => [nkey(x.name), x]));
     const inid = [...mine.values()].filter(o => o.c.name !== c.name && inIdentity(o.c, c.ci)).length;
     const syn = s => (s == null ? '' : `${s >= 0 ? '+' : '−'}${Math.abs(Math.round(s * 100))}%`);
-    const wished = n => items.some(i => i.wishlist && !i.sold && nkey(i.title) === nkey(n));
+    const wished = n => items.some(i => i.wishlist && !gone(i) && nkey(i.title) === nkey(n));
     body().innerHTML = `
       <div class="chero"><img src="${esc(c.art || c.big)}" alt=""><div class="ov"><b>${esc(front(c.name))}</b><span>${pips(c.ci)} Commander · ${e.decks.toLocaleString('en')} decks on EDHREC</span></div></div>
       ${e.tags.length ? `<div class="dh3">Themes players build around</div><div class="dtags">${e.tags.map(t => `<span>${esc(t.value)}<b>${t.count}</b></span>`).join('')}</div>` : ''}
@@ -812,7 +812,7 @@ const Decks = (() => {
       fields: { game: 'Magic', product: 'Single card', set: c.set || '', number: c.cn || '', language: 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
       imageUrl: c.big, imageExact: true, value: c.eur, sref: { set: c.setc, cn: c.cn, id: c.id } };
   }
-  const inWish = n => items.filter(i => i.wishlist && !i.sold && nkey(i.title) === nkey(n));
+  const inWish = n => items.filter(i => i.wishlist && !gone(i) && nkey(i.title) === nkey(n));
   async function wishCards(list) {
     const add = list.filter(c => !inWish(c.name).length && !owned(c.name)).map(wishItem);
     if (!add.length) { toast('Already in the wishlist'); return 0; }
