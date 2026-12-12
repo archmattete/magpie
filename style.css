@@ -804,3 +804,6 @@ dialog.bc-dlg[open] { display: flex; }
 .lk-st { color: var(--muted); } .lk-st.ok { color: #9ff0c9; } .lk-st.bad { color: #ffb4a8; }
 .lk-alt { color: var(--muted); font-size: .74rem; }
 .lk-fb { display: flex; gap: 8px; } .lk-fb .btn { flex: 1; font-size: .8rem; padding: 8px; }
+#ph-gal, #bc-gal { border-color: rgba(139,124,255,.6); background: rgba(139,124,255,.16); }
+.ph-acts .btn { width: 118px; font-size: .8rem; line-height: 1.2; padding: 9px 6px; }
+.bc-acts .btn { font-size: .84rem; }

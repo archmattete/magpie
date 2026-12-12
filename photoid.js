@@ -41,26 +41,29 @@ const PhotoID = (() => {
   }));
   // WebAssembly SIMD (quasi tutti i telefoni recenti): versione più veloce
   const simd = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } };
-  let onProgress = null;
-  function worker() {
-    return workerP || (workerP = (async () => {
+  let onProgress = null, langs = 'eng';
+  // carte: inglese; copertine: italiano + inglese (per gli accenti: Cecità, non Cecita)
+  function worker(want = 'eng') {
+    workerP = workerP || (async () => {
       const Tes = await loadLib();
-      return Tes.createWorker('eng', 1, {
+      langs = want;
+      return Tes.createWorker(want.split('+'), 1, {
         workerPath: abs(T + 'worker.min.js'),
         corePath: abs(T + (simd() ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js')),
         langPath: abs(T.replace(/\/$/, '')),
         gzip: true,
         logger: m => onProgress?.(m),
       });
-    })().catch(e => { workerP = null; throw e; }));
+    })().catch(e => { workerP = null; throw e; });
+    return workerP.then(async w => { if (langs !== want) { langs = want; await w.reinitialize(want.split('+'), 1); } return w; });
   }
   // prima volta: la lettura del testo va scaricata (≈ 7 MB), poi resta nel telefono
-  const firstTime = () => !localStorage.getItem('ocrReady');
+  const firstTime = (l = 'eng') => !l.split('+').every(x => localStorage.getItem('ocrReady:' + x));
 
-  async function ocr(canvas, psm, progress) {
+  async function ocr(canvas, psm, progress, lang = 'eng') {
     onProgress = progress || null;
-    const w = await worker();
-    localStorage.setItem('ocrReady', '1');
+    const w = await worker(lang);
+    lang.split('+').forEach(x => localStorage.setItem('ocrReady:' + x, '1'));
     await w.setParameters({ tessedit_pageseg_mode: String(psm), preserve_interword_spaces: '1' });
     const { data } = await w.recognize(canvas, {}, { text: true, blocks: true });
     const lines = [];
@@ -221,7 +224,7 @@ const PhotoID = (() => {
   }
 
   async function readCover(canvas, progress) {
-    const r = await ocr(scaled(canvas, 1400), 11, progress);
+    const r = await ocr(scaled(canvas, 1400), 11, progress, 'ita+eng');
     const ok = r.lines.map(l => ({ ...l, clean: cleanName(l.text, false) }))
       .filter(l => l.conf > 50 && l.clean.replace(/[^\p{L}]/gu, '').length >= 3);
     if (!ok.length) return { lines: [], dropped: [], query: '' };
@@ -231,7 +234,9 @@ const PhotoID = (() => {
     const big = ok.filter(l => l.h >= maxH * 0.25);
     const lines = big.filter(l => !isPhrase(l)).sort((a, b) => b.h - a.h).slice(0, 3).sort((a, b) => a.y - b.y || a.x - b.x);
     const dropped = big.filter(l => isPhrase(l)).slice(0, 2).map(l => l.clean);
-    return { lines: lines.map(l => l.clean), dropped, query: lines.map(l => l.clean).join(' ').slice(0, 120) };
+    // per la ricerca: le stesse righe dalla più grande alla più piccola (titolo o autore per primi)
+    const bySize = [...lines].sort((a, b) => b.h - a.h).map(l => l.clean);
+    return { lines: lines.map(l => l.clean), bySize, dropped, query: lines.map(l => l.clean).join(' ').slice(0, 120) };
   }
 
   /* ---------- Fotocamera con cornice ---------- */
@@ -243,7 +248,7 @@ const PhotoID = (() => {
       <div class="bc-wrap"><video id="ph-video" playsinline muted autoplay></video>
         <div class="ph-mask"><div class="ph-frame" id="ph-frame"><i class="ph-b n"><span>NAME</span></i><i class="ph-b i"><span>NUMBER · SET</span></i></div></div></div>
       <div class="bc-bar"><p id="ph-msg"></p>
-        <div class="ph-acts"><label class="btn" id="ph-gal">🖼️ Gallery<input type="file" accept="image/*" hidden></label><button type="button" class="ph-shut" id="ph-shut" aria-label="Take the photo"></button><button type="button" class="btn" id="ph-cancel">Cancel</button></div></div>
+        <div class="ph-acts"><label class="btn" id="ph-gal">🖼️ From gallery<input type="file" accept="image/*" hidden></label><button type="button" class="ph-shut" id="ph-shut" aria-label="Take the photo"></button><button type="button" class="btn" id="ph-cancel">Cancel</button></div></div>
     </dialog>`);
     return $('#dlg-ph');
   }
@@ -259,7 +264,7 @@ const PhotoID = (() => {
     const put = (el, r) => Object.assign(el.style, { left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${(r[2] - r[0]) * 100}%`, height: `${(r[3] - r[1]) * 100}%` });
     put(f.querySelector('.n'), B.name); put(f.querySelector('.i'), B.info);
     f.querySelector('.i span').textContent = game === 'yugioh' || game === 'onepiece' ? 'CARD CODE' : 'NUMBER · SET';
-    $('#ph-msg').textContent = mode === 'card' ? 'Fit the card in the frame and tap the button' : 'Fit the front cover in the frame and tap the button';
+    $('#ph-msg').textContent = mode === 'card' ? 'Fit the card in the frame and tap the button, or pick a photo from the gallery' : 'Fit the front cover in the frame and tap the button, or pick a photo from the gallery';
     $('#ph-mode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.phm === mode));
   }
   // la parte del video dentro la cornice (il video riempie lo schermo con object-fit: cover)
@@ -319,7 +324,7 @@ const PhotoID = (() => {
       await video.play().catch(() => {});
       const track = stream.getVideoTracks()[0];
       if (track?.getCapabilities?.().focusMode?.includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-      worker().catch(() => {});   // intanto prepara la lettura del testo
+      worker(mode === 'card' ? 'eng' : 'ita+eng').catch(() => {});   // intanto prepara la lettura del testo
     });
   }
 

@@ -52,13 +52,40 @@ const Barcode = (() => {
     };
   }
 
+  // codice a barre da una foto salvata: lettore del browser, poi ZXing sull'immagine intera (anche ruotata)
+  async function decodeFile(file) {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    if ('BarcodeDetector' in window) {
+      try { const r = await new BarcodeDetector({ formats: FORMATS }).detect(bmp); if (r[0]?.rawValue) return r[0].rawValue; } catch { /* si passa a ZXing */ }
+    }
+    const ZX = await loadZX();
+    const hints = new Map();
+    hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'CODE_39', 'ITF'].map(k => ZX.BarcodeFormat[k]));
+    hints.set(ZX.DecodeHintType.TRY_HARDER, true);
+    const reader = new ZX.MultiFormatReader();
+    reader.setHints(hints);
+    for (const max of [1400, 2400, 900]) {
+      for (const rot of [0, 90]) {
+        const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+        const c = document.createElement('canvas');
+        c.width = rot ? h : w; c.height = rot ? w : h;
+        const x = c.getContext('2d');
+        if (rot) { x.translate(h, 0); x.rotate(Math.PI / 2); }
+        x.drawImage(bmp, 0, 0, w, h);
+        try { return reader.decode(new ZX.BinaryBitmap(new ZX.HybridBinarizer(new ZX.HTMLCanvasElementLuminanceSource(c)))).getText(); } catch { /* prova la prossima */ }
+      }
+    }
+    return null;
+  }
+
   function dialog() {
     let d = $('#dlg-bc');
     if (d) return d;
     document.body.insertAdjacentHTML('beforeend', `<dialog id="dlg-bc" class="bc-dlg">
       <div class="bc-wrap"><video id="bc-video" playsinline muted autoplay></video><div class="bc-frame"><i></i></div></div>
       <div class="bc-bar"><p id="bc-msg">Point the camera at the barcode (ISBN, EAN, UPC)</p>
-        <div class="bc-acts"><button type="button" class="btn" id="bc-torch" hidden>🔦 Light</button><button type="button" class="btn" id="bc-cancel">Cancel</button></div></div>
+        <div class="bc-acts"><label class="btn" id="bc-gal">🖼️ From gallery<input type="file" accept="image/*" hidden></label><button type="button" class="btn" id="bc-torch" hidden>🔦 Light</button><button type="button" class="btn" id="bc-cancel">Cancel</button></div></div>
     </dialog>`);
     return $('#dlg-bc');
   }
@@ -77,6 +104,16 @@ const Barcode = (() => {
         resolve(code);
       };
       $('#bc-cancel').onclick = () => finish(null);
+      const inp = $('#bc-gal input');
+      inp.value = '';
+      inp.onchange = async () => {
+        const f = inp.files[0];
+        if (!f) return;
+        msg.textContent = 'Reading the barcode in the photo…';
+        const code = await decodeFile(f).catch(() => null);
+        if (code) { navigator.vibrate?.(60); finish(String(code).trim()); }
+        else msg.textContent = '⚠️ No barcode found in that photo: try a closer, sharper one, or use the camera';
+      };
       d.oncancel = e => { e.preventDefault(); finish(null); };
       d.showModal();
       msg.textContent = 'Point the camera at the barcode (ISBN, EAN, UPC)';

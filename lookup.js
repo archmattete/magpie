@@ -26,7 +26,7 @@ const Lookup = (() => {
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
     eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
-  let readBox = '', extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
+  let typeTimer = null, gbKey = null, gbBusy = false, readBox = '', extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
 
   /* ---------- Utilità ---------- */
   async function getJSON(url, opts) {
@@ -88,16 +88,39 @@ const Lookup = (() => {
     const digits = q.replace(/[-\s]/g, '');
     const query = /^(\d{9}[\dX]|\d{13})$/i.test(digits) ? `isbn:${digits}` : q;
     const params = { q: query, maxResults: '20', printType: 'books' };
-    let r = await fetch(`https://www.googleapis.com/books/v1/volumes?${new URLSearchParams(params)}`).catch(() => null);
-    // quota gratuita condivisa finita: prova con la chiave in Supabase (se c'è), poi Open Library
-    if ((!r || r.status === 429 || r.status === 403) && Sync.user()) r = await proxy('gbooks', 'volumes', params).catch(() => null);
+    const direct = () => fetch(`https://www.googleapis.com/books/v1/volumes?${new URLSearchParams(params)}`).catch(() => null);
+    const busy = r => !r || r.status === 429 || r.status === 403;
+    // senza chiave Google Books ha un limite giornaliero condiviso da tutti, quasi sempre finito:
+    // con l'account MAGPIE si usa la chiave salvata in Supabase (funzione "lookup"); se non c'è, si prova direttamente
+    let r = null;
+    if (Sync.user() && gbKey !== false) {
+      r = await proxy('gbooks', 'volumes', params).catch(e => { if (['nofn', 'nokey', 'forbidden'].includes(e.message)) gbKey = false; return null; });
+      if (r) gbKey = true;
+    }
+    if (!r || !r.ok) { r = await direct(); if (busy(r)) { await sleep(900); r = await direct(); } }
+    if (busy(r)) gbBusy = true;
     if (!r || !r.ok) return null;
     const j = await r.json();
     return (j.items || []).map(fromGoogle);
   }
+  async function olEdition(isbn) {
+    const e = await getJSON(`https://openlibrary.org/isbn/${isbn}.json`).catch(() => null);
+    if (!e?.title) return [];
+    const authors = (await Promise.all((e.authors || []).slice(0, 3).map(a => getJSON(`https://openlibrary.org${a.key}.json`).then(x => x?.name).catch(() => null)))).filter(Boolean);
+    const img = e.covers?.[0] > 0 ? `https://covers.openlibrary.org/b/id/${e.covers[0]}-M.jpg` : '';
+    return [{ title: [e.title, e.subtitle].filter(Boolean).join(': '), authors: authors.join(', '), publisher: (e.publishers || [])[0] || '', year: yearOf(e.publish_date),
+      lang: LANG[(e.languages?.[0]?.key || '').split('/').pop()] || '', pages: e.number_of_pages || '', isbn, img, big: img.replace('-M.jpg', '-L.jpg'), src: 'Open Library' }];
+  }
   async function openLibrary(q) {
     const digits = q.replace(/[-\s]/g, '');
     const isIsbn = /^(\d{9}[\dX]|\d{13})$/i.test(digits);
+    if (isIsbn) {
+      const l = await openLibrarySearch(q, digits, true);
+      return l.length ? l : olEdition(digits);
+    }
+    return openLibrarySearch(q, digits, false);
+  }
+  async function openLibrarySearch(q, digits, isIsbn) {
     const j = await getJSON(`https://openlibrary.org/search.json?${isIsbn ? `isbn=${digits}` : `q=${enc(q)}`}&limit=20&fields=key,title,author_name,first_publish_year,publisher,isbn,cover_i,language,number_of_pages_median`);
     return (j?.docs || []).map(d => {
       const isbn = isIsbn ? digits : (d.isbn || []).find(x => x.length === 13) || (d.isbn || [])[0] || '';
@@ -117,16 +140,25 @@ const Lookup = (() => {
         data: { title: name, fields: { series: name, author: [...new Set(staff)].join(', '), year: m.startDate?.year || '' }, img: m.coverImage?.large, src: 'AniList', focus: 'f_issue' } };
     });
   }
-  async function searchBooks(q, kind) {
+  const bookRow = (o, kind) => ({ row: { img: o.img, title: o.title, sub: [[o.authors, o.publisher, o.year].filter(Boolean).join(' · '), [o.lang, o.pages ? `${o.pages} pages` : '', o.isbn ? `ISBN ${o.isbn}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('<br>') }, data: bookData(o, kind) });
+  async function bookList(q) {
+    gbBusy = false;
     let list = await googleBooks(q).catch(() => null);
     let src = 'Google Books';
     if (!list || !list.length) { list = await openLibrary(q).catch(() => []) || []; src = 'Open Library'; }
-    const out = list.map(o => ({ row: { img: o.img, title: o.title, sub: [[o.authors, o.publisher, o.year].filter(Boolean).join(' · '), [o.lang, o.pages ? `${o.pages} pages` : '', o.isbn ? `ISBN ${o.isbn}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('<br>') }, data: bookData(o, kind) }));
+    return { list, src };
+  }
+  const busyNote = () => gbBusy ? (Sync.user() ? 'Google Books is busy (the free shared limit is used up): add your free Google Books key in Supabase to fix it.' : 'Google Books is busy right now: sign in to Sync to use your own key.') : '';
+  async function searchBooks(q, kind) {
+    const { list, src } = await bookList(q);
+    const out = list.map(o => bookRow(o, kind));
+    const digits = q.replace(/[-\s]/g, '');
+    if (!list.length && isISBN(digits)) return { list: [], note: `ISBN ${digits} isn't in ${gbBusy ? 'Open Library (and Google Books is busy)' : 'Google Books or Open Library'}: it's saved in the card. Type the title to find the book and pick your edition.` };
     if (kind === 'manga') {
       const an = await aniList(q);
       if (an.length) out.push({ head: 'Series · AniList' }, ...an);
     }
-    return { list: out, note: src === 'Open Library' && list.length ? 'From Open Library (Google Books is busy right now).' : '' };
+    return { list: out, note: src === 'Open Library' && list.length && gbBusy ? `From Open Library. ${busyNote()}` : '' };
   }
 
   /* ---------- Musica: MusicBrainz ---------- */
@@ -468,6 +500,25 @@ const Lookup = (() => {
     if (list[0] && sim(list[0].name, r.name) >= 0.8) return { pick: list[0], want: { set: r.set } };
     return { list };
   }
+  const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  async function searchCover(r, kind) {
+    const words = [...new Set(norm(r.lines.join(' ')).split(/[^a-z0-9]+/).filter(w => w.length >= 3))];
+    const score = o => {
+      const hay = norm([o.title, o.authors, o.publisher].join(' ')).split(/[^a-z0-9]+/).filter(Boolean);
+      return words.filter(w => hay.some(h => h === w || (w.length >= 5 && sim(h, w) >= 0.8))).length / Math.max(1, words.length);
+    };
+    const tries = [...new Set([r.lines.join(' '), ...r.bySize, r.bySize.slice(0, 2).join(' ')].map(t => t.trim()).filter(t => t.replace(/[^\p{L}]/gu, '').length >= 4))].slice(0, 5);
+    const seen = new Map();
+    let used = '';
+    for (const q of tries) {
+      const { list } = await bookList(q.toLowerCase());
+      for (const o of list) { const k = o.isbn || norm(o.title + o.authors); if (!seen.has(k)) seen.set(k, { o, s: score(o) }); }
+      if (!used && list.length) used = q;
+      if ([...seen.values()].some(x => x.s >= 0.5) && seen.size >= 3) break;
+    }
+    const ranked = [...seen.values()].filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 20);
+    return { used: used || tries[0] || '', list: ranked.map(x => bookRow(x.o, kind)), note: busyNote() };
+  }
   const chip = (t, x) => t ? `<span${x ? ' class="x"' : ''}>${esc(t)}</span>` : '';
   const readHTML = (img, title, chips, foot) =>
     `<div class="lk-read"><img src="${img}" alt=""><div class="r"><b class="h">${title}</b>${chips ? `<div class="lk-chips">${chips}</div>` : ''}<!--st-->${foot}</div></div>`;
@@ -488,8 +539,8 @@ const Lookup = (() => {
     const img = sm.toDataURL('image/jpeg', 0.8);
     const card = shot.mode === 'card';
     const res = $('#lk-res');
-    const first = PhotoID.firstTime();
-    res.innerHTML = readHTML(img, card ? 'Reading the card…' : 'Reading the cover…', '', `<div class="lk-st" id="lk-prog">${first ? 'Downloading the text reader (about 7 MB, only the first time)…' : 'Reading the text…'}</div>`);
+    const first = PhotoID.firstTime(card ? 'eng' : 'ita+eng');
+    res.innerHTML = readHTML(img, card ? 'Reading the card…' : 'Reading the cover…', '', `<div class="lk-st" id="lk-prog">${first ? `Downloading the text reader (about ${card ? 7 : 9} MB, only the first time)…` : 'Reading the text…'}</div>`);
     const progress = m => {
       const el = $('#lk-prog');
       if (!el || my !== tok) return;
@@ -528,8 +579,13 @@ const Lookup = (() => {
       return;
     }
     readBox = readHTML(img, 'Read on the cover', r.lines.map(x => chip(x)).join('') + r.dropped.map(x => chip(x, true)).join(''), altLinks());
-    $('#lk-q').value = r.query.toLowerCase();
-    run();
+    res.innerHTML = readBox.replace('<!--st-->', '<div class="lk-st">Looking for the book…</div>');
+    let out;
+    try { out = await searchCover(r, type()); } catch { out = { list: [], used: r.query }; }
+    if (my !== tok) return;
+    lastQ = out.used.toLowerCase(); $('#lk-q').value = lastQ;
+    readBox = readBox.replace('<!--st-->', out.list.length ? '<div class="lk-st">Best matches first: pick your book</div>' : '<div class="lk-st bad">No book matches this text. Try ▦ the barcode, or type the title above.</div>');
+    showResults(out, [out.note]);
   }
 
   /* ---------- Il riquadro di ricerca ---------- */
@@ -546,13 +602,15 @@ const Lookup = (() => {
       <div class="lk-src">${src}</div>
       <div class="lk-res" id="lk-res"></div>`;
     const q = $('#lk-q');
-    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); readBox = ''; run(); } });
-    let timer = null;
-    q.addEventListener('input', () => { readBox = ''; clearTimeout(timer); timer = setTimeout(() => { if (q.value.trim().length >= 3) run(); }, 600); });
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); readBox = ''; clearTimeout(typeTimer); run(); } });
+    q.addEventListener('input', () => { readBox = ''; clearTimeout(typeTimer); typeTimer = setTimeout(() => { if (q.value.trim().length >= 3) run(); }, 600); });
   }
-  async function run() {
+  let lastRun = { q: '', t: 0 };
+  async function run(force) {
     const q = $('#lk-q')?.value.trim();
     if (!q || q.length < 2) return;
+    if (!force && q === lastRun.q && type() === lastRun.type && Date.now() - lastRun.t < 1500) return;
+    lastRun = { q, type: type(), t: Date.now() };
     lastQ = q;
     const t = type(), my = ++tok;
     cardState = null;
@@ -587,8 +645,8 @@ const Lookup = (() => {
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;
-    if (ds.lkgame) { game = ds.lkgame; const g = GAMES.find(x => x[1] === game); const sel = form().elements.f_game; if (sel) sel.value = g[0]; render(); if (lastQ) run(); return; }
-    if (ds.lk === 'go') { readBox = ''; run(); return; }
+    if (ds.lkgame) { game = ds.lkgame; const g = GAMES.find(x => x[1] === game); const sel = form().elements.f_game; if (sel) sel.value = g[0]; render(); if (lastQ) run(true); return; }
+    if (ds.lk === 'go') { readBox = ''; clearTimeout(typeTimer); run(); return; }
     if (ds.lk === 'photo') { fromPhoto(); return; }
     if (ds.lk === 'typeit') { readBox = ''; $('#lk-res').innerHTML = ''; $('#lk-q').value = ''; $('#lk-q').focus(); return; }
     if (ds.lk === 'scan') {
@@ -605,8 +663,8 @@ const Lookup = (() => {
       return;
     }
     if (ds.lk === 'undo') { undo(); return; }
-    if (ds.lk === 'again') { render(); if (lastQ) run(); return; }
-    if (ds.lk === 'back') { cardState = null; run(); return; }
+    if (ds.lk === 'again') { render(); if (lastQ) run(true); return; }
+    if (ds.lk === 'back') { cardState = null; run(true); return; }
     if (ds.lkr != null) {
       const r = results[Number(ds.lkr)];
       if (r.cardPick) { openCard(r.cardPick); return; }
