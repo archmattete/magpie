@@ -17,16 +17,16 @@ const Lookup = (() => {
   const type = () => form().type.value;
   const GAMES = [['Magic', 'magic', 'Scryfall'], ['Pokémon', 'pokemon', 'TCGdex'], ['Yu-Gi-Oh!', 'yugioh', 'YGOPRODeck'], ['One Piece', 'onepiece', 'OPTCG']];
   const SRC = {
-    libri: '<b>Google Books</b> + <b>Open Library</b> · name, author or ISBN',
-    fumetti: '<b>Google Books</b> + <b>Open Library</b> · series, title or ISBN',
-    manga: '<b>Google Books</b> (volumes) + <b>AniList</b> (series) · name or ISBN',
+    libri: '<b>Google Books</b> + <b>Open Library</b> · 📷 cover, ▦ barcode, name, author or ISBN',
+    fumetti: '<b>Google Books</b> + <b>Open Library</b> · 📷 cover, ▦ barcode, series, title or ISBN',
+    manga: '<b>Google Books</b> (volumes) + <b>AniList</b> (series) · 📷 cover, ▦ barcode, name or ISBN',
     musica: '<b>MusicBrainz</b> · covers from <b>Cover Art Archive</b> · album, artist or barcode',
     film: '<b>TMDB</b> · movie title',
     giochi: '<b>BoardGameGeek</b> · game name',
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
     eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
-  let extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
+  let readBox = '', extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
 
   /* ---------- Utilità ---------- */
   async function getJSON(url, opts) {
@@ -221,7 +221,7 @@ const Lookup = (() => {
         return (j?.data || []).filter(c => (c.games || []).includes('paper') && c.layout !== 'art_series' && !['token', 'memorabilia', 'minigame'].includes(c.set_type)).map(c => {
           const im = c.image_uris || c.card_faces?.[0]?.image_uris || {};
           const fin = c.finishes || ['nonfoil'];
-          return { img: im.small, big: im.normal, set: { code: c.set, name: c.set_name }, label: `${c.set.toUpperCase()} #${c.collector_number}`, var: VARIANT(c) || rarityCap(c.rarity),
+          return { key: `${c.set}:${c.collector_number}`, img: im.small, big: im.normal, set: { code: c.set, name: c.set_name }, label: `${c.set.toUpperCase()} #${c.collector_number}`, var: VARIANT(c) || rarityCap(c.rarity),
             has: { Normal: fin.includes('nonfoil'), Foil: fin.includes('foil') || fin.includes('etched') },
             price: { Normal: Number(c.prices?.eur) || null, Foil: Number(c.prices?.eur_foil) || Number(c.prices?.eur_etched) || null }, cur: '€',
             fill: fin => ({ title: name, fields: { game: 'Magic', product: 'Single card', set: c.set_name, number: c.collector_number, rarity: rarityCap(c.rarity), finish: fin === 'Foil' ? 'Foil / Holo' : 'Normal', language: 'EN' },
@@ -255,7 +255,7 @@ const Lookup = (() => {
           const cm = d?.pricing?.cardmarket || {};
           const v = d?.variants || {};
           const num = /^\d+$/.test(c.localId) && off ? `${c.localId}/${off}` : c.localId;
-          out.push({ img: c.image ? c.image + '/low.webp' : '', big: c.image ? c.image + '/high.webp' : '', set: { name: set.name }, label: `${set.name} · ${num}`, var: d?.rarity || '',
+          out.push({ key: c.id, img: c.image ? c.image + '/low.webp' : '', big: c.image ? c.image + '/high.webp' : '', set: { name: set.name }, label: `${set.name} · ${num}`, var: d?.rarity || '',
             has: d ? { Normal: v.normal !== false, Holo: !!v.holo, Reverse: !!v.reverse } : { Normal: true, Holo: true, Reverse: true },
             price: { Normal: Number(cm.trend) || Number(cm['trend-holo']) || null, Holo: Number(cm['trend-holo']) || Number(cm.trend) || null, Reverse: Number(cm['trend-holo']) || null }, cur: '€',
             fill: fin => ({ title: name, fields: { game: 'Pokémon', product: 'Single card', set: set.name, number: num, rarity: d?.rarity || '', finish: { Normal: 'Normal', Holo: 'Foil / Holo', Reverse: 'Reverse holo' }[fin], language: 'EN' },
@@ -273,7 +273,7 @@ const Lookup = (() => {
       },
       async prints(name, pick) {
         const c = pick.card;
-        return (c.card_sets || []).map(s => ({ img: c.card_images?.[0]?.image_url_small, set: { name: s.set_name }, label: s.set_code, var: s.set_rarity,
+        return (c.card_sets || []).map(s => ({ key: s.set_code, img: c.card_images?.[0]?.image_url_small, set: { name: s.set_name }, label: s.set_code, var: s.set_rarity,
           has: { '1st Edition': true, Unlimited: true }, price: { '1st Edition': Number(s.set_price) || null, Unlimited: Number(s.set_price) || null }, cur: '$',
           fill: fin => ({ title: name, fields: { game: 'Yu-Gi-Oh!', product: 'Single card', set: s.set_name, number: s.set_code, rarity: s.set_rarity, edition: fin, language: 'EN' },
             img: c.card_images?.[0]?.image_url, extra: {} }) }));
@@ -290,7 +290,7 @@ const Lookup = (() => {
         return [...by.values()].slice(0, 20).map(x => ({ ...x, sub: `One Piece · ${x.list.length} print${x.list.length === 1 ? '' : 's'}` }));
       },
       async prints(name, pick) {
-        return pick.list.map(c => ({ img: c.card_image, set: { name: c.set_name }, label: c.card_image_id || c.card_set_id, var: [c.rarity, /_p\d/.test(c.card_image_id || '') ? 'Alt art' : ''].filter(Boolean).join(' · '),
+        return pick.list.map(c => ({ key: c.card_set_id, img: c.card_image, set: { name: c.set_name }, label: c.card_image_id || c.card_set_id, var: [c.rarity, /_p\d/.test(c.card_image_id || '') ? 'Alt art' : ''].filter(Boolean).join(' · '),
           has: { '': true }, price: { '': Number(c.market_price) || null }, cur: '$',
           fill: () => ({ title: name, fields: { game: 'One Piece', product: 'Single card', set: c.set_name, number: c.card_set_id, rarity: c.rarity, language: 'EN' }, img: c.card_image, extra: {} }) }));
       },
@@ -304,9 +304,9 @@ const Lookup = (() => {
     const s = cardState, src = CARD[game];
     const fins = src.finishes;
     const res = $('#lk-res');
-    if (!s.prints) { res.innerHTML = `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>Looking for prints…</small></div></div>`; return; }
+    if (!s.prints) { res.innerHTML = readBox + `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>Looking for prints…</small></div></div>`; return; }
     const shown = s.prints;
-    res.innerHTML = `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>${esc(String(s.pick.sub || '').replace(/ · \d+ prints?$/, ''))} · ${shown.length} print${shown.length === 1 ? '' : 's'}</small></div><button type="button" class="btn sm" data-lk="back">‹ Other cards</button></div>
+    res.innerHTML = readBox + `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>${esc(String(s.pick.sub || '').replace(/ · \d+ prints?$/, ''))} · ${shown.length} print${shown.length === 1 ? '' : 's'}</small></div><button type="button" class="btn sm" data-lk="back">‹ Other cards</button></div>
       <div class="lbl">Which print do you have?</div>
       ${fins.length ? `<div class="seg full">${fins.map(f => `<button type="button" class="${s.fin === f ? 'on' : ''}" data-lkfin="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : ''}
       <div class="lk-prints">${shown.map((p, k) => {
@@ -318,8 +318,8 @@ const Lookup = (() => {
       ${shown.length ? `<button type="button" class="btn primary lk-use" data-lk="use"${s.sel == null ? ' disabled' : ''}>Use this print</button>` : ''}
       <p class="hint">Fills game, set, number, rarity, ${fins.length ? 'finish, ' : ''}image and today's price.</p>`;
   }
-  async function openCard(pick) {
-    cardState = { pick, prints: null, fin: CARD[game].finishes[0] || '', sel: null };
+  async function openCard(pick, want) {
+    cardState = { pick, prints: null, fin: CARD[game].finishes[0] || '', sel: null, lang: want?.lang || '' };
     renderPrints();
     try { cardState.prints = await CARD[game].prints(pick.name, pick); }
     catch (e) { $('#lk-res').innerHTML = `<p class="hint">⚠️ ${esc(errText(e, 'Cards'))}</p>`; return; }
@@ -328,6 +328,18 @@ const Lookup = (() => {
     // la finitura più comune tra le stampe (es. le carte "ex" esistono solo holo)
     const fins = CARD[game].finishes;
     if (fins.length) cardState.fin = [...fins].sort((a, b) => cardState.prints.filter(p => p.has[b] !== false).length - cardState.prints.filter(p => p.has[a] !== false).length)[0];
+    // dalla foto: la stampa letta (numero e set) va per prima, già scelta
+    if (want) {
+      const P = cardState.prints;
+      let k = want.key ? P.findIndex(p => String(p.key).toLowerCase() === String(want.key).toLowerCase()) : -1;
+      if (k < 0 && want.set) k = P.findIndex(p => String(p.set.code || p.key || '').toLowerCase().startsWith(want.set.toLowerCase()));
+      if (k >= 0) {
+        P.unshift(...P.splice(k, 1)); cardState.sel = 0;
+        // dalla foto non si vede se è foil: si parte da Normal, se esiste per questa stampa
+        cardState.fin = fins.find(f => P[0].has[f] !== false) || cardState.fin;
+        readBox = readBox.replace('<!--st-->', `<div class="lk-st ok">✓ ${want.key ? 'Found this exact print' : 'Set found: check the print'}</div>`);
+      } else readBox = readBox.replace('<!--st-->', '<div class="lk-st">Name found: pick your print</div>');
+    }
     renderPrints();
   }
 
@@ -382,6 +394,144 @@ const Lookup = (() => {
     return t.replace(/\s*[\[(][^\])]*[\])]/g, ' ').replace(/\b(DVD|Blu-?ray|4K|Ultra HD|UHD|Digital|Widescreen|Board Game|Card Game|Game)\b.*$/i, '').replace(/[\s,:\-–]+$/, '').trim() || t;
   }
 
+  /* ---------- 📷 Da una foto: carta o copertina ---------- */
+  const PHOTO_TYPES = ['carte', 'libri', 'fumetti', 'manga'];
+  // somiglianza tra due nomi (0…1), per perdonare gli errori di lettura
+  function sim(a, b) {
+    a = String(a || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); b = String(b || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    if (!a || !b) return 0;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return 1 - prev[b.length] / Math.max(a.length, b.length);
+  }
+  // un nome letto con qualche errore: prima intero, poi le parole più lunghe
+  async function namesLike(q) {
+    const words = q.split(' ').filter(w => w.length >= 4).sort((a, b) => b.length - a.length);
+    for (const t of [q, ...words.slice(0, 2)]) {
+      if (!t || t.length < 3) continue;
+      const l = await CARD[game].names(t).catch(() => []);
+      if (l?.length) return l.sort((a, b) => sim(b.name, q) - sim(a.name, q));
+    }
+    return [];
+  }
+  const exactPick = async name => (await CARD[game].names(name).catch(() => [])).find(n => n.name.toLowerCase() === name.toLowerCase());
+  const scryPick = c => { const im = c.image_uris || c.card_faces?.[0]?.image_uris || {}; return { name: c.name, img: im.small, sub: `Magic · ${(c.type_line || '').split(' // ')[0]}` }; };
+  // dai dati letti alla carta (e alla stampa) giusta
+  async function cardFromRead(r) {
+    if (game === 'magic' && r.set && r.number) {
+      const c = await getJSON(`https://api.scryfall.com/cards/${enc(r.set.toLowerCase())}/${enc(r.number)}`).catch(() => null);
+      if (c && (!r.name || r.nameConf < 75 || sim(c.name.split(' // ')[0], r.name) > 0.35)) return { pick: scryPick(c), want: { key: `${c.set}:${c.collector_number}` } };
+    }
+    if (game === 'pokemon' && r.number && r.total) {
+      const total = Number(String(r.total).replace(/\D/g, ''));
+      const sets = (await tcgSets()).filter(s => s.cardCount?.official === total && !/^(A\d|P-A|B\d)/.test(s.id)).slice(-10);
+      const found = [];
+      await Promise.all(sets.map(async s => {
+        for (const n of [...new Set([r.number, String(Number(r.number) || r.number)])]) {
+          const c = await getJSON(`https://api.tcgdex.net/v2/en/sets/${enc(s.id)}/${enc(n)}`).catch(() => null);
+          if (c?.name) { found.push(c); break; }
+        }
+      }));
+      found.sort((a, b) => sim(b.name, r.name) - sim(a.name, r.name));
+      const best = found[0];
+      if (best && sim(best.name, r.name) >= 0.45) {
+        const pick = await exactPick(best.name);
+        if (pick) return { pick, want: { key: best.id } };
+      }
+      // nome non letto: le carte con quel numero diventano la lista da cui scegliere
+      if (found.length && (!r.name || r.name.length < 3)) {
+        const list = (await Promise.all([...new Set(found.map(c => c.name))].slice(0, 6).map(exactPick))).filter(Boolean);
+        if (list.length) return { list };
+      }
+    }
+    if (game === 'yugioh' && r.code) {
+      const info = await getJSON(`https://db.ygoprodeck.com/api/v7/cardsetsinfo.php?setcode=${enc(r.code)}`).catch(() => null);
+      const pick = info?.name && await exactPick(info.name);
+      if (pick) return { pick, want: { key: r.code } };
+    }
+    if (game === 'onepiece' && r.code) {
+      const l = await getJSON(`https://optcgapi.com/api/sets/card/${enc(r.code)}/`).catch(() => null) || await getJSON(`https://optcgapi.com/api/decks/card/${enc(r.code)}/`).catch(() => null);
+      const name = Array.isArray(l) && String(l[0]?.card_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+      const pick = name && await exactPick(name);
+      if (pick) return { pick, want: { key: r.code } };
+    }
+    if (!r.name || r.name.length < 3) return {};
+    if (game === 'magic') {
+      const c = await getJSON(`https://api.scryfall.com/cards/named?fuzzy=${enc(r.name)}`).catch(() => null);
+      if (c) return { pick: scryPick(c), want: { set: r.set } };
+    }
+    const list = await namesLike(r.name);
+    if (list[0] && sim(list[0].name, r.name) >= 0.8) return { pick: list[0], want: { set: r.set } };
+    return { list };
+  }
+  const chip = (t, x) => t ? `<span${x ? ' class="x"' : ''}>${esc(t)}</span>` : '';
+  const readHTML = (img, title, chips, foot) =>
+    `<div class="lk-read"><img src="${img}" alt=""><div class="r"><b class="h">${title}</b>${chips ? `<div class="lk-chips">${chips}</div>` : ''}<!--st-->${foot}</div></div>`;
+  const altLinks = () => `<div class="lk-alt">Not right? <button type="button" class="linkb" data-lk="photo">📷 Retake</button>${type() !== 'carte' ? ' · <button type="button" class="linkb" data-lk="scan">▦ Barcode</button>' : ''} · or edit the search above</div>`;
+  async function fromPhoto() {
+    const t0 = type();
+    const shot = await PhotoID.capture(t0 === 'carte' ? 'card' : 'cover', game);
+    if (!shot) return;
+    // nella fotocamera hai cambiato tra carta e copertina: cambia anche la collezione
+    if (shot.mode === 'card' && t0 !== 'carte') { form().type.value = 'carte'; form().type.dispatchEvent(new Event('change')); }
+    if (shot.mode === 'cover' && t0 === 'carte') { form().type.value = 'libri'; form().type.dispatchEvent(new Event('change')); }
+    render();
+    const my = ++tok;
+    results = []; cardState = null; readBox = '';
+    const sm = document.createElement('canvas');
+    sm.width = 120; sm.height = Math.round(120 * shot.canvas.height / shot.canvas.width);
+    sm.getContext('2d').drawImage(shot.canvas, 0, 0, sm.width, sm.height);
+    const img = sm.toDataURL('image/jpeg', 0.8);
+    const card = shot.mode === 'card';
+    const res = $('#lk-res');
+    const first = PhotoID.firstTime();
+    res.innerHTML = readHTML(img, card ? 'Reading the card…' : 'Reading the cover…', '', `<div class="lk-st" id="lk-prog">${first ? 'Downloading the text reader (about 7 MB, only the first time)…' : 'Reading the text…'}</div>`);
+    const progress = m => {
+      const el = $('#lk-prog');
+      if (!el || my !== tok) return;
+      if (/loading/.test(m.status) && first) el.textContent = `Downloading the text reader… ${Math.round((m.progress || 0) * 100)}%`;
+      else if (/recognizing/.test(m.status)) el.textContent = 'Reading the text…';
+    };
+    let r;
+    try { r = card ? await PhotoID.readCard(shot.canvas, game, shot.framed, progress) : await PhotoID.readCover(shot.canvas, progress); }
+    catch (e) { if (my === tok) res.innerHTML = `<p class="hint">⚠️ ${esc(e.message || 'The text could not be read.')}</p>`; return; }
+    if (my !== tok) return;
+    if (card) {
+      const num = r.code || [r.number, r.total].filter(Boolean).join('/');
+      if (!r.name && !num) {
+        res.innerHTML = readHTML(img, 'Read on the card', '', `<div class="lk-st bad">⚠️ No text found. Fit the card in the frame, with good light and no reflections.</div>${altLinks()}`);
+        return;
+      }
+      readBox = readHTML(img, 'Read on the card', [chip(r.name), chip(num && `# ${num}`), chip(!r.code && r.set), chip(r.lang)].join(''), altLinks());
+      res.innerHTML = readBox.replace('<!--st-->', '<div class="lk-st">Looking for the card…</div>');
+      let found;
+      try { found = await cardFromRead(r); } catch { found = {}; }
+      if (my !== tok) return;
+      if (found.pick) {
+        lastQ = found.pick.name; $('#lk-q').value = lastQ;
+        openCard(found.pick, { ...found.want, lang: r.lang });
+        return;
+      }
+      lastQ = r.name || ''; $('#lk-q').value = lastQ;
+      readBox = readBox.replace('<!--st-->', `<div class="lk-st">${found.list?.length ? 'Not sure about the name: pick the card' : 'No card with this name: fix the spelling above'}</div>`);
+      showResults({ list: (found.list || []).map(n => ({ row: { img: n.img, title: n.name, sub: n.sub }, cardPick: n })) });
+      return;
+    }
+    // copertina
+    if (!r.query || r.query.replace(/[^\p{L}]/gu, '').length < 3) {
+      res.innerHTML = readHTML(img, 'Read on the cover', r.dropped.map(x => chip(x, true)).join(''), `<div class="lk-st bad">⚠️ Not enough text on this cover (only artwork or a stylised logo).</div>
+        <div class="lk-fb"><button type="button" class="btn" data-lk="scan">▦ Scan the barcode</button><button type="button" class="btn" data-lk="typeit">⌨️ Type the title</button></div>`);
+      return;
+    }
+    readBox = readHTML(img, 'Read on the cover', r.lines.map(x => chip(x)).join('') + r.dropped.map(x => chip(x, true)).join(''), altLinks());
+    $('#lk-q').value = r.query.toLowerCase();
+    run();
+  }
+
   /* ---------- Il riquadro di ricerca ---------- */
   function render() {
     const t = type();
@@ -389,16 +539,16 @@ const Lookup = (() => {
     box.hidden = false;
     if (t === 'carte') { const g = GAMES.find(x => x[0] === form().elements.f_game?.value); if (g) game = g[1]; }
     const gameRow = t === 'carte' ? `<div class="lk-games">${GAMES.map(([l, k]) => `<button type="button" class="${game === k ? 'on' : ''}" data-lkgame="${k}">${esc(l)}</button>`).join('')}</div>` : '';
-    const src = t === 'carte' ? `${esc(GAMES.find(x => x[1] === game)[0])} → <b>${GAMES.find(x => x[1] === game)[2]}</b> · card name` : SRC[t] || '';
+    const src = t === 'carte' ? `${esc(GAMES.find(x => x[1] === game)[0])} → <b>${GAMES.find(x => x[1] === game)[2]}</b> · 📷 photo or card name` : SRC[t] || '';
     box.innerHTML = `<div class="lk-head">🔎 Search online <span>${TYPES[t].icon} ${esc(TYPES[t].label)}</span></div>
       ${gameRow}
-      <div class="lk-row"><input type="search" id="lk-q" placeholder="${t === 'carte' ? 'Card name…' : t === 'musica' ? 'Album, artist or barcode…' : ['libri', 'fumetti', 'manga'].includes(t) ? 'Title, author or ISBN…' : 'Name…'}" autocomplete="off" enterkeyhint="search" value="${esc(lastQ)}">${t !== 'carte' ? '<button type="button" class="btn bcb" data-lk="scan" aria-label="Scan a barcode" title="Scan a barcode">▦</button>' : ''}<button type="button" class="btn" data-lk="go">Search</button></div>
+      <div class="lk-row"><input type="search" id="lk-q" placeholder="${t === 'carte' ? 'Card name…' : t === 'musica' ? 'Album, artist or barcode…' : ['libri', 'fumetti', 'manga'].includes(t) ? 'Title, author or ISBN…' : 'Name…'}" autocomplete="off" enterkeyhint="search" value="${esc(lastQ)}">${PHOTO_TYPES.includes(t) ? '<button type="button" class="btn bcb" data-lk="photo" aria-label="Recognise from a photo" title="Recognise from a photo">📷</button>' : ''}${t !== 'carte' ? '<button type="button" class="btn bcb" data-lk="scan" aria-label="Scan a barcode" title="Scan a barcode">▦</button>' : ''}<button type="button" class="btn" data-lk="go">Search</button></div>
       <div class="lk-src">${src}</div>
       <div class="lk-res" id="lk-res"></div>`;
     const q = $('#lk-q');
-    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); readBox = ''; run(); } });
     let timer = null;
-    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { if (q.value.trim().length >= 3) run(); }, 600); });
+    q.addEventListener('input', () => { readBox = ''; clearTimeout(timer); timer = setTimeout(() => { if (q.value.trim().length >= 3) run(); }, 600); });
   }
   async function run() {
     const q = $('#lk-q')?.value.trim();
@@ -425,7 +575,11 @@ const Lookup = (() => {
     } catch (e) { if (my === tok) res.innerHTML = `<p class="hint">⚠️ ${esc(errText(e, what))}</p>`; return; }
     if (my !== tok) return;
     results = out.list;
-    res.innerHTML = [codeNote, out.note].filter(Boolean).map(n => `<p class="hint">${esc(n)}</p>`).join('') + (results.map((r, k) => r.head ? `<div class="lbl">${esc(r.head)}</div>` :
+    showResults(out, [codeNote, out.note]);
+  }
+  function showResults(out, notes = []) {
+    results = out.list;
+    $('#lk-res').innerHTML = readBox + notes.filter(Boolean).map(n => `<p class="hint">${esc(n)}</p>`).join('') + (results.map((r, k) => r.head ? `<div class="lbl">${esc(r.head)}</div>` :
       `<button type="button" class="lk-rrow" data-lkr="${k}">${thumb(r.row.img, r.row.title, r.row.sq)}<span class="t"><b>${esc(r.row.title)}</b><small>${r.row.sub || ''}</small></span><span class="go">›</span></button>`).join('')
       || '<p class="hint">Nothing found. Try other words, or fill the card by hand.</p>');
   }
@@ -434,10 +588,13 @@ const Lookup = (() => {
     if (!b) return;
     const ds = b.dataset;
     if (ds.lkgame) { game = ds.lkgame; const g = GAMES.find(x => x[1] === game); const sel = form().elements.f_game; if (sel) sel.value = g[0]; render(); if (lastQ) run(); return; }
-    if (ds.lk === 'go') { run(); return; }
+    if (ds.lk === 'go') { readBox = ''; run(); return; }
+    if (ds.lk === 'photo') { fromPhoto(); return; }
+    if (ds.lk === 'typeit') { readBox = ''; $('#lk-res').innerHTML = ''; $('#lk-q').value = ''; $('#lk-q').focus(); return; }
     if (ds.lk === 'scan') {
       const code = await Barcode.scan();
       if (!code) return;
+      readBox = '';
       const digits = code.replace(/[\s-]/g, '');
       // un ISBN porta ai libri (se non sei già in fumetti o manga)
       if (isISBN(digits) && !['libri', 'fumetti', 'manga'].includes(type())) { form().type.value = 'libri'; form().type.dispatchEvent(new Event('change')); }
@@ -467,6 +624,7 @@ const Lookup = (() => {
     if (ds.lk === 'use' && cardState?.sel != null) {
       const p = cardState.prints[cardState.sel];
       const d = p.fill(cardState.fin);
+      if (cardState.lang) d.fields = { ...d.fields, language: cardState.lang === 'JA' ? 'JP' : cardState.lang };
       const price = p.cur === '€' ? p.price[cardState.fin] : null;
       await fill({ ...d, value: price ?? undefined, src: GAMES.find(x => x[1] === game)[2] });
     }
