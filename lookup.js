@@ -366,6 +366,22 @@ const Lookup = (() => {
     render();
   }
 
+  /* ---------- Codici a barre ---------- */
+  const isISBN = d => /^97[89]\d{10}$/.test(d) || /^\d{9}[\dX]$/i.test(d);
+  // il codice letto va nel campo ISBN / Barcode della collezione
+  function setCode(digits) {
+    const f = TYPES[type()].fields.find(x => x.code);
+    const el = f && form().elements[`f_${f.key}`];
+    if (el && !el.value) { el.value = digits; el.classList.add('lk-f'); }
+  }
+  // nome del prodotto da un codice EAN/UPC (database gratuito UPCitemdb, poche ricerche al giorno)
+  async function upcTitle(code) {
+    const j = await getJSON(`https://api.upcitemdb.com/prod/trial/lookup?upc=${code}`).catch(() => null);
+    const t = j?.items?.[0]?.title;
+    if (!t) return null;
+    return t.replace(/\s*[\[(][^\])]*[\])]/g, ' ').replace(/\b(DVD|Blu-?ray|4K|Ultra HD|UHD|Digital|Widescreen|Board Game|Card Game|Game)\b.*$/i, '').replace(/[\s,:\-–]+$/, '').trim() || t;
+  }
+
   /* ---------- Il riquadro di ricerca ---------- */
   function render() {
     const t = type();
@@ -376,7 +392,7 @@ const Lookup = (() => {
     const src = t === 'carte' ? `${esc(GAMES.find(x => x[1] === game)[0])} → <b>${GAMES.find(x => x[1] === game)[2]}</b> · card name` : SRC[t] || '';
     box.innerHTML = `<div class="lk-head">🔎 Search online <span>${TYPES[t].icon} ${esc(TYPES[t].label)}</span></div>
       ${gameRow}
-      <div class="lk-row"><input type="search" id="lk-q" placeholder="${t === 'carte' ? 'Card name…' : t === 'musica' ? 'Album, artist or barcode…' : ['libri', 'fumetti', 'manga'].includes(t) ? 'Title, author or ISBN…' : 'Name…'}" autocomplete="off" enterkeyhint="search" value="${esc(lastQ)}"><button type="button" class="btn" data-lk="go">Search</button></div>
+      <div class="lk-row"><input type="search" id="lk-q" placeholder="${t === 'carte' ? 'Card name…' : t === 'musica' ? 'Album, artist or barcode…' : ['libri', 'fumetti', 'manga'].includes(t) ? 'Title, author or ISBN…' : 'Name…'}" autocomplete="off" enterkeyhint="search" value="${esc(lastQ)}">${t !== 'carte' ? '<button type="button" class="btn bcb" data-lk="scan" aria-label="Scan a barcode" title="Scan a barcode">▦</button>' : ''}<button type="button" class="btn" data-lk="go">Search</button></div>
       <div class="lk-src">${src}</div>
       <div class="lk-res" id="lk-res"></div>`;
     const q = $('#lk-q');
@@ -394,12 +410,22 @@ const Lookup = (() => {
     res.innerHTML = '<p class="hint">Searching…</p>';
     let out;
     const what = { film: 'Movies', giochi: 'Board games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
+    // un codice a barre che non è un ISBN (film, giochi, fumetti americani): prima il nome del prodotto
+    let sq = q, codeNote = '';
+    const digits = q.replace(/[\s-]/g, '');
+    if (/^\d{8,14}$/.test(digits) && !isISBN(digits) && t !== 'musica' && t !== 'carte') {
+      setCode(digits);
+      const name = await upcTitle(digits);
+      if (my !== tok) return;
+      if (!name) { res.innerHTML = `<p class="hint">Barcode <b>${esc(digits)}</b> is saved in the card, but it isn't in the free barcode database: type the title to search.</p>`; return; }
+      sq = name; codeNote = `Barcode ${digits}: “${name}”`;
+    }
     try {
-      out = t === 'carte' ? await searchCards(q) : t === 'musica' ? await searchMusic(q) : t === 'film' ? await searchMovies(q) : t === 'giochi' ? await searchGames(q) : await searchBooks(q, t);
+      out = t === 'carte' ? await searchCards(sq) : t === 'musica' ? await searchMusic(sq) : t === 'film' ? await searchMovies(sq) : t === 'giochi' ? await searchGames(sq) : await searchBooks(sq, t);
     } catch (e) { if (my === tok) res.innerHTML = `<p class="hint">⚠️ ${esc(errText(e, what))}</p>`; return; }
     if (my !== tok) return;
     results = out.list;
-    res.innerHTML = (out.note ? `<p class="hint">${esc(out.note)}</p>` : '') + (results.map((r, k) => r.head ? `<div class="lbl">${esc(r.head)}</div>` :
+    res.innerHTML = [codeNote, out.note].filter(Boolean).map(n => `<p class="hint">${esc(n)}</p>`).join('') + (results.map((r, k) => r.head ? `<div class="lbl">${esc(r.head)}</div>` :
       `<button type="button" class="lk-rrow" data-lkr="${k}">${thumb(r.row.img, r.row.title, r.row.sq)}<span class="t"><b>${esc(r.row.title)}</b><small>${r.row.sub || ''}</small></span><span class="go">›</span></button>`).join('')
       || '<p class="hint">Nothing found. Try other words, or fill the card by hand.</p>');
   }
@@ -409,6 +435,18 @@ const Lookup = (() => {
     const ds = b.dataset;
     if (ds.lkgame) { game = ds.lkgame; const g = GAMES.find(x => x[1] === game); const sel = form().elements.f_game; if (sel) sel.value = g[0]; render(); if (lastQ) run(); return; }
     if (ds.lk === 'go') { run(); return; }
+    if (ds.lk === 'scan') {
+      const code = await Barcode.scan();
+      if (!code) return;
+      const digits = code.replace(/[\s-]/g, '');
+      // un ISBN porta ai libri (se non sei già in fumetti o manga)
+      if (isISBN(digits) && !['libri', 'fumetti', 'manga'].includes(type())) { form().type.value = 'libri'; form().type.dispatchEvent(new Event('change')); }
+      setCode(digits);
+      $('#lk-q').value = digits;
+      toast(`▦ ${digits}`);
+      run();
+      return;
+    }
     if (ds.lk === 'undo') { undo(); return; }
     if (ds.lk === 'again') { render(); if (lastQ) run(); return; }
     if (ds.lk === 'back') { cardState = null; run(); return; }
