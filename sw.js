@@ -1,5 +1,5 @@
-const CACHE = 'magpie-v59';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js', 'vendor/mana/mana.css', 'vendor/mana/mana.woff2', 'vendor/keyrune/keyrune-map.js', 'vendor/keyrune/keyrune.woff2'];
+const CACHE = 'magpie-v60';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js', 'lookup.js', 'vendor/mana/mana.css', 'vendor/mana/mana.woff2', 'vendor/keyrune/keyrune-map.js', 'vendor/keyrune/keyrune.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();

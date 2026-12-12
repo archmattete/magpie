@@ -1,0 +1,450 @@
+'use strict';
+
+/* ===================== 🔎 Ricerca online quando aggiungi un oggetto =====================
+   Scrivi un nome (o ISBN / codice a barre), scegli il risultato e MAGPIE compila la scheda.
+   - Carte:      Scryfall (Magic), TCGdex (Pokémon), YGOPRODeck (Yu-Gi-Oh!), OPTCG (One Piece) → poi la stampa esatta
+   - Libri, fumetti, manga: Google Books (se la quota gratuita è finita: Open Library); manga anche AniList (la serie)
+   - Musica:     MusicBrainz + copertine da Cover Art Archive
+   - Film:       TMDB      ┐ tramite la funzione Supabase "lookup":
+   - Giochi:     BoardGameGeek ┘ le chiavi restano nei segreti di Supabase
+   Usa lo stato e le funzioni di app.js (form, showPhoto, pendingPhoto…). */
+
+const Lookup = (() => {
+  const FN = `${SUPA_URL}/functions/v1/lookup`;
+  const enc = encodeURIComponent;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const form = () => $('#item-form');
+  const type = () => form().type.value;
+  const GAMES = [['Magic', 'magic', 'Scryfall'], ['Pokémon', 'pokemon', 'TCGdex'], ['Yu-Gi-Oh!', 'yugioh', 'YGOPRODeck'], ['One Piece', 'onepiece', 'OPTCG']];
+  const SRC = {
+    libri: '<b>Google Books</b> + <b>Open Library</b> · name, author or ISBN',
+    fumetti: '<b>Google Books</b> + <b>Open Library</b> · series, title or ISBN',
+    manga: '<b>Google Books</b> (volumes) + <b>AniList</b> (series) · name or ISBN',
+    musica: '<b>MusicBrainz</b> · covers from <b>Cover Art Archive</b> · album, artist or barcode',
+    film: '<b>TMDB</b> · movie title',
+    giochi: '<b>BoardGameGeek</b> · game name',
+  };
+  const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
+    eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
+  let extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
+
+  /* ---------- Utilità ---------- */
+  async function getJSON(url, opts) {
+    const r = await fetch(url, { headers: { Accept: 'application/json' }, ...opts });
+    if (r.status === 404) return null;
+    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
+    return r.json();
+  }
+  async function proxy(src, path, params) {
+    if (!Sync.user()) throw new Error('signin');
+    const r = await fetch(`${FN}?${new URLSearchParams({ src, path, ...params })}`, { headers: { apikey: SUPA_KEY, Authorization: `Bearer ${await Sync.token()}` } });
+    if (r.status === 404 && !r.headers.get('content-type')?.includes('xml')) { const t = await r.text(); if (/not found|NOT_FOUND|Requested function/i.test(t)) throw new Error('nofn'); return null; }
+    if (r.status === 503) throw new Error('nokey');
+    if (r.status === 403) throw new Error('forbidden');
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r;
+  }
+  const errText = (e, what) => ({
+    signin: `Sign in to Sync (menu) first: ${what} search goes through your MAGPIE account.`,
+    nofn: 'The "lookup" function is not on Supabase yet (setup steps in the chat).',
+    nokey: `${what} need a free key saved in Supabase (setup steps in the chat).`,
+    forbidden: 'This MAGPIE account is not the one in MAGPIE_OWNER.',
+  }[e.message] || `Search failed (${e.message}).`);
+  const yearOf = d => String(d || '').match(/\d{4}/)?.[0] || '';
+  const country = c => { if (!c) return ''; if (c === 'XE') return 'Europe'; if (c === 'XW') return 'Worldwide'; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c); } catch { return c; } };
+  // "One Piece. Vol. 100" → { series: "One Piece", issue: "100" }
+  function splitIssue(t) {
+    const s = String(t || '');
+    let m = s.match(/^(.*?)[\s.,:\-–]*(?:vol(?:ume)?\.?|n\.|nr\.?|no\.|#|tomo|book)\s*(\d+)\b/i) || s.match(/^(.*\D)\s+(\d{1,4})$/);
+    return m ? { series: m[1].trim().replace(/[.,:\-–]$/, '').trim(), issue: m[2] } : { series: s, issue: '' };
+  }
+  const placeholder = (t, sq) => `<div class="lk-ph${sq ? ' sq' : ''}">${esc(String(t || '').slice(0, 28))}</div>`;
+  // copertina; se non si carica diventa un riquadro con il titolo
+  const thumb = (src, t, sq) => src ? `<img class="lk-cv${sq ? ' sq' : ''}" src="${esc(src)}" alt="${esc(String(t || '').slice(0, 28))}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'lk-ph${sq ? ' sq' : ''}',textContent:this.alt}))">` : placeholder(t, sq);
+  // l'immagine esiste davvero? (Cover Art Archive risponde 404 quando manca)
+  const imgOK = src => new Promise(res => { if (!src) return res(false); const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = src; setTimeout(() => res(false), 8000); });
+
+  /* ---------- Libri, fumetti, manga ---------- */
+  function bookData(o, kind) {
+    const f = {};
+    if (kind === 'libri') Object.assign(f, { author: o.authors, publisher: o.publisher, year: o.year, isbn: o.isbn, language: o.lang, pages: o.pages });
+    else {
+      const si = splitIssue(o.title);
+      Object.assign(f, { series: si.series, issue: si.issue, publisher: o.publisher, author: o.authors, year: o.year });
+      if (kind === 'manga') Object.assign(f, { language: o.lang, isbn: o.isbn }); else f.barcode = o.isbn;
+    }
+    return { title: o.title, fields: f, img: o.big || o.img, src: o.src };
+  }
+  function fromGoogle(v) {
+    const i = v.volumeInfo || {};
+    const ids = i.industryIdentifiers || [];
+    const isbn = (ids.find(x => x.type === 'ISBN_13') || ids.find(x => x.type === 'ISBN_10'))?.identifier || '';
+    const img = i.imageLinks?.thumbnail?.replace(/^http:/, 'https:').replace('&edge=curl', '') || '';
+    return { title: [i.title, i.subtitle && i.title.length < 30 ? i.subtitle : ''].filter(Boolean).join(': '), authors: (i.authors || []).join(', '), publisher: i.publisher || '',
+      year: yearOf(i.publishedDate), lang: LANG[i.language] || i.language || '', pages: i.pageCount || '', isbn, img, big: img, src: 'Google Books',
+      kind: i.printType === 'MAGAZINE' ? 'magazine' : '' };
+  }
+  async function googleBooks(q) {
+    const digits = q.replace(/[-\s]/g, '');
+    const query = /^(\d{9}[\dX]|\d{13})$/i.test(digits) ? `isbn:${digits}` : q;
+    const params = { q: query, maxResults: '20', printType: 'books' };
+    let r = await fetch(`https://www.googleapis.com/books/v1/volumes?${new URLSearchParams(params)}`).catch(() => null);
+    // quota gratuita condivisa finita: prova con la chiave in Supabase (se c'è), poi Open Library
+    if ((!r || r.status === 429 || r.status === 403) && Sync.user()) r = await proxy('gbooks', 'volumes', params).catch(() => null);
+    if (!r || !r.ok) return null;
+    const j = await r.json();
+    return (j.items || []).map(fromGoogle);
+  }
+  async function openLibrary(q) {
+    const digits = q.replace(/[-\s]/g, '');
+    const isIsbn = /^(\d{9}[\dX]|\d{13})$/i.test(digits);
+    const j = await getJSON(`https://openlibrary.org/search.json?${isIsbn ? `isbn=${digits}` : `q=${enc(q)}`}&limit=20&fields=key,title,author_name,first_publish_year,publisher,isbn,cover_i,language,number_of_pages_median`);
+    return (j?.docs || []).map(d => {
+      const isbn = isIsbn ? digits : (d.isbn || []).find(x => x.length === 13) || (d.isbn || [])[0] || '';
+      const img = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '';
+      return { title: d.title, authors: (d.author_name || []).slice(0, 3).join(', '), publisher: (d.publisher || [])[0] || '', year: d.first_publish_year || '',
+        lang: LANG[(d.language || [])[0]] || '', pages: d.number_of_pages_median || '', isbn, img, big: img.replace('-M.jpg', '-L.jpg'), src: 'Open Library' };
+    });
+  }
+  async function aniList(q) {
+    const query = `query($s:String){Page(perPage:6){media(search:$s,type:MANGA,sort:SEARCH_MATCH){title{romaji english} startDate{year} volumes coverImage{large medium} staff(perPage:4,sort:RELEVANCE){edges{role node{name{full}}}}}}}`;
+    const j = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { s: q } }) })
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+    return (j?.data?.Page?.media || []).map(m => {
+      const name = m.title.english || m.title.romaji;
+      const staff = (m.staff?.edges || []).filter(e => /story|art|original/i.test(e.role)).map(e => e.node.name.full);
+      return { row: { img: m.coverImage?.medium, title: name, sub: [m.title.english && m.title.romaji !== m.title.english ? m.title.romaji : '', [...new Set(staff)].join(', '), m.startDate?.year, m.volumes ? `${m.volumes} volumes` : ''].filter(Boolean).join(' · ') },
+        data: { title: name, fields: { series: name, author: [...new Set(staff)].join(', '), year: m.startDate?.year || '' }, img: m.coverImage?.large, src: 'AniList', focus: 'f_issue' } };
+    });
+  }
+  async function searchBooks(q, kind) {
+    let list = await googleBooks(q).catch(() => null);
+    let src = 'Google Books';
+    if (!list || !list.length) { list = await openLibrary(q).catch(() => []) || []; src = 'Open Library'; }
+    const out = list.map(o => ({ row: { img: o.img, title: o.title, sub: [[o.authors, o.publisher, o.year].filter(Boolean).join(' · '), [o.lang, o.pages ? `${o.pages} pages` : '', o.isbn ? `ISBN ${o.isbn}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join('<br>') }, data: bookData(o, kind) }));
+    if (kind === 'manga') {
+      const an = await aniList(q);
+      if (an.length) out.push({ head: 'Series · AniList' }, ...an);
+    }
+    return { list: out, note: src === 'Open Library' && list.length ? 'From Open Library (Google Books is busy right now).' : '' };
+  }
+
+  /* ---------- Musica: MusicBrainz ---------- */
+  const luc = s => s.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
+  function mbFormat(media) {
+    const f = (media || []).map(m => m.format || '');
+    if (!f.length) return '';
+    if (f.length > 2) return 'Box set';
+    const a = f[0];
+    if (/7"/.test(a)) return '7" single';
+    if (/vinyl|12"|10"/i.test(a)) return 'LP';
+    if (/cd/i.test(a)) return 'CD';
+    if (/cassette/i.test(a)) return 'Cassette';
+    return 'Other';
+  }
+  async function searchMusic(q) {
+    const digits = q.replace(/\s/g, '');
+    const query = /^\d{8,14}$/.test(digits) ? `barcode:${digits}` : `release:(${luc(q)}) OR artist:(${luc(q)})`;
+    const j = await getJSON(`https://musicbrainz.org/ws/2/release/?query=${enc(query)}&fmt=json&limit=25`);
+    return { list: (j?.releases || []).map(r => {
+      const artist = (r['artist-credit'] || []).map(a => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join('').trim();
+      const li = (r['label-info'] || [])[0] || {};
+      const fmt = mbFormat(r.media), yr = yearOf(r.date);
+      const label = li.label?.name || '', cat = li['catalog-number'] && li['catalog-number'] !== '[none]' ? li['catalog-number'] : '';
+      return { row: { img: `https://coverartarchive.org/release/${r.id}/front-250`, sq: true, title: `${r.title} · ${artist}`,
+          sub: [(r.media || []).map(m => m.format).filter(Boolean).join(' + ') || fmt, yr, country(r.country), [label, cat].filter(Boolean).join(' '), r.disambiguation].filter(Boolean).join(' · ') },
+        data: { title: r.title, fields: { artist, year: yr, format: fmt, label, catno: cat, pressing: country(r.country), barcode: r.barcode || '' }, src: 'MusicBrainz',
+          imgCheck: [`https://coverartarchive.org/release/${r.id}/front-500`, r['release-group']?.id ? `https://coverartarchive.org/release-group/${r['release-group'].id}/front-500` : ''] } };
+    }) };
+  }
+
+  /* ---------- Film: TMDB (tramite Supabase) ---------- */
+  async function searchMovies(q) {
+    const r = await proxy('tmdb', 'search/movie', { query: q, include_adult: 'false' });
+    const j = r ? await r.json() : { results: [] };
+    return { list: (j.results || []).slice(0, 20).map(m => ({
+      row: { img: m.poster_path ? `https://image.tmdb.org/t/p/w154${m.poster_path}` : '', title: m.title, sub: [yearOf(m.release_date), m.original_title !== m.title ? m.original_title : ''].filter(Boolean).join(' · ') },
+      data: { title: m.title, fields: { year: yearOf(m.release_date) }, img: m.poster_path ? `https://image.tmdb.org/t/p/w500${m.poster_path}` : '', src: 'TMDB',
+        more: async () => {
+          const d = await (await proxy('tmdb', `movie/${m.id}`, { append_to_response: 'credits' })).json();
+          return { director: (d.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', '), duration: d.runtime || '' };
+        } } })) };
+  }
+
+  /* ---------- Giochi da tavolo: BoardGameGeek (tramite Supabase) ---------- */
+  async function searchGames(q) {
+    const xml = async (path, p) => { const r = await proxy('bgg', path, p); return r ? new DOMParser().parseFromString(await r.text(), 'text/xml') : null; };
+    const s = await xml('search', { query: q, type: 'boardgame,boardgameexpansion' });
+    const ids = [...new Set([...(s?.querySelectorAll('item') || [])].map(i => i.getAttribute('id')))].slice(0, 20);
+    if (!ids.length) return { list: [] };
+    const t = await xml('thing', { id: ids.join(',') });
+    const val = (el, sel) => el.querySelector(sel)?.getAttribute('value') || '';
+    const items = [...(t?.querySelectorAll('items > item') || [])];
+    items.sort((a, b) => ids.indexOf(a.getAttribute('id')) - ids.indexOf(b.getAttribute('id')));
+    return { list: items.map(it => {
+      const name = it.querySelector('name[type=primary]')?.getAttribute('value') || '';
+      const links = k => [...it.querySelectorAll(`link[type=${k}]`)].map(l => l.getAttribute('value')).filter(v => !/uncredited|\(Unknown\)/i.test(v));
+      const mn = val(it, 'minplayers'), mx = val(it, 'maxplayers'), yr = val(it, 'yearpublished');
+      const players = mn && mx && mn !== mx ? `${mn}-${mx}` : mn || '';
+      const exp = it.getAttribute('type') === 'boardgameexpansion';
+      return { row: { img: it.querySelector('thumbnail')?.textContent.trim(), sq: true, title: name, sub: [yr, links('boardgamepublisher')[0], players ? `${players} players` : '', exp ? 'Expansion' : ''].filter(Boolean).join(' · ') },
+        data: { title: name, fields: { publisher: links('boardgamepublisher')[0] || '', designer: links('boardgamedesigner').slice(0, 2).join(', '), year: yr === '0' ? '' : yr,
+          kind: exp ? 'Expansion' : 'Base game', players, playtime: val(it, 'playingtime') === '0' ? '' : val(it, 'playingtime'), age: val(it, 'minage') === '0' ? '' : val(it, 'minage') },
+          img: it.querySelector('image')?.textContent.trim(), src: 'BoardGameGeek' } };
+    }) };
+  }
+
+  /* ---------- Carte: prima la carta, poi la stampa ---------- */
+  let tcgSetsP = null;
+  const tcgSets = () => tcgSetsP || (tcgSetsP = getJSON('https://api.tcgdex.net/v2/en/sets').then(l => l || []).catch(() => { tcgSetsP = null; return []; }));
+  const rarityCap = r => String(r || '').replace(/\b\w/g, c => c.toUpperCase());
+  const VARIANT = c => {
+    const v = [];
+    if ((c.promo_types || []).includes('serialized')) v.push('Serialized');
+    if (c.border_color === 'borderless') v.push('Borderless');
+    if ((c.frame_effects || []).includes('showcase')) v.push('Showcase');
+    if ((c.frame_effects || []).includes('extendedart')) v.push('Extended art');
+    if (c.full_art && !v.length) v.push('Full art');
+    if (c.promo && !v.length) v.push('Promo');
+    return v.join(' · ');
+  };
+  const CARD = {
+    magic: {
+      finishes: ['Normal', 'Foil'],
+      async names(q) {
+        let j = await getJSON(`https://api.scryfall.com/cards/search?q=${enc(q)}&unique=cards&order=edhrec`).catch(() => null);
+        if (!j?.data?.length) { const one = await getJSON(`https://api.scryfall.com/cards/named?fuzzy=${enc(q)}`).catch(() => null); j = { data: one ? [one] : [] }; }
+        return j.data.slice(0, 20).map(c => ({ name: c.name, img: (c.image_uris || c.card_faces?.[0]?.image_uris)?.small, sub: `Magic · ${(c.type_line || '').split(' // ')[0]}` }));
+      },
+      async prints(name) {
+        const j = await getJSON(`https://api.scryfall.com/cards/search?q=${enc(`!"${name}" include:extras`)}&unique=prints&order=released&dir=desc`);
+        return (j?.data || []).filter(c => (c.games || []).includes('paper') && c.layout !== 'art_series' && !['token', 'memorabilia', 'minigame'].includes(c.set_type)).map(c => {
+          const im = c.image_uris || c.card_faces?.[0]?.image_uris || {};
+          const fin = c.finishes || ['nonfoil'];
+          return { img: im.small, big: im.normal, set: { code: c.set, name: c.set_name }, label: `${c.set.toUpperCase()} #${c.collector_number}`, var: VARIANT(c) || rarityCap(c.rarity),
+            has: { Normal: fin.includes('nonfoil'), Foil: fin.includes('foil') || fin.includes('etched') },
+            price: { Normal: Number(c.prices?.eur) || null, Foil: Number(c.prices?.eur_foil) || Number(c.prices?.eur_etched) || null }, cur: '€',
+            fill: fin => ({ title: name, fields: { game: 'Magic', product: 'Single card', set: c.set_name, number: c.collector_number, rarity: rarityCap(c.rarity), finish: fin === 'Foil' ? 'Foil / Holo' : 'Normal', language: 'EN' },
+              img: im.normal, extra: { sref: { set: c.set, cn: c.collector_number, id: c.id } } }) };
+        });
+      },
+    },
+    pokemon: {
+      finishes: ['Normal', 'Holo', 'Reverse'],
+      async names(q) {
+        // senza Pokémon TCG Pocket (gioco solo digitale)
+        const sets = await tcgSets();
+        const pocket = new Set(sets.filter(s => /^(A\d|P-A|B\d)/.test(s.id)).map(s => s.id));
+        const l = (await getJSON(`https://api.tcgdex.net/v2/en/cards?name=${enc(q)}`) || [])
+          .filter(c => !String(c.image || '').includes('/tcgp/') && !pocket.has(c.id.slice(0, c.id.lastIndexOf('-'))));
+        const by = new Map();
+        for (const c of l) { if (!by.has(c.name)) by.set(c.name, { name: c.name, img: c.image ? c.image + '/low.webp' : '', n: 0 }); by.get(c.name).n++; }
+        return [...by.values()].sort((a, b) => (a.name.toLowerCase() === q.toLowerCase() ? -1 : 0) - (b.name.toLowerCase() === q.toLowerCase() ? -1 : 0) || a.name.length - b.name.length)
+          .slice(0, 20).map(x => ({ ...x, sub: `Pokémon · ${x.n} print${x.n === 1 ? '' : 's'}`, list: l.filter(c => c.name === x.name) }));
+      },
+      async prints(name, pick) {
+        const sets = await tcgSets();
+        const order = new Map(sets.map((s, i) => [s.id, i]));
+        const setOf = id => id.slice(0, id.lastIndexOf('-'));
+        const list = [...pick.list].sort((a, b) => (order.get(setOf(b.id)) ?? -1) - (order.get(setOf(a.id)) ?? -1)).slice(0, 24);
+        const out = [];
+        for (const c of list) {
+          const d = await getJSON(`https://api.tcgdex.net/v2/en/cards/${enc(c.id)}`).catch(() => null);
+          const set = d?.set || sets.find(s => s.id === setOf(c.id)) || { id: setOf(c.id), name: setOf(c.id) };
+          const off = d?.set?.cardCount?.official || set.cardCount?.official;
+          const cm = d?.pricing?.cardmarket || {};
+          const v = d?.variants || {};
+          const num = /^\d+$/.test(c.localId) && off ? `${c.localId}/${off}` : c.localId;
+          out.push({ img: c.image ? c.image + '/low.webp' : '', big: c.image ? c.image + '/high.webp' : '', set: { name: set.name }, label: `${set.name} · ${num}`, var: d?.rarity || '',
+            has: d ? { Normal: v.normal !== false, Holo: !!v.holo, Reverse: !!v.reverse } : { Normal: true, Holo: true, Reverse: true },
+            price: { Normal: Number(cm.trend) || Number(cm['trend-holo']) || null, Holo: Number(cm['trend-holo']) || Number(cm.trend) || null, Reverse: Number(cm['trend-holo']) || null }, cur: '€',
+            fill: fin => ({ title: name, fields: { game: 'Pokémon', product: 'Single card', set: set.name, number: num, rarity: d?.rarity || '', finish: { Normal: 'Normal', Holo: 'Foil / Holo', Reverse: 'Reverse holo' }[fin], language: 'EN' },
+              img: c.image ? c.image + '/high.webp' : '', extra: { pref: { set: set.id, n: c.localId } } }) });
+          await sleep(40);
+        }
+        return out;
+      },
+    },
+    yugioh: {
+      finishes: ['1st Edition', 'Unlimited'],
+      async names(q) {
+        const j = await getJSON(`https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=${enc(q)}&num=20&offset=0`).catch(e => (e.status === 400 ? null : Promise.reject(e)));
+        return (j?.data || []).map(c => ({ name: c.name, img: c.card_images?.[0]?.image_url_small, sub: `Yu-Gi-Oh! · ${c.type}`, card: c }));
+      },
+      async prints(name, pick) {
+        const c = pick.card;
+        return (c.card_sets || []).map(s => ({ img: c.card_images?.[0]?.image_url_small, set: { name: s.set_name }, label: s.set_code, var: s.set_rarity,
+          has: { '1st Edition': true, Unlimited: true }, price: { '1st Edition': Number(s.set_price) || null, Unlimited: Number(s.set_price) || null }, cur: '$',
+          fill: fin => ({ title: name, fields: { game: 'Yu-Gi-Oh!', product: 'Single card', set: s.set_name, number: s.set_code, rarity: s.set_rarity, edition: fin, language: 'EN' },
+            img: c.card_images?.[0]?.image_url, extra: {} }) }));
+      },
+    },
+    onepiece: {
+      finishes: [],
+      async names(q) {
+        const [a, b] = await Promise.all(['sets', 'decks'].map(k => getJSON(`https://optcgapi.com/api/${k}/filtered/?card_name=${enc(q)}`).catch(() => [])));
+        const l = [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])];
+        const clean = n => String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const by = new Map();
+        for (const c of l) { const n = clean(c.card_name); if (!by.has(n)) by.set(n, { name: n, img: c.card_image, list: [] }); by.get(n).list.push(c); }
+        return [...by.values()].slice(0, 20).map(x => ({ ...x, sub: `One Piece · ${x.list.length} print${x.list.length === 1 ? '' : 's'}` }));
+      },
+      async prints(name, pick) {
+        return pick.list.map(c => ({ img: c.card_image, set: { name: c.set_name }, label: c.card_image_id || c.card_set_id, var: [c.rarity, /_p\d/.test(c.card_image_id || '') ? 'Alt art' : ''].filter(Boolean).join(' · '),
+          has: { '': true }, price: { '': Number(c.market_price) || null }, cur: '$',
+          fill: () => ({ title: name, fields: { game: 'One Piece', product: 'Single card', set: c.set_name, number: c.card_set_id, rarity: c.rarity, language: 'EN' }, img: c.card_image, extra: {} }) }));
+      },
+    },
+  };
+  async function searchCards(q) {
+    const names = await CARD[game].names(q);
+    return { list: names.map(n => ({ row: { img: n.img, title: n.name, sub: n.sub }, cardPick: n })) };
+  }
+  function renderPrints() {
+    const s = cardState, src = CARD[game];
+    const fins = src.finishes;
+    const res = $('#lk-res');
+    if (!s.prints) { res.innerHTML = `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>Looking for prints…</small></div></div>`; return; }
+    const shown = s.prints;
+    res.innerHTML = `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>${esc(String(s.pick.sub || '').replace(/ · \d+ prints?$/, ''))} · ${shown.length} print${shown.length === 1 ? '' : 's'}</small></div><button type="button" class="btn sm" data-lk="back">‹ Other cards</button></div>
+      <div class="lbl">Which print do you have?</div>
+      ${fins.length ? `<div class="seg full">${fins.map(f => `<button type="button" class="${s.fin === f ? 'on' : ''}" data-lkfin="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : ''}
+      <div class="lk-prints">${shown.map((p, k) => {
+        const has = p.has[s.fin] !== false, price = p.price[s.fin];
+        const sym = p.set.code && typeof KEYRUNE !== 'undefined' && KEYRUNE[p.set.code] ? `<i class="ss">&#${KEYRUNE[p.set.code]};</i> ` : '';
+        return `<button type="button" class="lk-pt${k === s.sel ? ' on' : ''}${has ? '' : ' off'}" data-lkpt="${k}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : placeholder(p.label)}
+          <b>${sym}${esc(p.label)}</b><small>${esc(p.var || '')}</small><span class="p">${has ? (price != null ? `${p.cur}${price >= 100 ? Math.round(price) : price.toFixed(2)}` : '—') : `${esc(s.fin)}: no`}</span></button>`;
+      }).join('') || '<p class="hint">No prints found.</p>'}</div>
+      ${shown.length ? `<button type="button" class="btn primary lk-use" data-lk="use"${s.sel == null ? ' disabled' : ''}>Use this print</button>` : ''}
+      <p class="hint">Fills game, set, number, rarity, ${fins.length ? 'finish, ' : ''}image and today's price.</p>`;
+  }
+  async function openCard(pick) {
+    cardState = { pick, prints: null, fin: CARD[game].finishes[0] || '', sel: null };
+    renderPrints();
+    try { cardState.prints = await CARD[game].prints(pick.name, pick); }
+    catch (e) { $('#lk-res').innerHTML = `<p class="hint">⚠️ ${esc(errText(e, 'Cards'))}</p>`; return; }
+    if (cardState?.pick !== pick) return;
+    if (cardState.prints.length === 1) cardState.sel = 0;
+    // la finitura più comune tra le stampe (es. le carte "ex" esistono solo holo)
+    const fins = CARD[game].finishes;
+    if (fins.length) cardState.fin = [...fins].sort((a, b) => cardState.prints.filter(p => p.has[b] !== false).length - cardState.prints.filter(p => p.has[a] !== false).length)[0];
+    renderPrints();
+  }
+
+  /* ---------- Compilare la scheda ---------- */
+  async function fill(d) {
+    const f = form();
+    const done = [];
+    const set = (el, v) => {
+      if (!el || v == null || v === '') return;
+      v = String(v);
+      if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === v || o.text === v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
+      el.value = v; el.classList.add('lk-f'); done.push(el);
+    };
+    f.querySelectorAll('.lk-f').forEach(el => el.classList.remove('lk-f'));
+    set(f.title, d.title);
+    for (const [k, v] of Object.entries(d.fields || {})) set(f.elements[`f_${k}`], v);
+    let img = d.img || '';
+    if (d.imgCheck) { img = ''; for (const u of d.imgCheck.filter(Boolean)) if (await imgOK(u)) { img = u; break; } }
+    extra = { ...(d.extra || {}) };
+    if (img) { pendingPhoto = undefined; showPhoto(img); extra.imageUrl = img; extra.imageExact = true; extra.noAutoImage = undefined; }
+    if (d.value != null) { set(f.value, d.value); extra._autoValue = d.value; updateProfit(); }
+    filledFrom = d.src || '';
+    showFoil();
+    renderDone();
+    if (d.more) d.more().then(m => { for (const [k, v] of Object.entries(m || {})) set(f.elements[`f_${k}`], v); }).catch(() => {});
+    if (d.focus) f.elements[d.focus]?.focus();
+  }
+  function renderDone() {
+    $('#lookup').innerHTML = `<div class="lk-done">✨ Filled from <b>${esc(filledFrom)}</b>: check the details and save. <button type="button" class="linkb" data-lk="undo">Undo</button> · <button type="button" class="linkb" data-lk="again">Search again</button></div>`;
+  }
+  function undo() {
+    const f = form();
+    f.querySelectorAll('.lk-f').forEach(el => { el.value = ''; el.classList.remove('lk-f'); });
+    if (extra?.imageUrl) showPhoto('');
+    extra = null; filledFrom = '';
+    render();
+  }
+
+  /* ---------- Il riquadro di ricerca ---------- */
+  function render() {
+    const t = type();
+    const box = $('#lookup');
+    box.hidden = false;
+    if (t === 'carte') { const g = GAMES.find(x => x[0] === form().elements.f_game?.value); if (g) game = g[1]; }
+    const gameRow = t === 'carte' ? `<div class="lk-games">${GAMES.map(([l, k]) => `<button type="button" class="${game === k ? 'on' : ''}" data-lkgame="${k}">${esc(l)}</button>`).join('')}</div>` : '';
+    const src = t === 'carte' ? `${esc(GAMES.find(x => x[1] === game)[0])} → <b>${GAMES.find(x => x[1] === game)[2]}</b> · card name` : SRC[t] || '';
+    box.innerHTML = `<div class="lk-head">🔎 Search online <span>${TYPES[t].icon} ${esc(TYPES[t].label)}</span></div>
+      ${gameRow}
+      <div class="lk-row"><input type="search" id="lk-q" placeholder="${t === 'carte' ? 'Card name…' : t === 'musica' ? 'Album, artist or barcode…' : ['libri', 'fumetti', 'manga'].includes(t) ? 'Title, author or ISBN…' : 'Name…'}" autocomplete="off" enterkeyhint="search" value="${esc(lastQ)}"><button type="button" class="btn" data-lk="go">Search</button></div>
+      <div class="lk-src">${src}</div>
+      <div class="lk-res" id="lk-res"></div>`;
+    const q = $('#lk-q');
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+    let timer = null;
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { if (q.value.trim().length >= 3) run(); }, 600); });
+  }
+  async function run() {
+    const q = $('#lk-q')?.value.trim();
+    if (!q || q.length < 2) return;
+    lastQ = q;
+    const t = type(), my = ++tok;
+    cardState = null;
+    const res = $('#lk-res');
+    res.innerHTML = '<p class="hint">Searching…</p>';
+    let out;
+    const what = { film: 'Movies', giochi: 'Board games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
+    try {
+      out = t === 'carte' ? await searchCards(q) : t === 'musica' ? await searchMusic(q) : t === 'film' ? await searchMovies(q) : t === 'giochi' ? await searchGames(q) : await searchBooks(q, t);
+    } catch (e) { if (my === tok) res.innerHTML = `<p class="hint">⚠️ ${esc(errText(e, what))}</p>`; return; }
+    if (my !== tok) return;
+    results = out.list;
+    res.innerHTML = (out.note ? `<p class="hint">${esc(out.note)}</p>` : '') + (results.map((r, k) => r.head ? `<div class="lbl">${esc(r.head)}</div>` :
+      `<button type="button" class="lk-rrow" data-lkr="${k}">${thumb(r.row.img, r.row.title, r.row.sq)}<span class="t"><b>${esc(r.row.title)}</b><small>${r.row.sub || ''}</small></span><span class="go">›</span></button>`).join('')
+      || '<p class="hint">Nothing found. Try other words, or fill the card by hand.</p>');
+  }
+  async function click(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const ds = b.dataset;
+    if (ds.lkgame) { game = ds.lkgame; const g = GAMES.find(x => x[1] === game); const sel = form().elements.f_game; if (sel) sel.value = g[0]; render(); if (lastQ) run(); return; }
+    if (ds.lk === 'go') { run(); return; }
+    if (ds.lk === 'undo') { undo(); return; }
+    if (ds.lk === 'again') { render(); if (lastQ) run(); return; }
+    if (ds.lk === 'back') { cardState = null; run(); return; }
+    if (ds.lkr != null) {
+      const r = results[Number(ds.lkr)];
+      if (r.cardPick) { openCard(r.cardPick); return; }
+      b.classList.add('on');
+      await fill(r.data);
+      return;
+    }
+    if (ds.lkfin != null) { cardState.fin = ds.lkfin; renderPrints(); return; }
+    if (ds.lkpt != null) {
+      cardState.sel = Number(ds.lkpt);
+      const p = cardState.prints[cardState.sel];
+      if (p.has[cardState.fin] === false) cardState.fin = CARD[game].finishes.find(f => p.has[f] !== false) || cardState.fin;
+      renderPrints(); return;
+    }
+    if (ds.lk === 'use' && cardState?.sel != null) {
+      const p = cardState.prints[cardState.sel];
+      const d = p.fill(cardState.fin);
+      const price = p.cur === '€' ? p.price[cardState.fin] : null;
+      await fill({ ...d, value: price ?? undefined, src: GAMES.find(x => x[1] === game)[2] });
+    }
+  }
+
+  return {
+    // nuova scheda: mostra la ricerca; modifica: nascosta
+    show(isNew) {
+      extra = null; filledFrom = ''; results = []; cardState = null; lastQ = ''; tok++;
+      form().querySelectorAll('.lk-f').forEach(el => el.classList.remove('lk-f'));
+      const box = $('#lookup');
+      if (!isNew) { box.hidden = true; box.innerHTML = ''; return; }
+      render();
+    },
+    typeChanged() { if (!$('#lookup').hidden && !filledFrom) { results = []; cardState = null; render(); } },
+    extra: () => extra,
+    bind() { $('#lookup').addEventListener('click', click); },
+  };
+})();

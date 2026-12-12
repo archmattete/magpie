@@ -550,12 +550,13 @@ function openItem(item) {
   renderItemMarket(item);
   Wish.renderSheet(item);
   Where.render(item);
+  Lookup.show(!item);
   $('#btn-delete').hidden = !item;
   navUI();
   formAtOpen = item ? JSON.stringify(readForm()) : '';
   $('#locations').innerHTML = [...new Set(items.map(i => i.location).filter(Boolean))].map(l => `<option value="${esc(l)}">`).join('');
   $('#dlg-item').showModal();
-  if (!item) form.title.focus();
+  if (!item) ($('#lk-q') || form.title).focus();
 }
 
 // Mostra nella scheda quanto stai guadagnando (o perdendo) su quell'oggetto
@@ -628,8 +629,12 @@ async function saveItem(e) {
   }
   const now = Date.now();
   const item = { ...(editing || { id: uid(), createdAt: now }), ...data, updatedAt: now };
+  // dati trovati con la ricerca online (immagine, riferimento della carta…)
+  const lk = !editing && Lookup.extra();
+  if (lk) { const { _autoValue, ...rest } = lk; Object.assign(item, rest); lk._auto = _autoValue; }
   // Un valore scritto a mano non viene più sovrascritto dai prezzi di mercato (svuotalo per tornare automatico)
   if (!editing ? data.value != null : data.value !== (editing.value ?? null)) item.valueManual = data.value != null || undefined;
+  if (lk && lk._auto != null && data.value === lk._auto) item.valueManual = undefined;   // prezzo di mercato trovato: resta automatico
   if (pendingPhoto !== undefined) {
     item.photo = pendingPhoto || undefined;
     if (pendingPhoto === null) { item.imageUrl = undefined; item.imageExact = undefined; item.noAutoImage = true; }
@@ -1279,7 +1284,10 @@ function bindEvents() {
   $('#item-form').sold.addEventListener('change', e => {
     if (e.target.checked && !$('#item-form').soldDate.value) $('#item-form').soldDate.value = showDate(today());
   });
-  $('#type-select').addEventListener('change', e => renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}));
+  $('#type-select').addEventListener('change', e => { renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}); Lookup.typeChanged(); });
+  $('#type-fields').addEventListener('change', e => { if (e.target.name === 'f_game') Lookup.typeChanged(); });
+  $('#item-form').addEventListener('input', e => e.target.classList?.remove('lk-f'));
+  Lookup.bind();
   $('#item-form').addEventListener('submit', saveItem);
   $('#item-form').addEventListener('change', e => { if (/finish/.test(e.target.name)) showFoil(); });
   $('#item-form').addEventListener('input', e => { if (['paid', 'value', 'quantity', 'soldPrice', 'sold'].includes(e.target.name)) updateProfit(); });
