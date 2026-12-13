@@ -25,7 +25,7 @@ const TYPES = {
     fields: [
       { key: 'director', label: 'Director', wide: true },
       { key: 'year', label: 'Year', type: 'number' },
-      { key: 'format', label: 'Format', options: ['DVD', 'Blu-ray', '4K UHD', 'VHS', 'Other'] },
+      { key: 'format', label: 'Format', options: ['DVD', 'Blu-ray', '4K UHD', 'VHS', 'Digital', 'Other'] },
       { key: 'edition', label: 'Edition' },
       { key: 'barcode', label: 'Barcode', code: true },
       { key: 'duration', label: 'Runtime (min)', type: 'number' },
@@ -33,11 +33,11 @@ const TYPES = {
     sub: f => [f.format, f.director, f.year],
   },
   musica: {
-    label: 'Vinyl & music', icon: '💿', creator: 'artist',
+    label: 'Music', icon: '🎵', creator: 'artist',
     fields: [
       { key: 'artist', label: 'Artist', wide: true },
       { key: 'year', label: 'Year', type: 'number' },
-      { key: 'format', label: 'Format', options: ['LP', '7" single', 'EP', 'CD', 'Cassette', 'Box set', 'Other'] },
+      { key: 'format', label: 'Format', options: ['Vinyl LP · 33⅓', 'Vinyl 7" · 45', 'Vinyl 12" · 45', 'Vinyl 78', 'CD', 'Cassette', 'Digital · FLAC', 'Digital · MP3', 'Digital · other', 'Box set', 'Other'] },
       { key: 'label', label: 'Label' },
       { key: 'catno', label: 'Catalog no.' },
       { key: 'pressing', label: 'Pressing / country' },
@@ -118,7 +118,7 @@ const VALUE_MAP = {
   finish: { 'Normale': 'Normal', 'Altro': 'Other' },
   edition: { 'Altro': 'Other' },
   game: { 'Altro': 'Other' },
-  format: { 'Altro': 'Other', '45 giri': '7" single', 'Cassetta': 'Cassette' },
+  format: { 'Altro': 'Other', '45 giri': 'Vinyl 7" · 45', '7" single': 'Vinyl 7" · 45', 'LP': 'Vinyl LP · 33⅓', 'Cassetta': 'Cassette' },
   kind: { 'Gioco base': 'Base game', 'Espansione': 'Expansion', 'Accessorio': 'Accessory' },
 };
 const NOTE_MAP = {
@@ -278,7 +278,26 @@ const GAME_ORDER = ['magic', 'pokemon', 'yugioh', 'onepiece', 'digimon', 'hp', '
 const gameRank = i => { const k = colorKey(i); const r = GAME_ORDER.indexOf(k); return r < 0 ? 99 : r; };
 const gameName = i => (i.type === 'carte' ? (i.fields?.game || 'Other') : '');
 
+// Musica e film: filtri rapidi per supporto (vinile, CD, DVD, digitale…)
+const FMT_GROUPS = {
+  musica: [['Vinyl', '💿', /vinyl|^lp|^ep$|7"|12"|10"|78/i], ['CD', '📀', /^cd/i], ['Cassette', '📼', /cassette/i], ['Digital', '🎧', /digital/i], ['Box set', '📦', /box/i]],
+  film: [['DVD', '📀', /^dvd/i], ['Blu-ray', '💿', /blu/i], ['4K UHD', '🎞️', /4k|uhd/i], ['VHS', '📼', /vhs/i], ['Digital', '☁️', /digital/i]],
+};
+let currentFmt = '';
+const fmtGroup = i => (FMT_GROUPS[i.type] || []).find(g => g[2].test(i.fields?.format || ''))?.[0] || 'Other';
+function renderFormats(list) {
+  const groups = FMT_GROUPS[currentTab];
+  const counts = {};
+  list.forEach(i => { const g = fmtGroup(i); counts[g] = (counts[g] || 0) + 1; });
+  const shown = [...groups, ['Other', '•']].filter(g => counts[g[0]]);
+  if (currentFmt && !counts[currentFmt]) currentFmt = '';
+  $('#games').hidden = shown.length < 2;
+  $('#games').innerHTML = `<button class="tab${!currentFmt ? ' active' : ''}" data-fmt="">All formats<small>${list.length}</small></button>` +
+    shown.map(([g, ic]) => `<button class="tab${g === currentFmt ? ' active' : ''}" data-fmt="${esc(g)}">${ic} ${esc(g)}<small>${counts[g]}</small></button>`).join('');
+}
+
 function renderGames(list) {
+  if (FMT_GROUPS[currentTab]) { renderFormats(list); return; }
   const counts = {};
   list.filter(i => i.type === 'carte').forEach(i => { counts[gameName(i)] = (counts[gameName(i)] || 0) + 1; });
   const games = Object.keys(counts).sort((a, b) => gameRank({ type: 'carte', fields: { game: a } }) - gameRank({ type: 'carte', fields: { game: b } }));
@@ -327,6 +346,7 @@ function render() {
   let list = items.filter(inPortfolio).filter(tabFilter(currentTab));
   renderGames(list);
   if (currentGame) list = list.filter(i => gameName(i) === currentGame);
+  if (currentFmt && FMT_GROUPS[currentTab]) list = list.filter(i => fmtGroup(i) === currentFmt);
   Wish.renderBar(list);
   list = Wish.filter(list);
   if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
@@ -555,6 +575,8 @@ function renderTypeFields(type, values = {}) {
   }).join('');
 }
 
+// "Change cover": libri, fumetti, manga, film e musica (edizioni online o foto tua)
+const coverBtn = () => { $('#photo-cover').hidden = !Lookup.coverTypes.includes($('#type-select').value); };
 function showPhoto(src) {
   const img = $('#photo-preview');
   img.hidden = !src;
@@ -614,6 +636,7 @@ function openItem(item) {
   Wish.renderSheet(item);
   Where.render(item);
   Lookup.show(!item);
+  coverBtn();
   $('#btn-delete').hidden = !item;
   navUI();
   formAtOpen = item ? JSON.stringify(readForm()) : '';
@@ -711,7 +734,8 @@ async function saveItem(e) {
   const now = Date.now();
   const item = { ...(editing || { id: uid(), createdAt: now }), ...data, updatedAt: now };
   // dati trovati con la ricerca online (immagine, riferimento della carta…)
-  const lk = !editing && Lookup.extra();
+  // in modifica c'è solo se hai usato "Change cover"
+  const lk = Lookup.extra();
   if (lk) { const { _autoValue, ...rest } = lk; Object.assign(item, rest); lk._auto = _autoValue; }
   // Un valore scritto a mano non viene più sovrascritto dai prezzi di mercato (svuotalo per tornare automatico)
   if (!editing ? data.value != null : data.value !== (editing.value ?? null)) item.valueManual = data.value != null || undefined;
@@ -721,6 +745,8 @@ async function saveItem(e) {
   // regalato: si tiene il valore di quel giorno (non cambia più con il mercato)
   if (item.gifted && (!editing?.gifted || item.giftValue == null)) item.giftValue = item.value != null ? Math.round(Number(item.value) * (Number(item.quantity) || 1) * 100) / 100 : undefined;
   if (!item.gifted) item.giftValue = undefined;
+  // copertina online scelta (e nessuna foto nuova): sostituisce la foto vecchia
+  if (lk?.imageUrl && pendingPhoto === undefined) item.photo = undefined;
   if (pendingPhoto !== undefined) {
     item.photo = pendingPhoto || undefined;
     if (pendingPhoto === null) { item.imageUrl = undefined; item.imageExact = undefined; item.noAutoImage = true; }
@@ -728,7 +754,7 @@ async function saveItem(e) {
   }
   // Se cambiano nome, set o numero, l'immagine automatica va cercata di nuovo
   const keyOf = i => [i.title, i.fields?.game, i.fields?.set, i.fields?.number].join('|');
-  if (editing && keyOf(editing) !== keyOf(item) && !item.photo) { item.imageUrl = undefined; item.noAutoImage = undefined; }
+  if (editing && keyOf(editing) !== keyOf(item) && !item.photo && !lk?.imageUrl) { item.imageUrl = undefined; item.noAutoImage = undefined; }
   await DB.put(item);
   const idx = items.findIndex(i => i.id === item.id);
   if (idx >= 0) items[idx] = item; else items.push(item);
@@ -1323,7 +1349,7 @@ function bindEvents() {
   Notify.bind();
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
-    if (b) { currentTab = b.dataset.tab; render(); }
+    if (b) { currentTab = b.dataset.tab; currentFmt = ''; render(); }
   });
   $('#wishseg').addEventListener('click', e => {
     const g = e.target.closest('[data-gift]');
@@ -1334,6 +1360,8 @@ function bindEvents() {
   $('#games').addEventListener('click', e => {
     if (e.target.closest('[data-decks]')) { Decks.open(); return; }
     if (e.target.closest('[data-sets]')) { SetsView.open(colorKey({ type: 'carte', fields: { game: currentGame } })); return; }
+    const f = e.target.closest('[data-fmt]');
+    if (f) { currentFmt = f.dataset.fmt; render(); return; }
     const b = e.target.closest('[data-game]');
     if (b) { currentGame = b.dataset.game; render(); }
   });
@@ -1376,7 +1404,7 @@ function bindEvents() {
   $('#item-form').sold.addEventListener('change', e => {
     if (e.target.checked && !$('#item-form').soldDate.value) $('#item-form').soldDate.value = showDate(today());
   });
-  $('#type-select').addEventListener('change', e => { renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}); Lookup.typeChanged(); });
+  $('#type-select').addEventListener('change', e => { renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}); Lookup.typeChanged(); coverBtn(); });
   $('#type-fields').addEventListener('change', e => { if (e.target.name === 'f_game') Lookup.typeChanged(); });
   $('#item-form').addEventListener('input', e => e.target.classList?.remove('lk-f'));
   Lookup.bind();
@@ -1386,13 +1414,16 @@ function bindEvents() {
   $('#btn-delete').addEventListener('click', deleteItem);
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
-  $('#photo-input').addEventListener('change', async e => {
+  const takePhoto = async e => {
     const f = e.target.files[0];
     if (!f) return;
-    try { pendingPhoto = await resizePhoto(f); showPhoto(pendingPhoto); }
+    try { pendingPhoto = await resizePhoto(f); showPhoto(pendingPhoto); Lookup.coverClosed(); }
     catch { toast('Could not read the photo'); }
     e.target.value = '';
-  });
+  };
+  $('#photo-input').addEventListener('change', takePhoto);
+  $('#photo-gal').addEventListener('change', takePhoto);
+  $('#photo-cover').addEventListener('click', () => Lookup.cover());
   $('#photo-remove').addEventListener('click', () => { pendingPhoto = null; showPhoto(null); });
 
   $('#btn-menu').addEventListener('click', () => { renderStats(); $('#dlg-menu').showModal(); renderSpace(); Backup.refresh(); });

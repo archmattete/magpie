@@ -26,6 +26,7 @@ const Lookup = (() => {
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
     eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
+  let cv = null, prevImg = null, editMode = false;   // "Change cover"
   let edState = null, lastPhoto = '', typeTimer = null, gbKey = null, gbBusy = false, readBox = '', extra = null, tok = 0, results = [], cardState = null, filledFrom = '', game = 'magic', lastQ = '';
 
   /* ---------- Utilità ---------- */
@@ -168,26 +169,30 @@ const Lookup = (() => {
     if (!f.length) return '';
     if (f.length > 2) return 'Box set';
     const a = f[0];
-    if (/7"/.test(a)) return '7" single';
-    if (/vinyl|12"|10"/i.test(a)) return 'LP';
+    if (/7"/.test(a)) return 'Vinyl 7" · 45';
+    if (/vinyl|12"|10"/i.test(a)) return 'Vinyl LP · 33⅓';
     if (/cd/i.test(a)) return 'CD';
     if (/cassette/i.test(a)) return 'Cassette';
+    if (/digital/i.test(a)) return 'Digital · other';
     return 'Other';
   }
   async function searchMusic(q) {
     const digits = q.replace(/\s/g, '');
     const query = /^\d{8,14}$/.test(digits) ? `barcode:${digits}` : `release:(${luc(q)}) OR artist:(${luc(q)})`;
     const j = await getJSON(`https://musicbrainz.org/ws/2/release/?query=${enc(query)}&fmt=json&limit=25`);
-    return { list: (j?.releases || []).map(r => {
-      const artist = (r['artist-credit'] || []).map(a => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join('').trim();
-      const li = (r['label-info'] || [])[0] || {};
-      const fmt = mbFormat(r.media), yr = yearOf(r.date);
-      const label = li.label?.name || '', cat = li['catalog-number'] && li['catalog-number'] !== '[none]' ? li['catalog-number'] : '';
-      return { row: { img: `https://coverartarchive.org/release/${r.id}/front-250`, sq: true, title: `${r.title} · ${artist}`,
-          sub: [(r.media || []).map(m => m.format).filter(Boolean).join(' + ') || fmt, yr, country(r.country), [label, cat].filter(Boolean).join(' '), r.disambiguation].filter(Boolean).join(' · ') },
-        data: { title: r.title, fields: { artist, year: yr, format: fmt, label, catno: cat, pressing: country(r.country), barcode: r.barcode || '' }, src: 'MusicBrainz',
-          imgCheck: [`https://coverartarchive.org/release/${r.id}/front-500`, r['release-group']?.id ? `https://coverartarchive.org/release-group/${r['release-group'].id}/front-500` : ''] } };
-    }) };
+    return { list: (j?.releases || []).map(r => mbRelease(r)) };
+  }
+  function mbRelease(r, rgId) {
+    const artist = (r['artist-credit'] || []).map(a => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join('').trim();
+    const li = (r['label-info'] || [])[0] || {};
+    const fmt = mbFormat(r.media), yr = yearOf(r.date);
+    const label = li.label?.name || '', cat = li['catalog-number'] && li['catalog-number'] !== '[none]' ? li['catalog-number'] : '';
+    const rg = rgId || r['release-group']?.id;
+    return { row: { img: `https://coverartarchive.org/release/${r.id}/front-250`, sq: true, title: `${r.title} · ${artist}`,
+        sub: [(r.media || []).map(m => m.format).filter(Boolean).join(' + ') || fmt, yr, country(r.country), [label, cat].filter(Boolean).join(' '), r.disambiguation].filter(Boolean).join(' · ') },
+      data: { title: r.title, fields: { artist, year: yr, format: fmt, label, catno: cat, pressing: country(r.country), barcode: r.barcode || '' }, src: 'MusicBrainz',
+        imgCheck: [`https://coverartarchive.org/release/${r.id}/front-500`, rg ? `https://coverartarchive.org/release-group/${rg}/front-500` : ''] },
+      rel: r, art: !!r['cover-art-archive']?.front, label, cat, yr };
   }
 
   /* ---------- Film: TMDB (tramite Supabase) ---------- */
@@ -378,26 +383,30 @@ const Lookup = (() => {
   /* ---------- Libri: quale edizione (e copertina) hai ---------- */
   const mainTitle = t => norm(String(t || '').split(/[:.(]/)[0]).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   const lastNames = a => norm(a).split(/[,&]/).map(x => x.trim().split(' ').pop()).filter(x => x && x.length > 1);
-  async function openEditions(r) {
-    const base = r.book, kind = r.kind, my = ++tok;
-    edState = { base, kind, list: null, sel: lastPhoto ? 'mine' : 0 };
-    renderEditions();
+  async function bookEditions(base, known = []) {
     const t = mainTitle(base.title), au = lastNames(base.authors)[0] || '';
     const same = o => sim(mainTitle(o.title), t) >= 0.8 && (!au || !o.authors || lastNames(o.authors).some(x => sim(x, au) >= 0.8));
-    const found = [base, ...results.filter(x => x.book && x.book !== base).map(x => x.book).filter(same)];
+    const found = [base, ...known.filter(same)];
     try {
       const q = `intitle:${String(base.title).split(/[:(]/)[0].trim()}${au ? ` inauthor:${au}` : ''}`;
       const { list } = await bookList(q);
       found.push(...list.filter(same));
     } catch { /* restano quelle già trovate */ }
-    if (my !== tok || edState?.base !== base) return;
     const seen = new Set(), eds = [];
     for (const o of found) {
       const k = o.isbn || norm([o.publisher, o.year, o.title].join('|'));
       if (seen.has(k)) continue;
       seen.add(k); eds.push(o);
     }
-    edState.list = [eds[0], ...eds.slice(1).sort((a, b) => !!b.img - !!a.img || Number(b.year || 0) - Number(a.year || 0))].slice(0, 24);
+    return [eds[0], ...eds.slice(1).sort((a, b) => !!b.img - !!a.img || Number(b.year || 0) - Number(a.year || 0))].slice(0, 24);
+  }
+  async function openEditions(r) {
+    const base = r.book, kind = r.kind, my = ++tok;
+    edState = { base, kind, list: null, sel: lastPhoto ? 'mine' : 0 };
+    renderEditions();
+    const list = await bookEditions(base, results.filter(x => x.book && x.book !== base).map(x => x.book));
+    if (my !== tok || edState?.base !== base) return;
+    edState.list = list;
     // una sola edizione e nessuna foto: niente da scegliere
     if (edState.list.length === 1 && !lastPhoto) { const d = bookData(base, kind); edState = null; await fill(d); return; }
     renderEditions();
@@ -422,10 +431,12 @@ const Lookup = (() => {
     const set = (el, v) => {
       if (!el || v == null || v === '') return;
       v = String(v);
+      if (!('lkOld' in el.dataset)) el.dataset.lkOld = el.value;
       if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === v || o.text === v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
       el.value = v; el.classList.add('lk-f'); done.push(el);
     };
     f.querySelectorAll('.lk-f').forEach(el => el.classList.remove('lk-f'));
+    if (prevImg == null) prevImg = $('#photo-preview').hidden ? '' : $('#photo-preview').src;
     set(f.title, d.title);
     for (const [k, v] of Object.entries(d.fields || {})) set(f.elements[`f_${k}`], v);
     let img = d.img || '';
@@ -440,13 +451,90 @@ const Lookup = (() => {
     if (d.focus) f.elements[d.focus]?.focus();
   }
   function renderDone() {
-    $('#lookup').innerHTML = `<div class="lk-done">✨ Filled from <b>${esc(filledFrom)}</b>: check the details and save. <button type="button" class="linkb" data-lk="undo">Undo</button> · <button type="button" class="linkb" data-lk="again">Search again</button></div>`;
+    $('#lookup').innerHTML = `<div class="lk-done">✨ ${filledFrom === 'cover' ? 'New cover chosen' : `Filled from <b>${esc(filledFrom)}</b>`}: check the details and save. <button type="button" class="linkb" data-lk="undo">Undo</button>${editMode ? '' : ' · <button type="button" class="linkb" data-lk="again">Search again</button>'}</div>`;
+  }
+
+  /* ---------- 🔄 Change cover: le edizioni dello stesso titolo, o una tua foto ---------- */
+  const COVER_TYPES = ['libri', 'fumetti', 'manga', 'film', 'musica'];
+  async function coverList(t, f, fields) {
+    const title = f.title.value.trim();
+    if (BOOKISH.includes(t)) {
+      const base = { title, authors: fields.author || '', publisher: fields.publisher || '', year: fields.year || '', isbn: fields.isbn || '', lang: fields.language || '', img: extra?.imageUrl || '', src: '' };
+      const eds = await bookEditions(base);
+      return { list: eds.slice(1).map(o => ({ img: o.img, t: o.publisher || o.title, sub: [o.year, o.lang !== 'Italian' && o.lang !== 'English' ? o.lang : '', o.isbn].filter(Boolean).join(' · '), data: bookData(o, t) })), data: true };
+    }
+    if (t === 'film') {
+      const r = await proxy('tmdb', 'search/movie', { query: title, include_adult: 'false', ...(fields.year ? { year: fields.year } : {}) });
+      let m = r ? (await r.json()).results?.[0] : null;
+      if (!m && fields.year) { const r2 = await proxy('tmdb', 'search/movie', { query: title, include_adult: 'false' }); m = r2 ? (await r2.json()).results?.[0] : null; }
+      if (!m) return { list: [] };
+      const d = await (await proxy('tmdb', `movie/${m.id}`, { append_to_response: 'images', include_image_language: 'it,en,null' })).json();
+      const lang = { it: 'Italian', en: 'English' };
+      const posters = (d.images?.posters || []).sort((a, b) => (b.iso_639_1 === 'it') - (a.iso_639_1 === 'it') || b.vote_average - a.vote_average).slice(0, 24);
+      return { list: posters.map((p, k) => ({ img: `https://image.tmdb.org/t/p/w154${p.file_path}`, t: lang[p.iso_639_1] || (p.iso_639_1 ? p.iso_639_1.toUpperCase() : 'No text'), sub: `Poster ${k + 1}`, data: { img: `https://image.tmdb.org/t/p/w500${p.file_path}`, src: 'TMDB' } })), data: false };
+    }
+    // musica: tutte le uscite dello stesso album (release group) su MusicBrainz
+    let rg = '';
+    const code = String(fields.barcode || '').replace(/\D/g, '');
+    if (code.length >= 8) rg = (await getJSON(`https://musicbrainz.org/ws/2/release/?query=${enc(`barcode:${code}`)}&fmt=json&limit=1`).catch(() => null))?.releases?.[0]?.['release-group']?.id || '';
+    if (!rg) {
+      const q = `releasegroup:(${luc(title)})${fields.artist ? ` AND artist:(${luc(fields.artist)})` : ''}`;
+      const g = (await getJSON(`https://musicbrainz.org/ws/2/release-group/?query=${enc(q)}&fmt=json&limit=5`))?.['release-groups'] || [];
+      rg = (g.find(x => sim(norm(x.title), norm(title)) >= 0.8) || g[0])?.id || '';
+    }
+    if (!rg) return { list: [] };
+    const j = await getJSON(`https://musicbrainz.org/ws/2/release?release-group=${rg}&inc=artist-credits+labels+media&fmt=json&limit=100`);
+    const rels = (j?.releases || []).map(r => mbRelease(r, rg)).sort((a, b) => b.art - a.art || String(a.rel.date || '9').localeCompare(String(b.rel.date || '9')));
+    return { list: rels.slice(0, 30).map(x => ({ img: x.art ? x.row.img : '', t: [x.label, x.yr].filter(Boolean).join(' · ') || x.rel.title, sub: [country(x.rel.country), x.data.fields.format || (x.rel.media || []).map(m => m.format).join(' + '), x.cat].filter(Boolean).join(' · '), data: x.data })), data: true };
+  }
+  async function openCover() {
+    const t = type(), f = form();
+    if (!f.title.value.trim()) { toast('Type the title first'); f.title.focus(); return; }
+    const fields = readForm().fields || {};
+    const box = $('#lookup');
+    box.hidden = false;
+    cv = { list: null, sel: 0, upd: t !== 'film', t };
+    const my = ++tok;
+    renderCover();
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try {
+      const out = await coverList(t, f, fields);
+      if (my !== tok || !cv) return;
+      cv.list = out.list; cv.data = out.data;
+    } catch (e) {
+      if (my !== tok || !cv) return;
+      cv.list = []; cv.err = errText(e, t === 'film' ? 'Movies' : t === 'musica' ? 'Music' : 'Books');
+    }
+    renderCover();
+  }
+  function renderCover() {
+    const s = cv, f = form();
+    const cur = $('#photo-preview').hidden ? '' : $('#photo-preview').src;
+    const src = { film: 'TMDB', musica: 'MusicBrainz' }[s.t] || 'Google Books';
+    const head = `<div class="lk-chosen">${cur ? `<img src="${esc(cur)}" alt="">` : placeholder(f.title.value)}<div><b>${esc(f.title.value)}</b><small>${s.list ? `${s.list.length} other cover${s.list.length === 1 ? '' : 's'} · ${src}` : 'Looking for other editions…'}</small></div><button type="button" class="btn sm" data-lk="cvclose">✕ Close</button></div>`;
+    const tile = (k, img, t, sub) => `<button type="button" class="lk-pt lk-ed${s.t === 'musica' ? ' sq' : ''}${s.sel === k ? ' on' : ''}" data-lkcv="${k}">${img ? `<img src="${esc(img)}" alt="${esc(t)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'lk-ph',textContent:'No image'}))">` : '<div class="lk-ph">No image</div>'}<b>${esc(t)}</b><small>${esc(sub)}</small></button>`;
+    const mine = `<button type="button" class="lk-pt lk-ed mine${s.t === 'musica' ? ' sq' : ''}" data-lk="cvcam"><div class="lk-ph cam">📷</div><b>Take a photo</b><small>of your copy</small></button>
+      <button type="button" class="lk-pt lk-ed mine${s.t === 'musica' ? ' sq' : ''}" data-lk="cvgal"><div class="lk-ph cam">🖼️</div><b>From gallery</b><small>a photo you have</small></button>`;
+    const body = !s.list ? '<p class="hint">Searching…</p>' : `
+      ${s.err ? `<p class="hint">⚠️ ${esc(s.err)}</p>` : !s.list.length ? `<p class="hint">No other editions found online for this title. You can use a photo of your copy.</p>` : ''}
+      <div class="lbl">Which cover do you have?</div>
+      <div class="lk-prints">${s.list.map((o, k) => tile(k, o.img, o.t, o.sub)).join('')}${mine}</div>
+      ${s.list.length ? `${s.data ? `<label class="check lk-upd"><input type="checkbox" id="lk-upd"${s.upd ? ' checked' : ''}> Also update ${s.t === 'musica' ? 'label, year, country and catalog no.' : 'publisher, year and ISBN'}</label>` : ''}
+      <button type="button" class="btn primary lk-use" data-lk="cvuse">✓ Use this cover</button>` : ''}
+      <p class="hint">${s.t === 'musica' ? 'All the releases of this album on MusicBrainz, the ones with a cover first. ▦ The barcode finds the exact one.' : s.t === 'film' ? 'The posters of this movie on TMDB, Italian first.' : 'Other editions of this book.'}</p>`;
+    $('#lookup').innerHTML = `<div class="lk-head">🔄 Change cover</div><div class="lk-res" id="lk-res">${head}${body}</div>`;
+  }
+  function closeCover() {
+    if (!cv) return;
+    cv = null;
+    if (editMode) { $('#lookup').hidden = true; $('#lookup').innerHTML = ''; } else render();
   }
   function undo() {
     const f = form();
-    f.querySelectorAll('.lk-f').forEach(el => { el.value = ''; el.classList.remove('lk-f'); });
-    if (extra?.imageUrl) showPhoto('');
-    extra = null; filledFrom = '';
+    f.querySelectorAll('[data-lk-old]').forEach(el => { el.value = el.dataset.lkOld; delete el.dataset.lkOld; el.classList.remove('lk-f'); });
+    if (extra?.imageUrl) showPhoto(prevImg || '');
+    extra = null; filledFrom = ''; prevImg = null;
+    if (editMode) { $('#lookup').hidden = true; $('#lookup').innerHTML = ''; return; }
     render();
   }
 
@@ -737,10 +825,25 @@ const Lookup = (() => {
       run();
       return;
     }
+    if (ds.lkcv != null && cv) { cv.sel = Number(ds.lkcv); renderCover(); return; }
+    if (ds.lk === 'cvclose') { closeCover(); return; }
+    if (ds.lk === 'cvcam') { $('#photo-input').click(); return; }
+    if (ds.lk === 'cvgal') { $('#photo-gal').click(); return; }
+    if (ds.lk === 'cvuse' && cv?.list?.[cv.sel]) {
+      const o = cv.list[cv.sel], upd = !!$('#lk-upd')?.checked && cv.data;
+      cv = null;
+      // solo la copertina, oppure anche i dati di quell'edizione (il titolo resta il tuo)
+      const d = upd ? { ...o.data, title: undefined } : { img: o.data.img, imgCheck: o.data.imgCheck };
+      if (!d.img && !d.imgCheck) { toast('This edition has no cover image'); return; }
+      await fill({ ...d, src: 'cover' });
+      if (!extra?.imageUrl) { toast('The cover image could not be loaded'); }
+      return;
+    }
     if (ds.lk === 'undo') { undo(); return; }
     if (ds.lk === 'again') { render(); if (lastQ) run(true); return; }
     if (ds.lk === 'back') { const cardStateWasCard = !!cardState; cardState = null; edState = null; if (results.length && !cardStateWasCard) showResults({ list: results }); else run(true); return; }
     if (ds.lked != null && edState) { edState.sel = ds.lked === 'mine' ? 'mine' : Number(ds.lked); renderEditions(); return; }
+    if (b.id === 'lk-upd') return;
     if (ds.lk === 'useed' && edState?.list) {
       const s = edState;
       edState = null;
@@ -779,13 +882,18 @@ const Lookup = (() => {
     // nuova scheda: mostra la ricerca; modifica: nascosta
     show(isNew) {
       extra = null; filledFrom = ''; results = []; cardState = null; edState = null; lastPhoto = ''; lastQ = ''; tok++;
+      cv = null; prevImg = null; editMode = !isNew;
       form().querySelectorAll('.lk-f').forEach(el => el.classList.remove('lk-f'));
+      form().querySelectorAll('[data-lk-old]').forEach(el => { delete el.dataset.lkOld; });
       const box = $('#lookup');
       if (!isNew) { box.hidden = true; box.innerHTML = ''; return; }
       render();
     },
     typeChanged() { if (!$('#lookup').hidden && !filledFrom) { results = []; cardState = null; render(); } },
     extra: () => extra,
+    coverTypes: COVER_TYPES,
+    cover: openCover,
+    coverClosed: closeCover,
     bind() { $('#lookup').addEventListener('click', click); },
   };
 })();
