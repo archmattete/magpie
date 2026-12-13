@@ -256,7 +256,7 @@ const SetsView = (() => {
     }
   }
   let listTimer = null;
-  const renderListSoon = () => { clearTimeout(listTimer); listTimer = setTimeout(renderList, 250); };
+  const renderListSoon = () => { clearTimeout(listTimer); listTimer = setTimeout(() => { if (st.screen === 'list' && $('#dlg-sets').open) renderList(); }, 250); };
 
   /* ---------- Un set ---------- */
   function visibleCards(s, grp) {
@@ -300,7 +300,7 @@ const SetsView = (() => {
       return `<div class="sc${own ? '' : ' miss'}${own && own.some(isFoil) ? ' foilfx' : ''}" data-k="${esc(c.k)}">
         ${imgTag(imgOf(s, grp, c), c.name)}
         <span class="n">${esc(s.g === 'yugioh' ? String(c.cn).replace(/^[A-Z0-9]+-[A-Z]*(?=\d)/i, '') : c.cn)}</span>
-        ${own ? qtyBadges(own) : `<button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
+        ${own ? qtyBadges(own) : `<button class="add" data-own="${esc(c.k)}" aria-label="I own it" title="I own it">＋</button><button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
         ${st.view === 'grid' && st.sort !== 'num' && p ? `<span class="ps">p.${p.page}·${p.slot}</span>` : ''}
       </div>`;
     };
@@ -356,6 +356,20 @@ const SetsView = (() => {
       toast(`${c.name} added to the wishlist`);
     }
     G_CACHE = await groups(); render(); renderSet();
+  }
+  // ＋ su una carta mancante: la aggiunge alla collezione (se era in wishlist, la sposta)
+  async function addOwned(k) {
+    const s = sets.get(`${st.g}:${st.key}`);
+    const grp = G_CACHE.get(`${st.g}:${st.key}`);
+    const c = s.cards.find(x => x.k === k);
+    const wish = (ownedIn(s, grp, c, 'wish') || [])[0];
+    let it;
+    if (wish) { it = wish; it.wishlist = false; it.updatedAt = Date.now(); }
+    else { it = newWish(s, c); it.wishlist = false; items.push(it); }
+    await DB.put(it);
+    await backfillHistory().catch(() => {});
+    G_CACHE = await groups(); render(); renderSet();
+    toast(`${c.name} added to your collection${wish ? ' (moved from the wishlist)' : ''} · tap the card to edit language and condition`, 4500);
   }
   async function wishAll() {
     const s = sets.get(`${st.g}:${st.key}`);
@@ -507,6 +521,7 @@ const SetsView = (() => {
       if (b.dataset.filter) { st.filter = b.dataset.filter; renderSet(); return; }
       if (b.dataset.sort) { st.sort = b.dataset.sort; renderSet(); return; }
       if (b.dataset.wish) { toggleWish(b.dataset.wish); return; }
+      if (b.dataset.own) { addOwned(b.dataset.own); return; }
       if (b.id === 'sets-wishall') { wishAll(); return; }
       if (b.id === 'sets-print') { askPrint(); return; }
       if (b.id === 'sets-scan') { startScan(); return; }
