@@ -37,6 +37,7 @@ body { background:
 [data-g="musica"]    { --g: #e76624; --g2: #2a7fa6; }
 [data-g="fumetti"]   { --g: #d28e05; --g2: #ff6b6b; }
 [data-g="manga"]     { --g: #e24d8b; --g2: #ff4d5e; }
+[data-g="videogiochi"] { --g: #2a7fa6; --g2: #8a5aa8; }
 [data-g="giochi"]    { --g: #0aac23; --g2: #ffb547; }
 
 /* ---------- Testata ---------- */
@@ -905,3 +906,9 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .mmore summary span { color: #9fd3ea; white-space: nowrap; }
 .mmore[open] summary span { display: none; }
 .mmore p { margin-top: 6px !important; }
+
+/* Icona della categoria, molto tenue, nel banner del valore */
+.hero-ico { position: absolute; right: -14px; top: 50%; width: 170px; height: 170px; transform: translateY(-50%) rotate(-12deg);
+  fill: none; stroke: #fff; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .09; pointer-events: none; z-index: 0; }
+.hero-ico.logo { width: 150px; height: auto; right: -6px; opacity: .08; transform: translateY(-50%) rotate(-8deg); }
+.hero-unit { font-size: 1.1rem; font-weight: 600; opacity: .75; }

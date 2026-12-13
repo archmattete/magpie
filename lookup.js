@@ -23,6 +23,7 @@ const Lookup = (() => {
     musica: '<b>MusicBrainz</b> · covers from <b>Cover Art Archive</b> · album, artist or barcode',
     film: '<b>TMDB</b> · 📷 cover, ▦ barcode or film title',
     giochi: '<b>BoardGameGeek</b> · 📷 box, ▦ barcode or game name',
+    videogiochi: '<b>IGDB</b> · 📷 cover, ▦ barcode or game name',
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
     eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
@@ -206,6 +207,30 @@ const Lookup = (() => {
           const d = await (await proxy('tmdb', `movie/${m.id}`, { append_to_response: 'credits' })).json();
           return { director: (d.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', '), duration: d.runtime || '' };
         } } })) };
+  }
+
+  /* ---------- Videogiochi: IGDB (tramite Supabase) ---------- */
+  const IGDB_PLAT = { 'PC (Microsoft Windows)': 'PC', 'PlayStation Portable': 'PSP', 'PlayStation Vita': 'PS Vita', 'Nintendo GameCube': 'GameCube',
+    'Super Nintendo Entertainment System': 'SNES', 'Nintendo Entertainment System': 'NES', 'Sega Mega Drive/Genesis': 'Mega Drive', 'Sega Saturn': 'Saturn', 'Sega Dreamcast': 'Dreamcast' };
+  const vgPlat = n => { const v = IGDB_PLAT[n] || n; return TYPES.videogiochi.fields.find(f => f.key === 'platform').options.includes(v) ? v : ''; };
+  async function searchVideoGames(q) {
+    const r = await proxy('igdb', 'games', { q });
+    const list = r ? await r.json() : [];
+    return { list: (Array.isArray(list) ? list : []).slice(0, 20).map(g => {
+      const plats = (g.platforms || []).map(p => IGDB_PLAT[p.name] || p.name);
+      const known = [...new Set((g.platforms || []).map(p => vgPlat(p.name)).filter(Boolean))];
+      const cos = g.involved_companies || [];
+      const dev = cos.filter(c => c.developer).map(c => c.company?.name).filter(Boolean).slice(0, 2).join(', ');
+      const pub = cos.filter(c => c.publisher).map(c => c.company?.name).filter(Boolean)[0] || '';
+      const yr = g.first_release_date ? String(new Date(g.first_release_date * 1000).getUTCFullYear()) : '';
+      const img = sz => g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_${sz}/${g.cover.image_id}.jpg` : '';
+      const fields = { developer: dev, publisher: pub, year: yr, kind: 'Game' };
+      // una sola piattaforma: la mette; altrimenti tiene quella che hai già scelto se il gioco esiste anche lì
+      const cur = form().elements.f_platform?.value;
+      if (known.length === 1) fields.platform = known[0]; else if (cur && known.includes(cur)) fields.platform = cur;
+      return { row: { img: img('cover_small'), title: g.name, sub: [yr, plats.slice(0, 4).join(', ') + (plats.length > 4 ? '…' : '')].filter(Boolean).join(' · ') },
+        data: { title: g.name, fields, img: img('cover_big'), src: 'IGDB' } };
+    }) };
   }
 
   /* ---------- Giochi da tavolo: BoardGameGeek (tramite Supabase) ---------- */
@@ -555,7 +580,7 @@ const Lookup = (() => {
   }
 
   /* ---------- 📷 Da una foto: carta o copertina ---------- */
-  const PHOTO_TYPES = ['carte', 'libri', 'fumetti', 'manga', 'film', 'giochi'];
+  const PHOTO_TYPES = ['carte', 'libri', 'fumetti', 'manga', 'film', 'giochi', 'videogiochi'];
   const BOOKISH = ['libri', 'fumetti', 'manga'];
   // somiglianza tra due nomi (0…1), per perdonare gli errori di lettura
   function sim(a, b) {
@@ -657,7 +682,7 @@ const Lookup = (() => {
       const hay = norm(row.title + ' ' + plain(row.sub)).split(/[^a-z0-9]+/).filter(Boolean);
       return words.filter(w => hay.some(h => h === w || (w.length >= 5 && sim(h, w) >= 0.8))).length / Math.max(1, words.length);
     };
-    const find = kind === 'film' ? searchMovies : searchGames;
+    const find = kind === 'film' ? searchMovies : kind === 'videogiochi' ? searchVideoGames : searchGames;
     // prima la scritta più grande da sola (di solito il titolo), poi le altre combinazioni
     const tries = [...new Set([r.bySize[0], r.lines.join(' '), ...r.bySize.slice(1), r.bySize.slice(0, 2).join(' ')].filter(Boolean).map(t => t.trim()).filter(t => t.replace(/[^\p{L}]/gu, '').length >= 3))].slice(0, 5);
     const seen = new Map();
@@ -677,7 +702,7 @@ const Lookup = (() => {
   const altLinks = () => `<div class="lk-alt">Not right? <button type="button" class="linkb" data-lk="photo">📷 Retake</button>${type() !== 'carte' ? ' · <button type="button" class="linkb" data-lk="scan">▦ Barcode</button>' : ''} · or edit the search above</div>`;
   async function fromPhoto() {
     const t0 = type();
-    const shot = await PhotoID.capture(t0 === 'carte' ? 'card' : 'cover', game, t0 === 'giochi' ? 'box' : t0 === 'film' ? 'case' : 'book');
+    const shot = await PhotoID.capture(t0 === 'carte' ? 'card' : 'cover', game, t0 === 'giochi' ? 'box' : t0 === 'film' || t0 === 'videogiochi' ? 'case' : 'book');
     if (!shot) return;
     // nella fotocamera hai cambiato tra carta e copertina: cambia anche la collezione
     if (shot.mode === 'card' && t0 !== 'carte') { form().type.value = 'carte'; form().type.dispatchEvent(new Event('change')); }
@@ -737,17 +762,17 @@ const Lookup = (() => {
       return;
     }
     readBox = readHTML(img, 'Read on the cover', r.lines.map(x => chip(x)).join('') + r.dropped.map(x => chip(x, true)).join(''), altLinks());
-    res.innerHTML = readBox.replace('<!--st-->', '<div class="lk-st">Looking for the book…</div>');
+    res.innerHTML = readBox.replace('<!--st-->', `<div class="lk-st">Looking for the ${type() === 'film' ? 'film' : ['giochi', 'videogiochi'].includes(type()) ? 'game' : 'book'}…</div>`);
     let out;
     try { out = await searchCover(r, type()); }
     catch (e) {
       if (my !== tok) return;
-      if (['signin', 'nofn', 'nokey', 'forbidden'].includes(e.message)) { readBox = readBox.replace('<!--st-->', ''); showResults({ list: [] }, [`⚠️ ${errText(e, type() === 'film' ? 'Films' : 'Board games')}`]); return; }
+      if (['signin', 'nofn', 'nokey', 'forbidden'].includes(e.message)) { readBox = readBox.replace('<!--st-->', ''); showResults({ list: [] }, [`⚠️ ${errText(e, { film: 'Films', videogiochi: 'Video games' }[type()] || 'Board games')}`]); return; }
       out = { list: [], used: r.query };
     }
     if (my !== tok) return;
     lastQ = out.used.toLowerCase(); $('#lk-q').value = lastQ;
-    readBox = readBox.replace('<!--st-->', out.list.length ? `<div class="lk-st">Best matches first: pick your ${type() === 'film' ? 'film' : type() === 'giochi' ? 'game' : 'book'}</div>` : `<div class="lk-st bad">Nothing matches this text. Try ▦ the barcode, or type the title above.</div>`);
+    readBox = readBox.replace('<!--st-->', out.list.length ? `<div class="lk-st">Best matches first: pick your ${type() === 'film' ? 'film' : ['giochi', 'videogiochi'].includes(type()) ? 'game' : 'book'}</div>` : `<div class="lk-st bad">Nothing matches this text. Try ▦ the barcode, or type the title above.</div>`);
     showResults(out, [out.note]);
   }
 
@@ -780,7 +805,7 @@ const Lookup = (() => {
     const res = $('#lk-res');
     res.innerHTML = '<p class="hint">Searching…</p>';
     let out;
-    const what = { film: 'Films', giochi: 'Board games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
+    const what = { film: 'Films', giochi: 'Board games', videogiochi: 'Video games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
     // un codice a barre che non è un ISBN (film, giochi, fumetti americani): prima il nome del prodotto
     let sq = q, codeNote = '';
     const digits = q.replace(/[\s-]/g, '');
@@ -792,7 +817,7 @@ const Lookup = (() => {
       sq = name; codeNote = `Barcode ${digits}: “${name}”`;
     }
     try {
-      out = t === 'carte' ? await searchCards(sq) : t === 'musica' ? await searchMusic(sq) : t === 'film' ? await searchMovies(sq) : t === 'giochi' ? await searchGames(sq) : await searchBooks(sq, t);
+      out = t === 'carte' ? await searchCards(sq) : t === 'musica' ? await searchMusic(sq) : t === 'film' ? await searchMovies(sq) : t === 'giochi' ? await searchGames(sq) : t === 'videogiochi' ? await searchVideoGames(sq) : await searchBooks(sq, t);
     } catch (e) { if (my === tok) res.innerHTML = `<p class="hint">⚠️ ${esc(errText(e, what))}</p>`; return; }
     if (my !== tok) return;
     results = out.list;

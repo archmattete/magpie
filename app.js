@@ -100,6 +100,25 @@ const TYPES = {
     ],
     sub: f => [f.publisher, f.players && f.players + ' players', f.year],
   },
+  videogiochi: {
+    label: 'Video games', icon: '🎮', creator: 'developer',
+    fields: [
+      { key: 'platform', label: 'Platform', options: ['PlayStation 5', 'PlayStation 4', 'PlayStation 3', 'PlayStation 2', 'PlayStation', 'PSP', 'PS Vita',
+        'Nintendo Switch 2', 'Nintendo Switch', 'Wii U', 'Wii', 'GameCube', 'Nintendo 64', 'SNES', 'NES', 'Game Boy', 'Game Boy Color', 'Game Boy Advance', 'Nintendo DS', 'Nintendo 3DS',
+        'Xbox Series X|S', 'Xbox One', 'Xbox 360', 'Xbox', 'PC', 'Mac', 'Mega Drive', 'Saturn', 'Dreamcast', 'Other'] },
+      { key: 'format', label: 'Format', options: ['Disc', 'Cartridge', 'Digital code', 'Digital (store)'] },
+      { key: 'store', label: 'Store / account (digital)', options: ['', 'Steam', 'PlayStation Store', 'Nintendo eShop', 'Xbox Store', 'GOG', 'Epic Games', 'Other'] },
+      { key: 'kind', label: 'Type', options: ['Game', 'Console', 'Accessory', 'Amiibo / figure'] },
+      { key: 'completeness', label: 'Completeness', options: ['', 'Sealed', 'Complete in box (CIB)', 'Box + game', 'Loose (game only)'] },
+      { key: 'region', label: 'Region', options: ['', 'PAL', 'NTSC-U (USA)', 'NTSC-J (Japan)', 'Region free'] },
+      { key: 'edition', label: 'Edition' },
+      { key: 'developer', label: 'Developer' },
+      { key: 'publisher', label: 'Publisher' },
+      { key: 'year', label: 'Year', type: 'number' },
+      { key: 'barcode', label: 'Barcode', code: true },
+    ],
+    sub: f => [f.platform, /digital/i.test(f.format || '') ? (f.store || 'Digital') : f.completeness, f.year],
+  },
 };
 
 const SPECIAL_TABS = {
@@ -207,6 +226,7 @@ const WANT = {
   fumetti: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['comic', 'comics'] },
   manga: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['manga', 'manga'] },
   giochi: { icon: '🎲', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
+  videogiochi: { icon: '🕹️', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
 };
 let showWant = false;
 const wantView = () => showWant && !!WANT[currentTab];
@@ -298,10 +318,11 @@ const gameName = i => (i.type === 'carte' ? (i.fields?.game || 'Other') : '');
 // Musica e film: filtri rapidi per supporto (vinile, CD, DVD, digitale…)
 const FMT_GROUPS = {
   musica: [['Vinyl', '💿', /vinyl|^lp|^ep$|7"|12"|10"|78/i], ['CD', '📀', /^cd/i], ['Cassette', '📼', /cassette/i], ['Digital', '🎧', /digital/i], ['Box set', '📦', /box/i]],
+  videogiochi: [['PlayStation', '🟦', /playstation|^ps/i], ['Nintendo', '🟥', /nintendo|wii|gamecube|nes|game boy/i], ['Xbox', '🟩', /xbox/i], ['PC', '💻', /^pc|^mac/i]],
   film: [['DVD', '📀', /^dvd/i], ['Blu-ray', '💿', /blu/i], ['4K UHD', '🎞️', /4k|uhd/i], ['VHS', '📼', /vhs/i], ['Digital', '☁️', /digital/i]],
 };
 let currentFmt = '';
-const fmtGroup = i => (FMT_GROUPS[i.type] || []).find(g => g[2].test(i.fields?.format || ''))?.[0] || 'Other';
+const fmtGroup = i => (FMT_GROUPS[i.type] || []).find(g => g[2].test((i.type === 'videogiochi' ? i.fields?.platform : i.fields?.format) || ''))?.[0] || 'Other';
 function renderFormats(list) {
   const groups = FMT_GROUPS[currentTab];
   const counts = {};
@@ -309,7 +330,7 @@ function renderFormats(list) {
   const shown = [...groups, ['Other', '•']].filter(g => counts[g[0]]);
   if (currentFmt && !counts[currentFmt]) currentFmt = '';
   $('#games').hidden = shown.length < 2;
-  $('#games').innerHTML = `<button class="tab${!currentFmt ? ' active' : ''}" data-fmt="">All formats<small>${list.length}</small></button>` +
+  $('#games').innerHTML = `<button class="tab${!currentFmt ? ' active' : ''}" data-fmt="">${currentTab === 'videogiochi' ? 'All platforms' : 'All formats'}<small>${list.length}</small></button>` +
     shown.map(([g, ic]) => `<button class="tab${g === currentFmt ? ' active' : ''}" data-fmt="${esc(g)}">${ic} ${esc(g)}<small>${counts[g]}</small></button>`).join('');
 }
 
@@ -428,7 +449,7 @@ function render() {
       price = `<span class="val">${money(i.value * q)}</span>${trendChip}`;
       if (i.paid != null) price += gainHTML((i.value - i.paid) * q, i.paid * q);
     } else {
-      price = '<span class="val none">no value</span>';
+      price = NO_VALUE[i.type] ? '' : '<span class="val none">no value</span>';
     }
 
     return `<button class="item${i.wishlist && !gone(i) ? ' wish' : ''}" data-id="${esc(i.id)}" data-g="${g}">
@@ -609,6 +630,27 @@ function gainHTML(diff, base) {
   return `<span class="gain money ${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? '+' : ''}${money(diff)}${pct}</span>`;
 }
 
+const HERO_ICONS = {
+  all: '<path d="M3 10.5h18v8.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 10.5V9a4.5 4.5 0 0 1 4.5-4.5h9A4.5 4.5 0 0 1 21 9v1.5"/><path d="M3 13.5h7.5M13.5 13.5H21M7.5 4.5v6M16.5 4.5v6"/><rect x="10.5" y="12" width="3" height="4" rx=".6"/><path d="M19.5 1.5v2M18.5 2.5h2M4 2v1.6M3.2 2.8h1.6"/>',
+  libri: '<path d="M3 5.5c3-1.3 6-1.1 9 .8v13c-3-1.9-6-2.1-9-.8z"/><path d="M21 5.5c-3-1.3-6-1.1-9 .8v13c3-1.9 6-2.1 9-.8z"/><path d="M5.5 9c1.6-.4 3.2-.2 4.7.5M5.5 12c1.6-.4 3.2-.2 4.7.5M13.8 9.5c1.5-.7 3.1-.9 4.7-.5"/>',
+  film: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="6.6" r="2.1"/><circle cx="12" cy="17.4" r="2.1"/><circle cx="6.6" cy="12" r="2.1"/><circle cx="17.4" cy="12" r="2.1"/><path d="M12 21h9"/>',
+  musica: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r=".7"/><path d="M5.05 9.47A7.4 7.4 0 0 1 10.08 4.85 M7.15 9.20A5.6 5.6 0 0 1 9.63 6.92 M18.95 14.53A7.4 7.4 0 0 1 13.92 19.15 M16.85 14.80A5.6 5.6 0 0 1 14.37 17.08"/>',
+  fumetti: '<path d="M4.5 4.5h15a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 4v-4h-2A1.5 1.5 0 0 1 3 14.5V6a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M7 8.5h10M7 11.5h7"/>',
+  manga: '<path d="M2.8 12.2h18.4c0 4.4-4.1 7.8-9.2 7.8s-9.2-3.4-9.2-7.8z"/><path d="M9 20l.5 1.5h5l.5-1.5"/><path d="M4.6 12.2c.6-2.9 3.7-4.7 7.4-4.7s6.8 1.8 7.4 4.7"/><path d="M8 10.2l.8-.4M10.8 9.2l.9-.1M7.2 15.2c2.8 1 6.8 1 9.6 0"/><path d="M12.6 10.4L21.8 3.2M14.8 11.4l7.9-6.4"/>',
+  carte: '<defs><rect id="hc-c" x="7.6" y="3.5" width="8.8" height="13" rx="1.3"/><mask id="hc-a"><rect x="-5" y="-5" width="34" height="34" fill="#fff"/><use href="#hc-c" fill="#000"/><use href="#hc-c" fill="#000" transform="rotate(26 12 21)"/></mask><mask id="hc-b"><rect x="-5" y="-5" width="34" height="34" fill="#fff"/><use href="#hc-c" fill="#000" transform="rotate(26 12 21)"/></mask></defs><use href="#hc-c" transform="rotate(-26 12 21)" mask="url(#hc-a)"/><use href="#hc-c" mask="url(#hc-b)"/><g transform="rotate(26 12 21)"><use href="#hc-c"/><path d="M12 7.6l1.7 2.4-1.7 2.4-1.7-2.4z"/></g>',
+  giochi: '<g transform="translate(-.6 3.6) scale(.72)" stroke-width="1.53"><path d="M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4z"/><path d="M3.8 7.4L12 12l8.2-4.6M12 12v9.2"/><ellipse cx="12" cy="7.4" rx="1.3" ry=".75"/><circle cx="6.3" cy="11.2" r=".8"/><circle cx="9.5" cy="17.2" r=".8"/><circle cx="18" cy="10.9" r=".8"/><circle cx="16" cy="14.3" r=".8"/><circle cx="14" cy="17.6" r=".8"/></g><circle cx="18.6" cy="6.6" r="2.3"/><path d="M17 9.3h3.2M17.4 9.6c-.1 3.4-1.1 6-2.6 8h7.6c-1.5-2-2.5-4.6-2.6-8"/><path d="M14.2 17.6h8.8a.5.5 0 0 1 .5.5v1.4a.5.5 0 0 1-.5.5h-8.8a.5.5 0 0 1-.5-.5v-1.4a.5.5 0 0 1 .5-.5z"/>',
+  videogiochi: '<path d="M7.2 7.5h9.6a5 5 0 0 1 4.8 6.3l-.9 3.4a2.3 2.3 0 0 1-3.9 1l-2.1-2.4H9.3l-2.1 2.4a2.3 2.3 0 0 1-3.9-1l-.9-3.4a5 5 0 0 1 4.8-6.3z"/><path d="M7.5 10.2v3.6M5.7 12h3.6"/><circle cx="15.6" cy="10.8" r=".8"/><circle cx="17.6" cy="12.8" r=".8"/>',
+  // Handshake: from Lucide (lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors
+  loans: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
+  sold: '<path d="M3 12.5V4.5A1.5 1.5 0 0 1 4.5 3h8l8.5 8.5-9.5 9.5z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  gifts: '<rect x="3.5" y="9" width="17" height="11.5" rx="1"/><path d="M2.5 9h19v3.5h-19zM12 9v11.5M12 9c-2-4-6.5-4.5-6.5-2S9 9 12 9zM12 9c2-4 6.5-4.5 6.5-2S15 9 12 9z"/>',
+};
+const NO_VALUE = { film: ['film', 'films'], videogiochi: ['game', 'games'] };
+const heroWhere = () => {
+  const cat = TYPES[currentTab]?.label || { all: 'All categories', loans: 'Loaned out', gifts: 'Gifts' }[currentTab] || '';
+  return [cat, currentGame, currentPortfolio === 'tutti' ? '' : pfName(currentPortfolio)].filter(Boolean).join(' · ');
+};
+const heroIcon = () => HERO_ICONS[currentTab] ? `<svg class="hero-ico" viewBox="0 0 24 24" aria-hidden="true">${HERO_ICONS[currentTab]}</svg>` : '';
 function renderHero(list) {
   const q = i => Number(i.quantity) || 1;
   const isSold = currentTab === 'sold';
@@ -622,12 +664,22 @@ function renderHero(list) {
     : withCost.reduce((s, i) => s + ((Number(i.value) || 0) - i.paid) * q(i), 0);
   const top = [...list].filter(i => !isSold).sort((a, b) => (b.value || 0) - (a.value || 0))[0];
   const label = wishView() ? 'Wishlist value' : isSold ? 'Total sold' : 'Collection value';
-  const where = (currentPortfolio === 'tutti' ? 'All portfolios' : pfName(currentPortfolio)) + (currentGame ? ' · ' + currentGame : '');
+  const where = heroWhere();
+  if (NO_VALUE[currentTab] && !isSold && !wishView() && !total) {
+    const fam = {}; list.forEach(i => { const g = fmtGroup(i); fam[g] = (fam[g] || 0) + 1; });
+    const dig = list.filter(i => /digital/i.test(i.fields?.format || '')).length;
+    $('#hero').hidden = !items.length; $('#hero').classList.remove('clickable');
+    $('#hero').innerHTML = `${heroIcon()}<div class="hero-label">${esc(heroWhere())}</div>
+      <div class="hero-value">${list.length} <span class="hero-unit">${NO_VALUE[currentTab][list.length === 1 ? 0 : 1]}</span></div>
+      <div class="hero-row">${(FMT_GROUPS[currentTab].concat([['Other', '•']])).filter(g => fam[g[0]] && g[0] !== 'Digital').map(([g, ic]) => `<span class="chip">${ic} <b>${fam[g]}</b> ${esc(g)}</span>`).join('')}
+        <span class="chip">💿 <b>${list.length - dig}</b> physical · ☁️ <b>${dig}</b> digital</span></div>`;
+    return;
+  }
   const trend = isSold ? { svg: '', delta: '' } : wishView() ? wishHeroTrend(list) : heroTrend(list);
   $('#hero').hidden = !items.length;
   $('#hero').classList.toggle('clickable', !isSold && !wishView());
-  $('#hero').innerHTML = `${trend.svg}
-    <div class="hero-label">${esc(label)} · ${esc(where)}</div>
+  $('#hero').innerHTML = `${heroIcon()}${trend.svg}
+    <div class="hero-label">${esc(label)}${where ? ' · ' + esc(where) : ''}</div>
     <div class="hero-value" data-reveal>${money(total)}${!isSold && !wishView() ? '<span class="hero-more">›</span>' : ''}</div>
     ${trend.delta ? `<div class="hero-delta" data-reveal>${trend.delta}</div>` : ''}
     <div class="hero-row">
