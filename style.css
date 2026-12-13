@@ -865,3 +865,6 @@ dialog.bc-dlg[open] { display: flex; }
 .done-dlg { max-width: 420px; }
 .done-dlg h3 { margin: 0 0 4px; }
 .done-acts { display: flex; flex-direction: column; gap: 8px; }
+.nsound { margin-top: 12px; }
+.nsound-acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.nsound-acts .btn { text-decoration: none; }

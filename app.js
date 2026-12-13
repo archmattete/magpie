@@ -869,9 +869,17 @@ async function saveItem(e) {
   if (idx >= 0) items[idx] = item; else items.push(item);
   $('#dlg-item').close();
   render();
+  if (!editing && !item.wishlist && !item.want) playTreasure();
   toast(editing ? (item.gifted && !editing.gifted ? `🎁 Gift to ${item.giftTo || 'someone'} saved` : 'Changes saved') : 'Added to collection');
   if (needsImage(item)) autoImage(item);
   else if (item.type === 'carte' && item.imageUrl && !item.market) priceOne(item);
+}
+
+// 🔊 Il suono di MAGPIE quando aggiungi qualcosa alla collezione (si spegne nel Menu → Notifications)
+let treasureAudio = null;
+function playTreasure(always) {
+  if (!always && localStorage.getItem('sound:add') === '0') return;
+  try { treasureAudio = treasureAudio || new Audio('sounds/magpie-treasure.mp3'); treasureAudio.currentTime = 0; treasureAudio.play().catch(() => {}); } catch { }
 }
 
 async function deleteItem() {
