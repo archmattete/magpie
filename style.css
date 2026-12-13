@@ -912,3 +912,4 @@ button.mrow:active { background: rgba(255,255,255,.04); }
   fill: none; stroke: #fff; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .09; pointer-events: none; z-index: 0; }
 .hero-ico.logo { width: 150px; height: auto; right: -6px; opacity: .08; transform: translateY(-50%) rotate(-8deg); }
 .hero-unit { font-size: 1.1rem; font-weight: 600; opacity: .75; }
+.photo-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }

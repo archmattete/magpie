@@ -74,9 +74,13 @@
         <div class="lookup" id="lookup" hidden></div>
         <div class="photo-box">
           <div class="pv-wrap" id="pv-wrap"><img id="photo-preview" alt="" title="Tap to view full screen" hidden><span class="pill foil pv-foil" id="pv-foil" hidden>✦ Foil</span></div>
-          <label class="btn">📷 Photo
-            <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
-          </label>
+          <div class="photo-btns">
+            <label class="btn">📷 Photo
+              <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+            </label>
+            <label class="btn">🖼️ Gallery
+                </label>
+          </div>
           <button type="button" class="btn cover-btn" id="photo-cover" hidden>🔄 Change cover</button>
           <input type="file" id="photo-gal" accept="image/*" hidden>
           <button type="button" class="btn ghost" id="photo-remove" hidden>Remove image</button>
