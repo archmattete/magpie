@@ -273,6 +273,35 @@ const Lookup = (() => {
   /* ---------- Carte: prima la carta, poi la stampa ---------- */
   let tcgSetsP = null;
   const tcgSets = () => tcgSetsP || (tcgSetsP = getJSON('https://api.tcgdex.net/v2/en/sets').then(l => l || []).catch(() => { tcgSetsP = null; return []; }));
+  // Pokémon giapponesi: stessa carta riconosciuta dal numero del Pokédex e dal suffisso (EX, ex, GX, V…)
+  let jaSetsP = null;
+  const jaSets = () => jaSetsP || (jaSetsP = getJSON('https://api.tcgdex.net/v2/ja/sets').then(l => l || []).catch(() => { jaSetsP = null; return []; }));
+  const pocketId = id => /^(A\d|P-A|B\d)/.test(id);
+  const SUFX = /[\s-]*(ex|EX|GX|VMAX|VSTAR|V-UNION|V|BREAK|LEGEND|LV\.X|δ|☆|◇|Prime)$/;
+  function nameParts(n) {
+    n = String(n || '').replace(/\s+/g, ' ').trim();
+    const m = n.match(SUFX);
+    return { base: m ? n.slice(0, m.index).trim() : n, suf: m ? (m[1] === 'ex' ? 'ex' : m[1].toUpperCase()) : '' };
+  }
+  const commonBase = list => { const c = new Map(); for (const x of list) { const b = nameParts(x.name).base; c.set(b, (c.get(b) || 0) + 1); } return [...c].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+  async function dexOf(pick) {
+    if (pick.dex) return pick.dex;
+    for (const c of (pick.list || []).slice(0, 3)) {
+      const d = await getJSON(`https://api.tcgdex.net/v2/en/cards/${enc(c.id)}`).catch(() => null);
+      if (d?.dexId?.length) return (pick.dex = d.dexId);
+    }
+    return null;
+  }
+  // il nome inglese di una carta giapponese (per la foto di una carta JP)
+  async function enNameOfJa(d) {
+    if (d?.dexId?.length !== 1) return null;
+    const { base, suf } = nameParts(d.name);
+    const ja = await getJSON(`https://api.tcgdex.net/v2/ja/cards?dexId=${d.dexId[0]}`).catch(() => null) || [];
+    if (base !== commonBase(ja)) return null;
+    const en = (await getJSON(`https://api.tcgdex.net/v2/en/cards?dexId=${d.dexId[0]}`).catch(() => null) || []).filter(c => !pocketId(c.id.slice(0, c.id.lastIndexOf('-'))));
+    const plain = commonBase(en);
+    return en.find(c => { const x = nameParts(c.name); return x.base === plain && x.suf === suf; })?.name || null;
+  }
   const rarityCap = r => String(r || '').replace(/\b\w/g, c => c.toUpperCase());
   const VARIANT = c => {
     const v = [];
@@ -336,6 +365,40 @@ const Lookup = (() => {
             price: { Normal: Number(cm.trend) || Number(cm['trend-holo']) || null, Holo: Number(cm['trend-holo']) || Number(cm.trend) || null, Reverse: Number(cm['trend-holo']) || null }, cur: '€',
             fill: fin => ({ title: name, fields: { game: 'Pokémon', product: 'Single card', set: set.name, number: num, rarity: d?.rarity || '', finish: { Normal: 'Normal', Holo: 'Foil / Holo', Reverse: 'Reverse holo' }[fin], language: 'EN' },
               img: c.image ? c.image + '/high.webp' : '', extra: { pref: { set: set.id, n: c.localId } } }) });
+          if (d?.dexId?.length && !pick.dex) pick.dex = d.dexId;
+          await sleep(40);
+        }
+        return out;
+      },
+      // le stesse carte stampate in Giappone (TCGdex giapponese: spesso senza immagine, con il prezzo Cardmarket JP)
+      async jpPrints(name, pick) {
+        const dex = await dexOf(pick);
+        if (dex?.length !== 1) return [];
+        const want = nameParts(name);
+        const en = await getJSON(`https://api.tcgdex.net/v2/en/cards?dexId=${dex[0]}`).catch(() => null) || [];
+        if (want.base !== commonBase(en.filter(c => !pocketId(c.id.slice(0, c.id.lastIndexOf('-')))))) return [];   // Shining, Alolan, Mega…: nomi non confrontabili
+        const ja = (await getJSON(`https://api.tcgdex.net/v2/ja/cards?dexId=${dex[0]}`).catch(() => null) || [])
+          .filter(c => !pocketId(c.id.slice(0, c.id.lastIndexOf('-'))) && !String(c.image || '').includes('/tcgp/'));
+        const plain = commonBase(ja);
+        const same = ja.filter(c => { const x = nameParts(c.name); return x.base === plain && x.suf === want.suf; });
+        const sets = await jaSets();
+        const order = new Map(sets.map((s, i) => [s.id, i]));
+        const setOf = id => id.slice(0, id.lastIndexOf('-'));
+        same.sort((a, b) => (order.get(setOf(b.id)) ?? -1) - (order.get(setOf(a.id)) ?? -1));
+        const out = [];
+        for (const c of same.slice(0, 24)) {
+          const d = await getJSON(`https://api.tcgdex.net/v2/ja/cards/${enc(c.id)}`).catch(() => null);
+          const set = d?.set || sets.find(s => s.id === setOf(c.id)) || { id: setOf(c.id), name: setOf(c.id) };
+          const off = set.cardCount?.official;
+          const cm = d?.pricing?.cardmarket || {};
+          const v = d?.variants || {};
+          const num = /^\d+$/.test(c.localId) && off ? `${c.localId}/${off}` : c.localId;
+          const img = c.image ? c.image + '/high.webp' : '';
+          out.push({ key: 'ja:' + c.id, jp: true, img: c.image ? c.image + '/low.webp' : '', big: img, set: { name: set.name }, label: `${set.name} · ${num}`, var: d?.rarity || '',
+            has: d ? { Normal: v.normal !== false, Holo: !!v.holo, Reverse: !!v.reverse } : { Normal: true, Holo: true, Reverse: true },
+            price: { Normal: Number(cm.trend) || Number(cm['trend-holo']) || null, Holo: Number(cm['trend-holo']) || Number(cm.trend) || null, Reverse: Number(cm['trend-holo']) || null }, cur: '€',
+            fill: fin => ({ title: name, fields: { game: 'Pokémon', product: 'Single card', set: `${set.id}: ${set.name}`, number: num, rarity: d?.rarity || '', finish: { Normal: 'Normal', Holo: 'Foil / Holo', Reverse: 'Reverse holo' }[fin], language: 'JP' },
+              img, extra: { pref: { set: set.id, n: c.localId, lang: 'ja' } } }) });
           await sleep(40);
         }
         return out;
@@ -381,26 +444,37 @@ const Lookup = (() => {
     const fins = src.finishes;
     const res = $('#lk-res');
     if (!s.prints) { res.innerHTML = readBox + `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>Looking for prints…</small></div></div>`; return; }
-    const shown = s.prints;
+    const jp = s.view === 'ja';
+    const shown = s.prints.map((p, k) => [p, k]).filter(([p]) => !!p.jp === jp);
+    const langSeg = src.jpPrints ? `<div class="seg full lk-lang"><button type="button" class="${jp ? '' : 'on'}" data-lkview="en">🇬🇧 English</button><button type="button" class="${jp ? 'on' : ''}" data-lkview="ja">🇯🇵 Japanese</button></div>` : '';
+    const jpWait = jp && s.jpState === 'loading';
     res.innerHTML = readBox + `<div class="lk-chosen"><img src="${esc(s.pick.img || '')}" alt=""><div><b>${esc(s.pick.name)}</b><small>${esc(String(s.pick.sub || '').replace(/ · \d+ prints?$/, ''))} · ${shown.length} print${shown.length === 1 ? '' : 's'}</small></div><button type="button" class="btn sm" data-lk="back">‹ Other cards</button></div>
       <div class="lbl">Which print do you have?</div>
+      ${langSeg}
       ${fins.length ? `<div class="seg full">${fins.map(f => `<button type="button" class="${s.fin === f ? 'on' : ''}" data-lkfin="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : ''}
-      <div class="lk-prints">${shown.map((p, k) => {
+      ${jpWait ? '<p class="hint">Looking for Japanese prints…</p>' : `<div class="lk-prints">${shown.map(([p, k]) => {
         const has = p.has[s.fin] !== false, price = p.price[s.fin];
         const sym = p.set.code && typeof KEYRUNE !== 'undefined' && KEYRUNE[p.set.code] ? `<i class="ss">&#${KEYRUNE[p.set.code]};</i> ` : '';
         return `<button type="button" class="lk-pt${k === s.sel ? ' on' : ''}${has ? '' : ' off'}" data-lkpt="${k}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : placeholder(p.label)}
           <b>${sym}${esc(p.label)}</b><small>${esc(p.var || '')}</small><span class="p">${has ? (price != null ? `${p.cur}${price >= 100 ? Math.round(price) : price.toFixed(2)}` : '—') : `${esc(s.fin)}: no`}</span></button>`;
-      }).join('') || '<p class="hint">No prints found.</p>'}</div>
+      }).join('') || `<p class="hint">${jp ? (s.jpState === 'error' ? 'Japanese prints could not be loaded: try again in a moment.' : 'No Japanese prints found for this card.') : 'No prints found.'}</p>`}</div>`}
+      ${jp && shown.length > 0 && shown.every(([p]) => !p.img) ? '<p class="hint">Japanese cards often have no picture yet: take a photo of yours after saving.</p>' : ''}
       ${shown.length ? `<button type="button" class="btn primary lk-use" data-lk="use"${s.sel == null ? ' disabled' : ''}>Use this print</button>` : ''}
       <p class="hint">Fills game, set, number, rarity, ${fins.length ? 'finish, ' : ''}image and today's price.</p>`;
   }
   async function openCard(pick, want) {
-    cardState = { pick, prints: null, fin: CARD[game].finishes[0] || '', sel: null, lang: want?.lang || '' };
+    const toJa = !!CARD[game].jpPrints && (/^(ja|jp)/i.test(want?.lang || '') || String(want?.key || '').startsWith('ja:'));
+    cardState = { pick, prints: null, fin: CARD[game].finishes[0] || '', sel: null, lang: want?.lang || '', view: toJa ? 'ja' : 'en', jpState: '' };
     renderPrints();
-    try { cardState.prints = await CARD[game].prints(pick.name, pick); }
+    try {
+      const st = cardState;
+      const [en, ja] = await Promise.all([CARD[game].prints(pick.name, pick), toJa ? CARD[game].jpPrints(pick.name, pick).catch(() => null) : []]);
+      st.prints = [...en, ...(ja || [])];
+      if (toJa) st.jpState = ja ? 'done' : 'error';
+    }
     catch (e) { $('#lk-res').innerHTML = `<p class="hint">⚠️ ${esc(errText(e, 'Cards'))}</p>`; return; }
     if (cardState?.pick !== pick) return;
-    if (cardState.prints.length === 1) cardState.sel = 0;
+    if (cardState.prints.filter(p => !!p.jp === (cardState.view === 'ja')).length === 1) cardState.sel = cardState.prints.findIndex(p => !!p.jp === (cardState.view === 'ja'));
     // la finitura più comune tra le stampe (es. le carte "ex" esistono solo holo)
     const fins = CARD[game].finishes;
     if (fins.length) cardState.fin = [...fins].sort((a, b) => cardState.prints.filter(p => p.has[b] !== false).length - cardState.prints.filter(p => p.has[a] !== false).length)[0];
@@ -647,6 +721,17 @@ const Lookup = (() => {
         const list = (await Promise.all([...new Set(found.map(c => c.name))].slice(0, 6).map(exactPick))).filter(Boolean);
         if (list.length) return { list };
       }
+      // carta giapponese: numero e totale dei set giapponesi (es. 155/103 di 30th CELEBRATION)
+      const jsets = (await jaSets()).filter(s => s.cardCount?.official === total && !pocketId(s.id)).slice(-6);
+      for (const s of jsets.reverse()) {
+        const c = await getJSON(`https://api.tcgdex.net/v2/ja/sets/${enc(s.id)}/${enc(r.number)}`).catch(() => null)
+          || (String(Number(r.number)) !== String(r.number) ? await getJSON(`https://api.tcgdex.net/v2/ja/sets/${enc(s.id)}/${enc(String(Number(r.number)))}`).catch(() => null) : null)
+          || await getJSON(`https://api.tcgdex.net/v2/ja/sets/${enc(s.id)}/${enc(String(r.number).padStart(3, '0'))}`).catch(() => null);
+        if (!c?.name) continue;
+        const enName = await enNameOfJa(c);
+        const pick = enName && await exactPick(enName);
+        if (pick) return { pick, want: { key: 'ja:' + c.id, lang: 'JA' } };
+      }
     }
     if (game === 'yugioh' && r.code) {
       const info = await getJSON(`https://db.ygoprodeck.com/api/v7/cardsetsinfo.php?setcode=${enc(r.code)}`).catch(() => null);
@@ -761,7 +846,7 @@ const Lookup = (() => {
       if (my !== tok) return;
       if (found.pick) {
         lastQ = found.pick.name; $('#lk-q').value = lastQ;
-        openCard(found.pick, { ...found.want, lang: r.lang });
+        openCard(found.pick, { ...found.want, lang: r.lang || found.want?.lang });
         return;
       }
       lastQ = r.name || ''; $('#lk-q').value = lastQ;
@@ -902,6 +987,25 @@ const Lookup = (() => {
       return;
     }
     if (ds.lkfin != null) { cardState.fin = ds.lkfin; renderPrints(); return; }
+    if (ds.lkview && cardState?.prints) {
+      const st = cardState;
+      st.view = ds.lkview;
+      if (st.sel != null && !!st.prints[st.sel]?.jp !== (st.view === 'ja')) st.sel = null;
+      if (st.view === 'ja' && (!st.jpState || st.jpState === 'error')) {
+        st.jpState = 'loading'; renderPrints();
+        const ja = await CARD[game].jpPrints(st.pick.name, st.pick).catch(() => null);
+        if (cardState !== st) return;
+        st.jpState = ja ? 'done' : 'error';
+        if (ja) st.prints.push(...ja);
+        const mine = st.prints.filter(p => p.jp);
+        if (mine.length === 1 && st.view === 'ja') st.sel = st.prints.indexOf(mine[0]);
+      }
+      // la finitura più comune tra le stampe di questa lingua
+      const here = st.prints.filter(p => !!p.jp === (st.view === 'ja'));
+      const fins = CARD[game].finishes;
+      if (here.length && fins.length) st.fin = [...fins].sort((a, b) => here.filter(p => p.has[b] !== false).length - here.filter(p => p.has[a] !== false).length)[0];
+      renderPrints(); return;
+    }
     if (ds.lkpt != null) {
       cardState.sel = Number(ds.lkpt);
       const p = cardState.prints[cardState.sel];
@@ -911,7 +1015,7 @@ const Lookup = (() => {
     if (ds.lk === 'use' && cardState?.sel != null) {
       const p = cardState.prints[cardState.sel];
       const d = p.fill(cardState.fin);
-      if (cardState.lang) d.fields = { ...d.fields, language: cardState.lang === 'JA' ? 'JP' : cardState.lang };
+      if (cardState.lang && !p.jp) d.fields = { ...d.fields, language: cardState.lang === 'JA' ? 'JP' : cardState.lang };
       const price = p.cur === '€' ? p.price[cardState.fin] : null;
       await fill({ ...d, value: price ?? undefined, src: GAMES.find(x => x[1] === game)[2] });
     }

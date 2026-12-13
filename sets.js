@@ -37,6 +37,7 @@ const SetsView = (() => {
     const u = i.imageUrl || '';
     let m;
     if (g === 'magic') return i.sref ? { g, key: i.sref.set, k: i.sref.id, cn: i.sref.cn } : null;
+    if (g === 'pokemon' && i.pref?.set && i.pref.lang === 'ja') return { g, key: 'ja:' + i.pref.set, k: i.pref.n, cn: i.pref.n };
     if (g === 'pokemon' && i.pref?.set && !/assets\.tcgdex\.net/.test(u)) return { g, key: i.pref.set, k: i.pref.n, cn: i.pref.n };
     if (g === 'pokemon' && (m = u.match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//))) return { g, key: m[1], k: m[2], cn: m[2] };
     if (g === 'yugioh') {
@@ -98,12 +99,13 @@ const SetsView = (() => {
       return out;
     }
     if (g === 'pokemon') {
-      const s = await cj(`https://api.tcgdex.net/v2/en/sets/${key}`);
+      const ja = key.startsWith('ja:'), id = ja ? key.slice(3) : key;   // set giapponesi: "ja:M6a"
+      const s = await cj(`https://api.tcgdex.net/v2/${ja ? 'ja' : 'en'}/sets/${id}`);
       const off = s.cardCount?.official || Infinity;
       return {
-        g, key, name: s.name, date: s.releaseDate,
+        g, key, ja, id, name: ja ? `${s.name} · 🇯🇵 JP` : s.name, rawName: s.name, date: s.releaseDate,
         // TCGdex a volte non indica il simbolo anche se c'è: prova il percorso standard, poi il logo
-        icon: s.symbol ? s.symbol + '.png' : `https://assets.tcgdex.net/univ/${s.serie?.id || ''}/${key}/symbol.png`,
+        icon: s.symbol ? s.symbol + '.png' : `https://assets.tcgdex.net/univ/${s.serie?.id || ''}/${id}/symbol.png`,
         iconAlt: s.logo ? s.logo + '.png' : null,
         // le carte senza immagine su TCGdex restano: si usa l'immagine della tua carta, se c'è
         cards: (s.cards || []).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: c.name,
@@ -336,9 +338,10 @@ const SetsView = (() => {
     const now = Date.now();
     return { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: c.name, quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
       portfolio: currentPortfolio !== 'tutti' ? currentPortfolio : 'personale', condition: '',
-      fields: { game: gameLabel(s.g), product: 'Single card', set: s.name, number: c.cn, language: 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
+      fields: { game: gameLabel(s.g), product: 'Single card', set: s.ja ? `${s.id}: ${s.rawName}` : s.name, number: c.cn, language: s.ja ? 'JP' : 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
       imageUrl: c.imgUrl, imageExact: true, value: c.cur === '€' && c.price != null ? c.price : null,
-      ...(s.g === 'magic' ? { sref: { set: s.key, cn: c.cn, id: c.k } } : {}) };
+      ...(s.g === 'magic' ? { sref: { set: s.key, cn: c.cn, id: c.k } } : {}),
+      ...(s.g === 'pokemon' ? { pref: { set: s.id, n: c.cn, ...(s.ja ? { lang: 'ja' } : {}) } } : {}) };
   }
   async function toggleWish(k) {
     const s = sets.get(`${st.g}:${st.key}`);

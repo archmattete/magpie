@@ -513,6 +513,7 @@ function histRef(i, index) {
   const f = i.fields || {}, g = colorKey(i);
   if (g === 'magic' && i.sref?.set && i.sref?.cn) return { pack: `magic-${String(i.sref.set).toLowerCase()}`, key: i.sref.cn };
   if (g === 'pokemon') {
+    if (i.pref?.lang === 'ja') return null;   // storico prezzi solo per le stampe inglesi
     const a = index.alias?.[`pokemon|${histNorm(f.set)}`];
     if (a && f.number) return { pack: a, key: histNum(String(f.number).split('/')[0]) };
     const m = String(i.imageUrl || '').match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//);

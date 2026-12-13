@@ -78,6 +78,11 @@ const CardImages = (() => {
   const tcgSet = (lang, id) => cached(`tcg-set-${lang}-${id}`, () => getJSON(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`, 60));
 
   async function pokemon(item) {
+    // stampa giapponese scelta dalla ricerca: niente immagine di un'altra stampa (meglio una foto della propria)
+    if (item.pref?.lang === 'ja') {
+      const c = await getJSON(`https://api.tcgdex.net/v2/ja/cards/${encodeURIComponent(`${item.pref.set}-${item.pref.n}`)}`, 60).catch(() => null);
+      return c?.image ? { url: c.image + '/high.webp', exact: true } : null;
+    }
     const f = item.fields || {};
     const name = cleanName(item.title);
     const num = baseNumber(f.number);
@@ -162,6 +167,7 @@ const CardImages = (() => {
   function refOf(item) {
     const u = item.imageUrl || '';
     let m;
+    if (item.pref?.lang === 'ja' && item.pref?.set && item.pref?.n) return { src: 'tcgdex', id: `${item.pref.set}-${item.pref.n}`, lang: 'ja' };   // carta giapponese
     if ((m = u.match(/cards\.scryfall\.io\/[^/]+\/[^/]+\/[0-9a-f]\/[0-9a-f]\/([0-9a-f-]{36})/))) return { src: 'scryfall', id: m[1] };
     if ((m = u.match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//))) return { src: 'tcgdex', id: `${m[1]}-${m[2]}` };
     if ((m = u.match(/images\.ygoprodeck\.com\/images\/cards(?:_small)?\/(\d+)\./))) return { src: 'ygo', id: m[1] };
@@ -203,7 +209,7 @@ const CardImages = (() => {
 
     // Pokémon: TCGdex (prezzi Cardmarket completi: trend, medie, minimo)
     for (const { i, r } of withRef.filter(x => x.r.src === 'tcgdex')) {
-      const c = await cached('pc:' + r.id, () => getJSON(`https://api.tcgdex.net/v2/en/cards/${r.id}`, 60)).catch(() => null);
+      const c = await cached(`pc:${r.lang === 'ja' ? 'ja:' : ''}${r.id}`, () => getJSON(`https://api.tcgdex.net/v2/${r.lang || 'en'}/cards/${r.id}`, 60)).catch(() => null);
       tick();
       const cm = c?.pricing?.cardmarket, tp = c?.pricing?.tcgplayer;
       if (!cm && !tp) continue;
@@ -212,7 +218,8 @@ const CardImages = (() => {
       const m = { at, cm: cm ? { trend: h('trend'), avg30: h('avg30'), avg7: h('avg7'), low: h('low') } : null,
         us: num(tpv?.marketPrice) != null ? { price: num(tpv.marketPrice), label: 'TCGplayer market' } : null };
       // Le carte giapponesi hanno prezzi diversi dalla versione inglese: non si aggiornano da sole
-      m.auto = !isJP(i) && i.imageExact !== false ? m.cm?.trend ?? null : null;
+      // (tranne quelle trovate sul TCGdex giapponese: lì il prezzo è proprio quello della carta JP)
+      m.auto = r.lang === 'ja' || (!isJP(i) && i.imageExact !== false) ? m.cm?.trend ?? null : null;
       out.set(i.id, m);
     }
 
