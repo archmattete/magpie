@@ -931,7 +931,7 @@ function renderStats() {
     const n = owned.filter(i => i.type === k).length;
     return n ? `<div class="stat"><b>${n}</b><span>${d.icon} ${esc(d.label)}</span></div>` : '';
   }).join('');
-  $('#stats-title').textContent = 'Summary: ' + (currentPortfolio === 'tutti' ? 'all portfolios' : pfName(currentPortfolio));
+  $('#stats-title').textContent = '📊 Summary: ' + (currentPortfolio === 'tutti' ? 'all portfolios' : pfName(currentPortfolio));
   $('#stats').innerHTML = `<div class="stats">
     <div class="stat"><b>${owned.length}</b><span>Items</span></div>
     <div class="stat"><b>${owned.reduce((s, i) => s + qty(i), 0)}</b><span>Copies</span></div>
@@ -946,6 +946,32 @@ function renderStats() {
     <div class="stat"><b>${scope.filter(i => i.gifted).length}</b><span>🎁 Given as gifts</span></div>
     <div class="stat"><b>${scope.filter(received).length}</b><span>🎀 Received as gifts</span></div>
   </div>`;
+  $('#mh-sum').innerHTML = `<span class="k">${currentPortfolio === 'tutti' ? 'YOUR COLLECTION' : esc(pfName(currentPortfolio)).toUpperCase()}</span>
+    <span class="v">${money(value)}</span>
+    <span class="r"><span><b>${owned.length}</b> items</span><span><b>${scope.filter(i => i.wishlist && !gone(i)).length}</b> wishlist</span><span><b>${scope.filter(i => i.want && !i.sold && !i.gifted).length}</b> want to</span>${ownedWithCost.length ? `<span>${signed(potential)} profit</span>` : ''}</span>
+    <span class="more">See all statistics ›</span>`;
+  renderMenuHome();
+}
+
+/* Menu a pagine: home con le categorie, ogni categoria apre la sua pagina */
+function menuGo(page) {
+  document.querySelectorAll('#dlg-menu .mpage').forEach(s => { s.hidden = s.dataset.mpage !== page; });
+  $('#dlg-menu .dlg-body').scrollTop = 0;
+  if (page === 'home') renderMenuHome();
+}
+function renderMenuHome() {
+  const on = '<span class="ok">●</span> ', off = '<span class="off">●</span> ';
+  const u = typeof Sync !== 'undefined' && Sync.user();
+  const last = Number(localStorage.getItem('sync:lastSync')) || 0;
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+  const bk = Number(localStorage.getItem('backupAt')) || 0;
+  $('#ms-account').innerHTML = !u ? `${off}Not signed in · sign in to sync and back up`
+    : `${on}${last ? 'Synced ' + ago(last) : 'Signed in'}${bk ? ' · backup checked ' + new Date(bk).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}`;
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const sound = localStorage.getItem('sound:add') === '0' ? 'sound off' : 'Treasure sound';
+  $('#ms-notify').innerHTML = (u && perm === 'granted' ? `${on}On on this device` : perm === 'denied' ? `${off}Blocked in the browser` : `${off}Off on this device`) + ' · ' + sound;
+  $('#ms-prices').textContent = `Daily update ${autoPricesOn() ? 'on' : 'off'} · card images · CardTrader`;
+  $('#ms-pf').textContent = portfolios.map(p => p.name).join(' · ');
 }
 
 /* Gestione portfolio */
@@ -1554,7 +1580,11 @@ function bindEvents() {
   $('#photo-cover').addEventListener('click', () => Lookup.cover());
   $('#photo-remove').addEventListener('click', () => { pendingPhoto = null; showPhoto(null); });
 
-  $('#btn-menu').addEventListener('click', () => { renderStats(); $('#dlg-menu').showModal(); renderSpace(); Backup.refresh(); });
+  $('#btn-menu').addEventListener('click', () => { menuGo('home'); renderStats(); $('#dlg-menu').showModal(); renderSpace(); Backup.refresh(); });
+  $('#dlg-menu').addEventListener('click', e => { const b = e.target.closest('[data-mgo]'); if (b) menuGo(b.dataset.mgo); });
+  $('#menu-pf').addEventListener('click', () => { renderPortfolioManager(); $('#dlg-pf').showModal(); });
+  $('#dlg-pf').addEventListener('close', () => { if ($('#dlg-menu').open) renderMenuHome(); });
+  caches.keys().then(k => { const v = k.map(n => n.match(/^magpie-v(\d+)$/)).find(Boolean); if (v) $('#menu-ver').textContent = `MAGPIE · version ${v[1]}`; }).catch(() => {});
   $('#btn-space-clear').addEventListener('click', clearImageCache);
   $('#btn-export').addEventListener('click', exportJSON);
   $('#btn-export-csv').addEventListener('click', exportCSV);

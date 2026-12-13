@@ -178,53 +178,87 @@
       <h2>Menu</h2>
       <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
     </div>
-    <div class="dlg-body">
-      <h3 id="stats-title">Summary</h3>
-      <div id="stats"></div>
-      <h3>Sync phone ↔ PC</h3>
-      <div id="sync-box" class="menu-actions"></div>
-      <h3>🔔 Notifications</h3>
-      <div id="notify-box" class="notify-box"></div>
-      <h3>Weekly backup</h3>
-      <div id="backup-box" class="menu-actions backup"></div>
-      <h3>Privacy</h3>
-      <label class="check"><input type="checkbox" id="privacy-toggle"> Hide values (privacy mode)</label>
-      <p class="hint">Prices and totals are blurred, so you can show your collection to others. Tap 🙈 at the top to reveal them for 60 seconds.</p>
-      <h3>Card images</h3>
-      <div class="menu-actions">
-        <button class="btn" id="btn-images">🖼️ Find card images</button>
-      </div>
-      <p class="hint">Downloads official images for Magic (Scryfall), Pokémon (TCGdex), Yu-Gi-Oh! (YGOPRODeck) and One Piece (OPTCG). Cards with your own photo are skipped. "≈" marks a similar image (same card, maybe a different print).</p>
-      <h3>Market prices</h3>
-      <label class="check"><input type="checkbox" id="autoprice-toggle"> Update card values from Cardmarket every day</label>
-      <div class="menu-actions">
-        <button class="btn" id="btn-prices">💶 Update prices now</button>
-      </div>
-      <p class="hint">Magic (Scryfall) and English Pokémon cards (TCGdex) follow the Cardmarket trend. Yu-Gi-Oh!, One Piece and Japanese cards show market prices for reference but keep your value. A value you type by hand is never overwritten.</p>
-      <h3>CardTrader</h3>
-      <div class="menu-actions">
-        <button class="btn" id="btn-ct-test">🔌 Test connection</button>
-        <button class="btn" id="btn-ct-buys">🧾 Import purchases</button>
-      </div>
-      <p class="hint" id="ct-status">Prices appear in each card sheet. Purchases fill in the price paid and date of the cards you bought on CardTrader.</p>
-      <h3>Storage on this device</h3>
-      <div id="space-box" class="space"><p class="hint">Measuring…</p></div>
-      <div class="menu-actions">
-        <button class="btn" id="btn-space-clear">🧹 Empty image cache</button>
-      </div>
-      <p class="hint">Card images are kept on this device so they open fast and work offline, up to 150 MB: past that, the oldest are removed automatically. Emptying the cache frees the space now; images download again when you look at them. Your cards, photos and wishlist are never touched.</p>
-      <h3>Data</h3>
-      <div class="menu-actions">
-        <button class="btn" id="btn-export">⬇️ Export backup (JSON)</button>
-        <label class="btn">⬆️ Import / restore backup (JSON)
-          <input type="file" id="import-json" accept=".json,application/json" hidden>
-        </label>
-        <label class="btn">🃏 Import from Collectr (CSV)
-          <input type="file" id="import-csv" accept=".csv,text/csv" hidden>
-        </label>
-        <button class="btn" id="btn-export-csv">📄 Export spreadsheet (CSV)</button>
-      </div>
-      <p class="hint">Your data is saved on this device and, when you are signed in, synced with your other devices through Supabase. A JSON backup now and then is still a good idea.</p>
+    <div class="dlg-body menu-body">
+      <section class="mpage" data-mpage="home">
+        <button type="button" class="mh-sum" data-mgo="stats" id="mh-sum"></button>
+        <div class="mgrp">
+          <button type="button" class="mrow" data-mgo="account"><span class="ic c-blue">☁️</span><span class="tx"><b>Account & backup</b><small id="ms-account"></small></span><span class="go">›</span></button>
+          <button type="button" class="mrow" data-mgo="notify"><span class="ic c-yellow">🔔</span><span class="tx"><b>Notifications & sound</b><small id="ms-notify"></small></span><span class="go">›</span></button>
+          <button type="button" class="mrow" data-mgo="prices"><span class="ic c-green">💶</span><span class="tx"><b>Prices & card data</b><small id="ms-prices"></small></span><span class="go">›</span></button>
+          <button type="button" class="mrow" data-mgo="data"><span class="ic c-violet">💾</span><span class="tx"><b>Import, export & storage</b><small id="ms-data">Backup file, Collectr, spreadsheet · storage</small></span><span class="go">›</span></button>
+        </div>
+        <div class="mgrp">
+          <div class="mrow"><span class="ic c-pink">🙈</span><span class="tx"><b>Privacy mode</b><small>Blur prices to show your collection · tap 🙈 at the top to peek for 60 s</small></span><label class="switch"><input type="checkbox" id="privacy-toggle" aria-label="Privacy mode"><i></i></label></div>
+        </div>
+        <div class="mgrp">
+          <button type="button" class="mrow" id="menu-pf"><span class="ic c-grey">🗂️</span><span class="tx"><b>Portfolios</b><small id="ms-pf"></small></span><span class="go">›</span></button>
+        </div>
+        <p class="hint mver" id="menu-ver">MAGPIE</p>
+      </section>
+
+      <section class="mpage" data-mpage="stats" hidden>
+        <button type="button" class="mback" data-mgo="home">‹ Menu</button>
+        <h3 class="mtitle" id="stats-title">📊 Summary</h3>
+        <div id="stats"></div>
+      </section>
+
+      <section class="mpage" data-mpage="account" hidden>
+        <button type="button" class="mback" data-mgo="home">‹ Menu</button>
+        <h3 class="mtitle">☁️ Account & backup</h3>
+        <div class="msec"><h4>Sync phone ↔ PC</h4><div id="sync-box" class="menu-actions"></div></div>
+        <div class="msec"><h4>Weekly backup</h4><div id="backup-box" class="menu-actions backup"></div></div>
+      </section>
+
+      <section class="mpage" data-mpage="notify" hidden>
+        <button type="button" class="mback" data-mgo="home">‹ Menu</button>
+        <h3 class="mtitle">🔔 Notifications & sound</h3>
+        <div id="notify-box" class="notify-box"></div>
+      </section>
+
+      <section class="mpage" data-mpage="prices" hidden>
+        <button type="button" class="mback" data-mgo="home">‹ Menu</button>
+        <h3 class="mtitle">💶 Prices & card data</h3>
+        <div class="msec"><h4>Market prices</h4>
+          <div class="mline"><span>Update card values every day</span><label class="switch"><input type="checkbox" id="autoprice-toggle" aria-label="Update card values every day"><i></i></label></div>
+          <div class="menu-actions"><button class="btn" id="btn-prices">💶 Update prices now</button></div>
+          <details class="mmore"><summary>Magic and English Pokémon follow the Cardmarket trend. A value you type by hand is never overwritten. <span>More ›</span></summary><p class="hint">Sources: Scryfall for Magic, TCGdex for Pokémon. Yu-Gi-Oh!, One Piece and Japanese cards show market prices for reference but keep your value.</p></details>
+        </div>
+        <div class="msec"><h4>Card images</h4>
+          <div class="menu-actions"><button class="btn" id="btn-images">🖼️ Find card images</button></div>
+          <details class="mmore"><summary>Official images for Magic, Pokémon, Yu-Gi-Oh! and One Piece. Your own photos are kept. <span>More ›</span></summary><p class="hint">Sources: Scryfall, TCGdex, YGOPRODeck and OPTCG. Cards with your own photo are skipped. "≈" marks a similar image (same card, maybe a different print).</p></details>
+        </div>
+        <div class="msec"><h4>CardTrader</h4>
+          <div class="row2"><button class="btn" id="btn-ct-test">🔌 Test connection</button><button class="btn" id="btn-ct-buys">🧾 Import purchases</button></div>
+          <p class="hint" id="ct-status">Prices appear in each card sheet. Purchases fill in the price paid and date of the cards you bought on CardTrader.</p>
+        </div>
+      </section>
+
+      <section class="mpage" data-mpage="data" hidden>
+        <button type="button" class="mback" data-mgo="home">‹ Menu</button>
+        <h3 class="mtitle">💾 Import, export & storage</h3>
+        <div class="msec"><h4>Backup file</h4>
+          <div class="menu-actions">
+            <button class="btn" id="btn-export">⬇️ Export backup (JSON)</button>
+            <label class="btn">⬆️ Import / restore backup (JSON)
+              <input type="file" id="import-json" accept=".json,application/json" hidden>
+            </label>
+          </div>
+          <p class="hint">A copy of everything on this device. Keep one on Google Drive now and then.</p>
+        </div>
+        <div class="msec"><h4>Other apps</h4>
+          <div class="menu-actions">
+            <label class="btn">🃏 Import from Collectr (CSV)
+              <input type="file" id="import-csv" accept=".csv,text/csv" hidden>
+            </label>
+            <button class="btn" id="btn-export-csv">📄 Export spreadsheet (CSV)</button>
+          </div>
+        </div>
+        <div class="msec"><h4>Storage on this device</h4>
+          <div id="space-box" class="space"><p class="hint">Measuring…</p></div>
+          <div class="menu-actions"><button class="btn" id="btn-space-clear">🧹 Empty image cache</button></div>
+          <details class="mmore"><summary>Card images are kept here so they open fast and work offline. <span>More ›</span></summary><p class="hint">Up to 150 MB: past that, the oldest are removed automatically. Emptying the cache frees the space now; images download again when you look at them. Your cards, photos and wishlist are never touched.</p></details>
+        </div>
+      </section>
     </div>
   </dialog>
 

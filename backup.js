@@ -76,7 +76,7 @@ const Backup = (() => {
     if (!box) return;
     if (!uid()) { box.innerHTML = '<p class="hint">Sign in (Sync, above) to keep a weekly backup of everything in your account.</p>'; return; }
     if (st.err?.setup) {
-      box.innerHTML = `<p class="hint">⚠️ Cloud backups need a one-time setup in Supabase (a private "backups" storage). Until then, use "Export backup" below.</p>
+      box.innerHTML = `<p class="hint">⚠️ Cloud backups need a one-time setup in Supabase (a private "backups" storage). Until then, use "Export backup" in Import, export & storage.</p>
         <button type="button" class="btn" id="bk-retry">↻ Try again</button>`;
       $('#bk-retry').onclick = () => { localStorage.removeItem('backupAt'); st.err = null; refresh(); };
       return;

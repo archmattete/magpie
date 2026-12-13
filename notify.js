@@ -85,7 +85,7 @@ const Notify = (() => {
   function render() {
     const box = $('#notify-box');
     if (!box) return;
-    if (!Sync.user()) { box.innerHTML = '<p class="hint">Sign in (Sync phone ↔ PC) to get notifications on this device.</p>'; return; }
+    if (!Sync.user()) { box.innerHTML = '<p class="hint">Sign in (Menu › Account & backup) to get notifications on this device.</p>'; return; }
     if (!supported()) { box.innerHTML = '<p class="hint">This browser can\'t receive notifications. On iPhone, add MAGPIE to the home screen first.</p>'; return; }
     if (!prefs) { box.innerHTML = '<p class="hint">Loading…</p>'; return; }
     const on = !!sub && Notification.permission === 'granted';

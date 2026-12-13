@@ -198,6 +198,7 @@ const Sync = (() => {
   /* ---------- Interfaccia nel menu ---------- */
   function renderSync(state) {
     if (typeof Backup !== 'undefined') Backup.render();
+    if (typeof renderMenuHome === 'function' && $('#dlg-menu')?.open) renderMenuHome();
     const box = $('#sync-box');
     if (!box) return;
     const u = user();
