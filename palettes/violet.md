@@ -1,7 +1,7 @@
 # MAGPIE palette: Violet (original, until version 71)
 
-The whole app at this palette is saved as the git tag `palette-violet`
-(`git checkout palette-violet -- style.css` brings back its exact CSS).
+The whole app at this palette is commit `5f9bd21` on main
+(`git checkout 5f9bd21 -- style.css charts.js decks.js scan.js` brings back its exact colours).
 
 | Role | Colour |
 |---|---|
