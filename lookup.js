@@ -21,8 +21,8 @@ const Lookup = (() => {
     fumetti: '<b>Google Books</b> + <b>Open Library</b> · 📷 cover, ▦ barcode, series, title or ISBN',
     manga: '<b>Google Books</b> (volumes) + <b>AniList</b> (series) · 📷 cover, ▦ barcode, name or ISBN',
     musica: '<b>MusicBrainz</b> · covers from <b>Cover Art Archive</b> · album, artist or barcode',
-    film: '<b>TMDB</b> · movie title',
-    giochi: '<b>BoardGameGeek</b> · game name',
+    film: '<b>TMDB</b> · 📷 cover, ▦ barcode or movie title',
+    giochi: '<b>BoardGameGeek</b> · 📷 box, ▦ barcode or game name',
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
     eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
@@ -467,7 +467,8 @@ const Lookup = (() => {
   }
 
   /* ---------- 📷 Da una foto: carta o copertina ---------- */
-  const PHOTO_TYPES = ['carte', 'libri', 'fumetti', 'manga'];
+  const PHOTO_TYPES = ['carte', 'libri', 'fumetti', 'manga', 'film', 'giochi'];
+  const BOOKISH = ['libri', 'fumetti', 'manga'];
   // somiglianza tra due nomi (0…1), per perdonare gli errori di lettura
   function sim(a, b) {
     a = String(a || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); b = String(b || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -542,6 +543,7 @@ const Lookup = (() => {
   }
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   async function searchCover(r, kind) {
+    if (!BOOKISH.includes(kind)) return searchCoverOther(r, kind);
     const words = [...new Set(norm(r.lines.join(' ')).split(/[^a-z0-9]+/).filter(w => w.length >= 3))];
     const score = o => {
       const hay = norm([o.title, o.authors, o.publisher].join(' ')).split(/[^a-z0-9]+/).filter(Boolean);
@@ -559,13 +561,35 @@ const Lookup = (() => {
     const ranked = [...seen.values()].filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 20);
     return { used: used || tries[0] || '', list: ranked.map(x => bookRow(x.o, kind)), note: busyNote() };
   }
+  // film e giochi da tavolo: stessa idea dei libri, con TMDB o BoardGameGeek
+  async function searchCoverOther(r, kind) {
+    const words = [...new Set(norm(r.lines.join(' ')).split(/[^a-z0-9]+/).filter(w => w.length >= 3))];
+    const plain = h => String(h || '').replace(/<[^>]+>/g, ' ');
+    const score = row => {
+      const hay = norm(row.title + ' ' + plain(row.sub)).split(/[^a-z0-9]+/).filter(Boolean);
+      return words.filter(w => hay.some(h => h === w || (w.length >= 5 && sim(h, w) >= 0.8))).length / Math.max(1, words.length);
+    };
+    const find = kind === 'film' ? searchMovies : searchGames;
+    // prima la scritta più grande da sola (di solito il titolo), poi le altre combinazioni
+    const tries = [...new Set([r.bySize[0], r.lines.join(' '), ...r.bySize.slice(1), r.bySize.slice(0, 2).join(' ')].filter(Boolean).map(t => t.trim()).filter(t => t.replace(/[^\p{L}]/gu, '').length >= 3))].slice(0, 5);
+    const seen = new Map();
+    let used = '';
+    for (const q of tries) {
+      const { list } = await find(q.toLowerCase());   // senza chiave o senza funzione: l'errore arriva al riquadro
+      for (const x of list) { const k = norm(x.row.title + plain(x.row.sub)); if (!seen.has(k)) seen.set(k, { x, s: score(x.row) }); }
+      if (!used && list.length) used = q;
+      if ([...seen.values()].some(v => v.s >= 0.5) && seen.size >= 3) break;
+    }
+    const ranked = [...seen.values()].filter(v => v.s > 0).sort((a, b) => b.s - a.s).slice(0, 20);
+    return { used: used || tries[0] || '', list: ranked.map(v => v.x) };
+  }
   const chip = (t, x) => t ? `<span${x ? ' class="x"' : ''}>${esc(t)}</span>` : '';
   const readHTML = (img, title, chips, foot) =>
     `<div class="lk-read"><img src="${img}" alt=""><div class="r"><b class="h">${title}</b>${chips ? `<div class="lk-chips">${chips}</div>` : ''}<!--st-->${foot}</div></div>`;
   const altLinks = () => `<div class="lk-alt">Not right? <button type="button" class="linkb" data-lk="photo">📷 Retake</button>${type() !== 'carte' ? ' · <button type="button" class="linkb" data-lk="scan">▦ Barcode</button>' : ''} · or edit the search above</div>`;
   async function fromPhoto() {
     const t0 = type();
-    const shot = await PhotoID.capture(t0 === 'carte' ? 'card' : 'cover', game);
+    const shot = await PhotoID.capture(t0 === 'carte' ? 'card' : 'cover', game, t0 === 'giochi' ? 'box' : t0 === 'film' ? 'case' : 'book');
     if (!shot) return;
     // nella fotocamera hai cambiato tra carta e copertina: cambia anche la collezione
     if (shot.mode === 'card' && t0 !== 'carte') { form().type.value = 'carte'; form().type.dispatchEvent(new Event('change')); }
@@ -627,10 +651,15 @@ const Lookup = (() => {
     readBox = readHTML(img, 'Read on the cover', r.lines.map(x => chip(x)).join('') + r.dropped.map(x => chip(x, true)).join(''), altLinks());
     res.innerHTML = readBox.replace('<!--st-->', '<div class="lk-st">Looking for the book…</div>');
     let out;
-    try { out = await searchCover(r, type()); } catch { out = { list: [], used: r.query }; }
+    try { out = await searchCover(r, type()); }
+    catch (e) {
+      if (my !== tok) return;
+      if (['signin', 'nofn', 'nokey', 'forbidden'].includes(e.message)) { readBox = readBox.replace('<!--st-->', ''); showResults({ list: [] }, [`⚠️ ${errText(e, type() === 'film' ? 'Movies' : 'Board games')}`]); return; }
+      out = { list: [], used: r.query };
+    }
     if (my !== tok) return;
     lastQ = out.used.toLowerCase(); $('#lk-q').value = lastQ;
-    readBox = readBox.replace('<!--st-->', out.list.length ? '<div class="lk-st">Best matches first: pick your book</div>' : '<div class="lk-st bad">No book matches this text. Try ▦ the barcode, or type the title above.</div>');
+    readBox = readBox.replace('<!--st-->', out.list.length ? `<div class="lk-st">Best matches first: pick your ${type() === 'film' ? 'movie' : type() === 'giochi' ? 'game' : 'book'}</div>` : `<div class="lk-st bad">Nothing matches this text. Try ▦ the barcode, or type the title above.</div>`);
     showResults(out, [out.note]);
   }
 

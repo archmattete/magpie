@@ -13,7 +13,7 @@ const PhotoID = (() => {
   const T = 'vendor/tesseract/';
   const abs = p => new URL(p, location.href).href;
   // proporzioni della cornice (larghezza / altezza)
-  const RATIO = { card: 63 / 88, cover: 2 / 3 };
+  const RATIO = { card: 63 / 88, cover: 2 / 3, box: 1 };   // box: scatola di un gioco da tavolo (quasi quadrata)
   // fasce da leggere, in frazioni della carta: [x0, y0, x1, y1]
   const BANDS = {
     magic: { name: [0.05, 0.03, 0.80, 0.105], info: [0.0, 0.88, 0.62, 1.0] },
@@ -253,18 +253,19 @@ const PhotoID = (() => {
     return $('#dlg-ph');
   }
   // posizione delle fasce nella cornice, per gioco
-  function drawFrame(mode, game) {
+  function drawFrame(mode, game, shape) {
     const f = $('#ph-frame');
     f.className = `ph-frame ${mode}`;
     const vw = Math.min(window.innerWidth, 560), vh = window.innerHeight - 190;
-    let w = vw * (mode === 'card' ? 0.74 : 0.78), h = w / RATIO[mode];
-    if (h > vh * 0.86) { h = vh * 0.86; w = h * RATIO[mode]; }
+    const ratio = RATIO[mode === 'cover' && shape === 'box' ? 'box' : mode];
+    let w = vw * (mode === 'card' ? 0.74 : ratio === 1 ? 0.86 : 0.78), h = w / ratio;
+    if (h > vh * 0.86) { h = vh * 0.86; w = h * ratio; }
     f.style.width = `${w}px`; f.style.height = `${h}px`;
     const B = BANDS[game] || BANDS.magic;
     const put = (el, r) => Object.assign(el.style, { left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${(r[2] - r[0]) * 100}%`, height: `${(r[3] - r[1]) * 100}%` });
     put(f.querySelector('.n'), B.name); put(f.querySelector('.i'), B.info);
     f.querySelector('.i span').textContent = game === 'yugioh' || game === 'onepiece' ? 'CARD CODE' : 'NUMBER · SET';
-    $('#ph-msg').textContent = mode === 'card' ? 'Fit the card in the frame and tap the button, or pick a photo from the gallery' : 'Fit the front cover in the frame and tap the button, or pick a photo from the gallery';
+    $('#ph-msg').textContent = mode === 'card' ? 'Fit the card in the frame and tap the button, or pick a photo from the gallery' : (shape === 'box' ? 'Fit the box lid in the frame' : shape === 'case' ? 'Fit the front of the case in the frame' : 'Fit the front cover in the frame') + ' and tap the button, or pick a photo from the gallery';
     $('#ph-mode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.phm === mode));
   }
   // la parte del video dentro la cornice (il video riempie lo schermo con object-fit: cover)
@@ -288,7 +289,7 @@ const PhotoID = (() => {
     return c;
   }
 
-  function capture(mode, game) {
+  function capture(mode, game, shape) {
     return new Promise(async resolve => {
       const d = dialog(), video = $('#ph-video');
       let stream = null, done = false;
@@ -300,8 +301,8 @@ const PhotoID = (() => {
         if (d.open) d.close();
         resolve(r);
       };
-      drawFrame(mode, game);
-      $('#ph-mode').onclick = e => { const b = e.target.closest('[data-phm]'); if (b) { mode = b.dataset.phm; drawFrame(mode, game); } };
+      drawFrame(mode, game, shape);
+      $('#ph-mode').onclick = e => { const b = e.target.closest('[data-phm]'); if (b) { mode = b.dataset.phm; drawFrame(mode, game, shape); } };
       $('#ph-cancel').onclick = () => finish(null);
       d.oncancel = e => { e.preventDefault(); finish(null); };
       const inp = $('#ph-gal input');
