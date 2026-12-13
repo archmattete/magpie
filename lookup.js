@@ -21,7 +21,7 @@ const Lookup = (() => {
     fumetti: '<b>Google Books</b> + <b>Open Library</b> · 📷 cover, ▦ barcode, series, title or ISBN',
     manga: '<b>Google Books</b> (volumes) + <b>AniList</b> (series) · 📷 cover, ▦ barcode, name or ISBN',
     musica: '<b>MusicBrainz</b> · covers from <b>Cover Art Archive</b> · album, artist or barcode',
-    film: '<b>TMDB</b> · 📷 cover, ▦ barcode or movie title',
+    film: '<b>TMDB</b> · 📷 cover, ▦ barcode or film title',
     giochi: '<b>BoardGameGeek</b> · 📷 box, ▦ barcode or game name',
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
@@ -521,7 +521,7 @@ const Lookup = (() => {
       <div class="lk-prints">${s.list.map((o, k) => tile(k, o.img, o.t, o.sub)).join('')}${mine}</div>
       ${s.list.length ? `${s.data ? `<label class="check lk-upd"><input type="checkbox" id="lk-upd"${s.upd ? ' checked' : ''}> Also update ${s.t === 'musica' ? 'label, year, country and catalog no.' : 'publisher, year and ISBN'}</label>` : ''}
       <button type="button" class="btn primary lk-use" data-lk="cvuse">✓ Use this cover</button>` : ''}
-      <p class="hint">${s.t === 'musica' ? 'All the releases of this album on MusicBrainz, the ones with a cover first. ▦ The barcode finds the exact one.' : s.t === 'film' ? 'The posters of this movie on TMDB, Italian first.' : 'Other editions of this book.'}</p>`;
+      <p class="hint">${s.t === 'musica' ? 'All the releases of this album on MusicBrainz, the ones with a cover first. ▦ The barcode finds the exact one.' : s.t === 'film' ? 'The posters of this film on TMDB, Italian first.' : 'Other editions of this book.'}</p>`;
     $('#lookup').innerHTML = `<div class="lk-head">🔄 Change cover</div><div class="lk-res" id="lk-res">${head}${body}</div>`;
   }
   function closeCover() {
@@ -747,7 +747,7 @@ const Lookup = (() => {
     }
     if (my !== tok) return;
     lastQ = out.used.toLowerCase(); $('#lk-q').value = lastQ;
-    readBox = readBox.replace('<!--st-->', out.list.length ? `<div class="lk-st">Best matches first: pick your ${type() === 'film' ? 'movie' : type() === 'giochi' ? 'game' : 'book'}</div>` : `<div class="lk-st bad">Nothing matches this text. Try ▦ the barcode, or type the title above.</div>`);
+    readBox = readBox.replace('<!--st-->', out.list.length ? `<div class="lk-st">Best matches first: pick your ${type() === 'film' ? 'film' : type() === 'giochi' ? 'game' : 'book'}</div>` : `<div class="lk-st bad">Nothing matches this text. Try ▦ the barcode, or type the title above.</div>`);
     showResults(out, [out.note]);
   }
 
