@@ -85,7 +85,7 @@ const Notify = (() => {
   function render() {
     const box = $('#notify-box');
     if (!box) return;
-    if (!Sync.user()) { box.innerHTML = '<p class="hint">Sign in (Sync phone ↔ PC) to get notifications on this phone.</p>'; return; }
+    if (!Sync.user()) { box.innerHTML = '<p class="hint">Sign in (Sync phone ↔ PC) to get notifications on this device.</p>'; return; }
     if (!supported()) { box.innerHTML = '<p class="hint">This browser can\'t receive notifications. On iPhone, add MAGPIE to the home screen first.</p>'; return; }
     if (!prefs) { box.innerHTML = '<p class="hint">Loading…</p>'; return; }
     const on = !!sub && Notification.permission === 'granted';
@@ -93,7 +93,7 @@ const Notify = (() => {
     const sel = (key, opts) => `<select data-nt="${key}">${opts.map(([v, t]) => `<option value="${v}"${String(prefs[key]) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
     box.innerHTML = `
       ${msg ? `<p class="hint warn">${msg}</p>` : ''}
-      <div class="ncard${on ? ' on' : ''}"><div class="nrow"><div><b>This phone</b><small>${device()} · ${state}</small></div>${sw('device', on, busy)}</div></div>
+      <div class="ncard${on ? ' on' : ''}"><div class="nrow"><div><b>This device</b><small>${device()} · ${state}</small></div>${sw('device', on, busy)}</div></div>
       <div class="ncard${on ? '' : ' off'}">
         ${row('🔔 Price alerts', 'A wishlist card reached your price or dropped by your %', 'alerts')}
         <div class="nrow"><div><b>📊 Weekly summary</b><small>Collection and wishlist, every ${sel('wday', DAYS.map((d, i) => [i, d]))} at ${sel('hour', Array.from({ length: 17 }, (_, h) => [h + 6, `${h + 6}:00`]))}</small></div>${sw('weekly', prefs.weekly)}</div>
