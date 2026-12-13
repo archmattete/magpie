@@ -101,15 +101,15 @@ const Notify = (() => {
         ${row('⚠️ Problems', 'The weekly backup failed or is missing', 'problems')}
       </div>
       <button class="btn" id="nt-test"${on ? '' : ' disabled'}>📨 Send a test notification</button>
-      <div class="ncard nsound"><div class="nrow"><div><b>🔊 MAGPIE sound</b><small>Play it when you add something to the collection</small></div><label class="switch"><input type="checkbox" id="nt-sound"${localStorage.getItem('sound:add') === '0' ? '' : ' checked'}><i></i></label></div>
-        <div class="nsound-acts"><button type="button" class="btn sm" id="nt-play">▶ Play</button><a class="btn sm" href="sounds/magpie-treasure.mp3" download="MAGPIE notification.mp3">⬇️ Download for notifications</a></div>
+      <div class="ncard nsound"><div class="nrow"><div><b>🔊 MAGPIE sound</b><small>When you add something: Treasure for the collection, Star for the wishlist, Soft for Want to watch / read / play</small></div><label class="switch"><input type="checkbox" id="nt-sound"${localStorage.getItem('sound:add') === '0' ? '' : ' checked'}><i></i></label></div>
+        <div class="nsound-acts"><button type="button" class="btn sm" data-play="treasure">▶ Treasure</button><button type="button" class="btn sm" data-play="star">▶ Star</button><button type="button" class="btn sm" data-play="soft">▶ Soft</button><a class="btn sm" href="sounds/magpie-treasure.mp3" download="MAGPIE notification.mp3">⬇️ Download for notifications</a></div>
         <p class="hint">To hear it for MAGPIE notifications on Android: save the file, then Settings → Apps → MAGPIE (or Chrome → this site) → Notifications → Sound → pick “MAGPIE notification”. On Windows notifications always use the system sound.</p></div>
       <p class="hint">Checked every morning after the nightly prices, around 7:45. Price alerts and big moves work for the cards in the nightly price history (Magic, Pokémon and Yu-Gi-Oh! sets MAGPIE follows); for the others you see them when you open MAGPIE.</p>`;
   }
 
   function bind() {
     $('#notify-box').addEventListener('change', async e => {
-      if (e.target.id === 'nt-sound') { localStorage.setItem('sound:add', e.target.checked ? '1' : '0'); if (e.target.checked) playTreasure(); return; }
+      if (e.target.id === 'nt-sound') { localStorage.setItem('sound:add', e.target.checked ? '1' : '0'); if (e.target.checked) playTreasure(true); return; }
       const k = e.target.dataset.nt;
       if (!k) return;
       if (k === 'device') {
@@ -120,7 +120,7 @@ const Notify = (() => {
       }
       savePrefs({ [k]: e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value) });
     });
-    $('#notify-box').addEventListener('click', e => { if (e.target.id === 'nt-test') test(e.target); if (e.target.id === 'nt-play') playTreasure(true); });
+    $('#notify-box').addEventListener('click', e => { if (e.target.id === 'nt-test') test(e.target); if (e.target.dataset.play) playTreasure(true, e.target.dataset.play); });
     $('#btn-menu').addEventListener('click', () => { render(); load().then(render).catch(() => {}); });
   }
 
