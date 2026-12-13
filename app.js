@@ -226,6 +226,7 @@ const WANT = {
   fumetti: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['comic', 'comics'] },
   manga: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['manga', 'manga'] },
   giochi: { icon: '🎲', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
+  musica: { icon: '🎧', label: 'Want to listen', done: 'Listened', verb: 'listen to', noun: ['album', 'albums'] },
   videogiochi: { icon: '🕹️', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
 };
 let showWant = false;

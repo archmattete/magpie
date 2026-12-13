@@ -51,7 +51,7 @@ const Lookup = (() => {
     nofn: 'The "lookup" function is not on Supabase yet (setup steps in the chat).',
     nokey: `${what} need a free key saved in Supabase (setup steps in the chat).`,
     forbidden: 'This MAGPIE account is not the one in MAGPIE_OWNER.',
-  }[e.message] || `Search failed (${e.message}).`);
+  }[e.message] || (/^MusicBrainz/.test(e.message) ? e.message : `Search failed (${e.message}).`));
   const yearOf = d => String(d || '').match(/\d{4}/)?.[0] || '';
   const country = c => { if (!c) return ''; if (c === 'XE') return 'Europe'; if (c === 'XW') return 'Worldwide'; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c); } catch { return c; } };
   // "One Piece. Vol. 100" → { series: "One Piece", issue: "100" }
@@ -164,6 +164,17 @@ const Lookup = (() => {
   }
 
   /* ---------- Musica: MusicBrainz ---------- */
+  // MusicBrainz accetta circa una richiesta al secondo: le mette in fila e, se risponde 503 (occupato), riprova
+  let mbLast = 0;
+  async function mbJSON(url) {
+    for (let k = 0; ; k++) {
+      const wait = mbLast + 1100 - Date.now();
+      mbLast = Math.max(Date.now(), mbLast + 1100);
+      if (wait > 0) await sleep(wait);
+      try { return await getJSON(url); }
+      catch (e) { if (e.status !== 503 || k >= 3) throw e.status === 503 ? new Error('MusicBrainz is busy right now: try again in a few seconds') : e; await sleep(1200 * (k + 1)); }
+    }
+  }
   const luc = s => s.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
   function mbFormat(media) {
     const f = (media || []).map(m => m.format || '');
@@ -179,8 +190,11 @@ const Lookup = (() => {
   }
   async function searchMusic(q) {
     const digits = q.replace(/\s/g, '');
-    const query = /^\d{8,14}$/.test(digits) ? `barcode:${digits}` : `release:(${luc(q)}) OR artist:(${luc(q)})`;
-    const j = await getJSON(`https://musicbrainz.org/ws/2/release/?query=${enc(query)}&fmt=json&limit=25`);
+    // ogni parola può essere nel titolo o nell'artista: "currents tame impala" trova Currents di Tame Impala
+    const words = q.toLowerCase().split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}'’]/gu, '')).filter(Boolean);
+    const query = /^\d{8,14}$/.test(digits) ? `barcode:${digits}`
+      : words.map(w => `(release:${luc(w)} OR artist:${luc(w)} OR releasegroup:${luc(w)})`).join(' AND ');
+    const j = await mbJSON(`https://musicbrainz.org/ws/2/release/?query=${enc(query)}&fmt=json&limit=25`);
     return { list: (j?.releases || []).map(r => mbRelease(r)) };
   }
   function mbRelease(r, rgId) {
@@ -501,14 +515,14 @@ const Lookup = (() => {
     // musica: tutte le uscite dello stesso album (release group) su MusicBrainz
     let rg = '';
     const code = String(fields.barcode || '').replace(/\D/g, '');
-    if (code.length >= 8) rg = (await getJSON(`https://musicbrainz.org/ws/2/release/?query=${enc(`barcode:${code}`)}&fmt=json&limit=1`).catch(() => null))?.releases?.[0]?.['release-group']?.id || '';
+    if (code.length >= 8) rg = (await mbJSON(`https://musicbrainz.org/ws/2/release/?query=${enc(`barcode:${code}`)}&fmt=json&limit=1`).catch(() => null))?.releases?.[0]?.['release-group']?.id || '';
     if (!rg) {
       const q = `releasegroup:(${luc(title)})${fields.artist ? ` AND artist:(${luc(fields.artist)})` : ''}`;
-      const g = (await getJSON(`https://musicbrainz.org/ws/2/release-group/?query=${enc(q)}&fmt=json&limit=5`))?.['release-groups'] || [];
+      const g = (await mbJSON(`https://musicbrainz.org/ws/2/release-group/?query=${enc(q)}&fmt=json&limit=5`))?.['release-groups'] || [];
       rg = (g.find(x => sim(norm(x.title), norm(title)) >= 0.8) || g[0])?.id || '';
     }
     if (!rg) return { list: [] };
-    const j = await getJSON(`https://musicbrainz.org/ws/2/release?release-group=${rg}&inc=artist-credits+labels+media&fmt=json&limit=100`);
+    const j = await mbJSON(`https://musicbrainz.org/ws/2/release?release-group=${rg}&inc=artist-credits+labels+media&fmt=json&limit=100`);
     const rels = (j?.releases || []).map(r => mbRelease(r, rg)).sort((a, b) => b.art - a.art || String(a.rel.date || '9').localeCompare(String(b.rel.date || '9')));
     return { list: rels.slice(0, 30).map(x => ({ img: x.art ? x.row.img : '', t: [x.label, x.yr].filter(Boolean).join(' · ') || x.rel.title, sub: [country(x.rel.country), x.data.fields.format || (x.rel.media || []).map(m => m.format).join(' + '), x.cat].filter(Boolean).join(' · '), data: x.data })), data: true };
   }
