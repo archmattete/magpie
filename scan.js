@@ -260,10 +260,10 @@ const Scan = (() => {
     const sw = Math.max(cv.width, cv.height) / 160;
     function paint() {
       const C = S.corners;
-      let h = `<polygon points="${C.map(p => p.join(',')).join(' ')}" fill="rgba(139,124,255,.12)" stroke="#8b7cff" stroke-width="${sw}"/>`;
-      for (let i = 1; i < cols; i++) { const a = L(C[0], C[1], i / cols), b = L(C[3], C[2], i / cols); h += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#5ad1ff" stroke-width="${sw * .8}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`; }
-      for (let i = 1; i < rows; i++) { const a = L(C[0], C[3], i / rows), b = L(C[1], C[2], i / rows); h += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#5ad1ff" stroke-width="${sw * .8}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`; }
-      C.forEach((p, i) => { h += `<circle cx="${p[0]}" cy="${p[1]}" r="${sw * 6}" fill="rgba(139,124,255,.35)" stroke="#fff" stroke-width="${sw}" data-i="${i}"/><circle cx="${p[0]}" cy="${p[1]}" r="${sw * 1.4}" fill="#fff" pointer-events="none"/>`; });
+      let h = `<polygon points="${C.map(p => p.join(',')).join(' ')}" fill="rgba(58,156,200,.12)" stroke="#3a9cc8" stroke-width="${sw}"/>`;
+      for (let i = 1; i < cols; i++) { const a = L(C[0], C[1], i / cols), b = L(C[3], C[2], i / cols); h += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#5fb872" stroke-width="${sw * .8}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`; }
+      for (let i = 1; i < rows; i++) { const a = L(C[0], C[3], i / rows), b = L(C[1], C[2], i / rows); h += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#5fb872" stroke-width="${sw * .8}" stroke-dasharray="${sw * 3} ${sw * 2}"/>`; }
+      C.forEach((p, i) => { h += `<circle cx="${p[0]}" cy="${p[1]}" r="${sw * 6}" fill="rgba(58,156,200,.35)" stroke="#fff" stroke-width="${sw}" data-i="${i}"/><circle cx="${p[0]}" cy="${p[1]}" r="${sw * 1.4}" fill="#fff" pointer-events="none"/>`; });
       svg.innerHTML = h;
     }
     paint();

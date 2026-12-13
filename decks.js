@@ -106,8 +106,8 @@ const Decks = (() => {
     }
     const area = `${path} L${pts[6][0]},${base} L${pts[0][0]},${base} Z`;
     return `<svg class="mcurve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mana curve">
-      <defs><linearGradient id="mcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b7cff" stop-opacity=".35"/><stop offset="1" stop-color="#8b7cff" stop-opacity="0"/></linearGradient></defs>
-      ${counts.map((v, i) => { const x = gap + i * (bw + gap), h = (v / max) * (base - top); return `<rect x="${x}" y="${base - h}" width="${bw}" height="${h}" rx="4" fill="#8b7cff" opacity=".28"/>`; }).join('')}
+      <defs><linearGradient id="mcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a9cc8" stop-opacity=".35"/><stop offset="1" stop-color="#3a9cc8" stop-opacity="0"/></linearGradient></defs>
+      ${counts.map((v, i) => { const x = gap + i * (bw + gap), h = (v / max) * (base - top); return `<rect x="${x}" y="${base - h}" width="${bw}" height="${h}" rx="4" fill="#3a9cc8" opacity=".28"/>`; }).join('')}
       <path d="${area}" fill="url(#mcg)"/>
       <path d="${path}" fill="none" stroke="#a99cff" stroke-width="2.4" stroke-linecap="round"/>
       ${pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff"/>${counts[i] ? `<text x="${x}" y="${y - 7}" text-anchor="middle" class="cv">${counts[i]}</text>` : ''}<text x="${x}" y="${H - 6}" text-anchor="middle" class="cl">${i < 6 ? i : '6+'}</text>`).join('')}

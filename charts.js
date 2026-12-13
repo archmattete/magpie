@@ -397,7 +397,7 @@ function renderItemMarket(item) {
     ${notes.length ? `<p class="hint">${notes.map(esc).join(' ')}</p>` : ''}`;
   if (vals.length > 1 || !wish && vals.length) {
     const tgt = wish && item.alert?.mode === 'below' && item.alert.price != null ? Number(item.alert.price) : null;
-    const series = [{ vals, color: '#8b7cff', width: 2.2, area: true, name: wish ? 'Price' : 'Value' }];
+    const series = [{ vals, color: '#3a9cc8', width: 2.2, area: true, name: wish ? 'Price' : 'Value' }];
     if (tgt != null) series.push({ vals: vals.map(() => tgt), color: '#3ddc97', width: 1.6, name: 'Target', dash: '6 5' });
     // il dialogo deve essere visibile per misurare la larghezza
     requestAnimationFrame(() => drawChart($('#item-chart'), { days, series, height: 170 }));
