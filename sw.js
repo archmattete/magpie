@@ -1,4 +1,4 @@
-const CACHE = 'magpie-v77';
+const CACHE = 'magpie-v78';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js', 'barcode.js', 'photoid.js', 'lookup.js', 'sounds/magpie-treasure.mp3', 'sounds/magpie-star.mp3', 'sounds/magpie-soft.mp3', 'vendor/mana/mana.css', 'vendor/mana/mana.woff2', 'vendor/keyrune/keyrune-map.js', 'vendor/keyrune/keyrune.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -68,11 +68,23 @@ self.addEventListener('fetch', e => {
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Rete prima, cache se offline: così gli aggiornamenti arrivano subito
-  e.respondWith(
-    fetch(e.request, { cache: 'no-cache' })   // chiede sempre al server se c'è una versione nuova
-      .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
-      .catch(() => caches.match(e.request))
-  );
+  // Se la rete è lenta (oltre 6 s) o il server risponde con un errore, usa la copia salvata:
+  // così una connessione debole non lascia l'app a metà
+  e.respondWith((async () => {
+    const cached = () => caches.match(e.request);
+    try {
+      const r = await Promise.race([
+        fetch(e.request, { cache: 'no-cache' }),   // chiede sempre al server se c'è una versione nuova
+        new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000)),
+      ]);
+      if (!r.ok) return (await cached()) || r;
+      const copy = r.clone();
+      e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)));
+      return r;
+    } catch {
+      return (await cached()) || fetch(e.request);
+    }
+  })());
 });
 
 /* ---------- Notifiche push ---------- */

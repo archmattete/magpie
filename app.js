@@ -1682,26 +1682,21 @@ function hideSplash() {
   setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, Math.max(0, 1200 - (performance.now() - splashStart)));
 }
 
+// Se l'apertura non riesce, invece di una pagina vuota mostra cosa è successo e un pulsante per ricaricare
+const startErrors = [];
+function showStartError(err) {
+  if (document.getElementById('start-error')) return;
+  const box = document.createElement('div');
+  box.id = 'start-error';
+  box.className = 'start-error';
+  box.innerHTML = `<b>MAGPIE didn't open properly</b><p>Often it's a weak connection while the app was updating. Your data is safe on this device.</p>
+    <button type="button" class="btn primary">↻ Reload</button><small>${esc(String(err?.message || err || '').slice(0, 160))}</small>`;
+  box.querySelector('button').onclick = () => location.reload();
+  document.querySelector('main, .main, body').prepend(box);
+}
+window.addEventListener('error', e => { if (!items.length && !document.querySelector('#tabs')?.children.length) showStartError(e.error || e.message); });
+
 async function init() {
-  $('#type-select').innerHTML = Object.entries(TYPES).map(([k, d]) => `<option value="${k}">${d.icon} ${esc(d.label)}</option>`).join('');
-  $('#sort').value = localStorage.getItem('sort') || 'game';
-  savePortfolios();
-  renderPortfolioSelect();
-  bindEvents();
-  bindDateFields();
-  bindPrivacy();
-  await DB.open();
-  items = await DB.all();
-  await loadHistory().catch(() => {});
-  hideSplash();
-  const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
-  if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
-  render();
-  applyBundledFixes().then(() => backfillHistory()).catch(() => {}).then(() => Wish.seed()).catch(() => {});
-  maybeRefreshPrices();
-  Sync.init();
-  Notify.listen();
-  Notify.deepLink();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
@@ -1716,7 +1711,26 @@ async function init() {
       location.reload();
     });
   }
+  $('#type-select').innerHTML = Object.entries(TYPES).map(([k, d]) => `<option value="${k}">${d.icon} ${esc(d.label)}</option>`).join('');
+  $('#sort').value = localStorage.getItem('sort') || 'game';
+  savePortfolios();
+  renderPortfolioSelect();
+  for (const step of [bindEvents, bindDateFields, bindPrivacy]) {
+    try { step(); } catch (e) { console.error(e); startErrors.push(e); }
+  }
+  await DB.open();
+  items = await DB.all();
+  await loadHistory().catch(() => {});
+  hideSplash();
+  const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
+  if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
+  try { render(); } catch (e) { console.error(e); startErrors.push(e); showStartError(e); }
+  applyBundledFixes().then(() => backfillHistory()).catch(() => {}).then(() => Wish.seed()).catch(() => {});
+  maybeRefreshPrices();
+  Sync.init();
+  Notify.listen();
+  Notify.deepLink();
   if (navigator.storage?.persist) navigator.storage.persist();
 }
 
-init().catch(err => { hideSplash(); console.error(err); });
+init().catch(err => { hideSplash(); console.error(err); showStartError(err); });
