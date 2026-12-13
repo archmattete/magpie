@@ -200,9 +200,20 @@ let items = [];
 let currentTab = 'all';
 let showWish = false;    // dentro ogni categoria: collezione oppure wishlist
 const wishView = () => showWish && !['loans', 'sold', 'gifts'].includes(currentTab);
+// Liste "da vedere / leggere / giocare": non sono possedute, con lo storico di quelle già fatte
+const WANT = {
+  film: { icon: '👀', label: 'Want to watch', done: 'Watched', verb: 'watch', noun: ['film', 'films'] },
+  libri: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['book', 'books'] },
+  fumetti: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['comic', 'comics'] },
+  manga: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['manga', 'manga'] },
+  giochi: { icon: '🎲', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
+};
+let showWant = false;
+const wantView = () => showWant && !!WANT[currentTab];
 let giftView = 'given';  // sezione Regali: regalati da me oppure ricevuti
 // fuori dalla collezione: venduto oppure regalato a qualcuno
-const gone = i => !!(i.sold || i.gifted);
+// (anche le liste "want": non fanno parte della collezione)
+const gone = i => !!(i.sold || i.gifted || i.want);
 const received = i => !!(i.giftIn || i.giftFrom);
 let currentGame = '';    // filtro per gioco di carte ('' = tutti)
 let editing = null;      // oggetto in modifica (null = nuovo)
@@ -242,6 +253,7 @@ function tabFilter(tab) {
   if (tab === 'loans') return i => !!i.loanedTo && !gone(i);
   if (tab === 'gifts') return giftView === 'given' ? (i => i.gifted) : received;
   if (tab === 'all') return i => !gone(i) && !!i.wishlist === showWish;
+  if (showWant && WANT[tab]) return i => i.type === tab && i.want && !i.sold && !i.gifted;
   return i => i.type === tab && !gone(i) && !!i.wishlist === showWish;
 }
 
@@ -270,7 +282,12 @@ function renderTabs() {
   } else if (!seg.hidden) {
     const inCat = i => !gone(i) && (currentTab === 'all' || i.type === currentTab);
     const own = scope.filter(i => inCat(i) && !i.wishlist).length, wish = scope.filter(i => inCat(i) && i.wishlist).length;
-    seg.innerHTML = `<button class="${!showWish ? 'on' : ''}" data-wish="0">📦 Collection<small>${own}</small></button><button class="${showWish ? 'on' : ''}" data-wish="1">⭐ Wishlist<small>${wish}</small></button>`;
+    const W = WANT[currentTab], wv = wantView();
+    const wantN = W ? scope.filter(i => i.type === currentTab && i.want && !i.sold && !i.gifted && !i.doneAt).length : 0;
+    seg.classList.toggle('three', !!W);
+    seg.innerHTML = `<button class="${!showWish && !wv ? 'on' : ''}" data-wish="0">📦 Collection<small>${own}</small></button>` +
+      (W ? `<button class="want${wv ? ' on' : ''}" data-want="1">${W.icon} ${W.label}<small>${wantN}</small></button>` : '') +
+      `<button class="${showWish && !wv ? 'on' : ''}" data-wish="1">⭐ Wishlist<small>${wish}</small></button>`;
   }
 }
 
@@ -358,7 +375,8 @@ function render() {
 
   scheduleSnapshot();
   if (currentTab === 'gifts') { renderGifts(list); return; }
-  $('#list').classList.remove('glist');
+  if (wantView()) { renderWant(list); return; }
+  $('#list').classList.remove('glist', 'wlist');
   renderHero(list);
   navList = list.map(i => i.id);
   const trend = trendStart(list);
@@ -392,6 +410,7 @@ function render() {
     const badges = [];
     if (!TYPES[currentTab] && i.type !== 'carte') badges.push(`<span class="badge">${def.icon} ${esc(def.label)}</span>`);
     if (i.wishlist && !wishView()) badges.push('<span class="badge wish">⭐ Wanted</span>');
+    if (WANT[i.type] && (i.doneAt || i.rating)) badges.push(`<span class="badge seen">✓ ${i.rating ? '★'.repeat(i.rating) : esc(WANT[i.type].done)}</span>`);
     if (i.loanedTo) badges.push(`<span class="badge loan">🤝 ${esc(i.loanedTo)}</span>`);
     if (i.gifted) badges.push(`<span class="badge gift">🎁 ${esc(i.giftTo || 'Gifted')}</span>`);
     else if (received(i)) badges.push(`<span class="badge got">🎀 ${esc(i.giftFrom || 'Gift')}</span>`);
@@ -441,6 +460,68 @@ const giftWhen = d => {
 };
 // "quando" di un regalo: un anno (2019) oppure una data (2019/12/25)
 const readGiftDate = v => { const t = String(v || '').trim(); return /^\d{4}$/.test(t) ? t : readDate(t); };
+/* ---------- 👀 Da vedere / leggere / giocare, con lo storico ---------- */
+const stars = n => n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '';
+const doneWhen = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+function renderWant(list) {
+  const W = WANT[currentTab];
+  const todo = list.filter(i => !i.doneAt).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const done = list.filter(i => i.doneAt).sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)));
+  const n = k => `${k} ${W.noun[k === 1 ? 0 : 1]}`;
+  $('#count').textContent = `${n(todo.length)} to ${W.verb} · ${done.length} ${W.done.toLowerCase()}`;
+  $('#empty').hidden = list.length > 0;
+  // quanto tempo (film) o quante pagine (libri) ti aspettano
+  const mins = currentTab === 'film' ? todo.reduce((s, i) => s + (Number(i.fields?.duration) || 0), 0) : 0;
+  const pages = ['libri', 'fumetti', 'manga'].includes(currentTab) ? todo.reduce((s, i) => s + (Number(i.fields?.pages) || 0), 0) : 0;
+  const month = today().slice(0, 7);
+  const added = todo.filter(i => i.createdAt && new Date(i.createdAt).toISOString().slice(0, 7) === month).length;
+  const doneYear = done.filter(i => String(i.doneAt).slice(0, 4) === month.slice(0, 4)).length;
+  $('#hero').hidden = false;
+  $('#hero').classList.remove('clickable');
+  $('#hero').innerHTML = `<div class="hero-label">${W.icon} ${W.label}</div>
+    <div class="hero-value">${n(todo.length)}</div>
+    <div class="hero-row">${mins ? `<span class="chip">about <b>${Math.floor(mins / 60)} h ${mins % 60} min</b> to watch</span>` : ''}${pages ? `<span class="chip">about <b>${pages.toLocaleString('en-GB')}</b> pages</span>` : ''}${added ? `<span class="chip"><b>${added}</b> added this month</span>` : ''}<span class="chip"><b>${doneYear}</b> ${W.done.toLowerCase()} in ${month.slice(0, 4)}</span></div>`;
+  navList = [...todo, ...done].map(i => i.id);
+  const extra = i => [i.type === 'film' && i.fields?.duration ? `${i.fields.duration} min` : '', ['libri', 'fumetti', 'manga'].includes(i.type) && i.fields?.pages ? `${i.fields.pages} pages` : ''].filter(Boolean);
+  const row = (i, isDone) => {
+    const img = i.photo || i.imageUrl;
+    const sub = [...TYPES[i.type].sub(i.fields || {}).filter(x => x && !/^(DVD|Blu-ray|4K UHD|VHS|Digital|Other)$/.test(x)), ...extra(i)].join(' · ');
+    return `<div class="wrow${isDone ? ' done' : ''}" data-id="${esc(i.id)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="wph">${TYPES[i.type].icon}</span>`}
+      <span class="t"><b>${esc(i.title)}</b><small>${esc(sub)}</small>${isDone ? `<small class="when">${esc(W.done)} ${esc(doneWhen(i.doneAt))}${i.rating ? ` · <span class="stars">${stars(i.rating)}</span>` : ''}</small>` : i.wantWhy ? `<small class="why">💬 ${esc(i.wantWhy)}</small>` : ''}</span>
+      ${isDone ? '' : `<button type="button" class="wdone" data-done="${esc(i.id)}">✓ ${esc(W.done)}</button>`}</div>`;
+  };
+  $('#list').classList.remove('glist');
+  $('#list').classList.add('wlist');
+  $('#list').innerHTML = todo.map(i => row(i, false)).join('') +
+    (done.length ? `<div class="gyear">✓ ${esc(W.done)} <span>${done.length}</span></div>` + done.map(i => row(i, true)).join('') : '');
+}
+// "✓ Watched": voto facoltativo, poi resta nello storico oppure passa in wishlist / collezione
+let doneItem = null, doneStars = 0;
+function openDone(item) {
+  const W = WANT[item.type];
+  doneItem = item; doneStars = item.rating || 0;
+  $('#done-title').textContent = `✓ ${W.done} “${item.title}”`;
+  $('#done-own').textContent = `📦 I own it now · move to Collection`;
+  $('#done-wish').textContent = `⭐ Move to Wishlist (I want to buy it)`;
+  doneStarsUI();
+  $('#dlg-done').showModal();
+}
+function doneStarsUI() { document.querySelectorAll('#done-stars button').forEach((b, k) => b.classList.toggle('on', k < doneStars)); }
+async function finishDone(where) {
+  const it = doneItem;
+  if (!it) return;
+  const W = WANT[it.type];
+  const item = { ...it, doneAt: it.doneAt || today(), rating: doneStars || undefined, updatedAt: Date.now() };
+  if (where === 'wish') Object.assign(item, { want: undefined, wishlist: true });
+  if (where === 'own') Object.assign(item, { want: undefined, wishlist: false });
+  await DB.put(item);
+  items[items.findIndex(i => i.id === item.id)] = item;
+  $('#dlg-done').close();
+  doneItem = null;
+  render();
+  toast(where === 'wish' ? `${item.title}: ${W.done.toLowerCase()}, now in your wishlist` : where === 'own' ? `${item.title}: ${W.done.toLowerCase()}, now in your collection` : `${item.title}: ${W.done.toLowerCase()} ✓`);
+}
+
 function renderGifts(list) {
   const given = giftView === 'given';
   const when = i => given ? i.giftDate : i.giftInDate;
@@ -614,6 +695,10 @@ function openItem(item) {
     form.location.value = item.location || '';
     form.tags.value = (item.tags || []).join(', ');
     form.wishlist.checked = !!item.wishlist;
+    listVal = item.want ? 'want' : item.wishlist ? 'wish' : 'own';
+    form.wantWhy.value = item.wantWhy || '';
+    form.doneAt.value = showDate(item.doneAt);
+    form.rating.value = item.rating || '';
     form.loanedTo.value = item.loanedTo || '';
     form.loanedDate.value = showDate(item.loanedDate);
     form.notes.value = item.notes || '';
@@ -628,8 +713,11 @@ function openItem(item) {
     form.soldDate.value = showDate(item.soldDate);
   } else {
     form.wishlist.checked = wishView();
+    listVal = wantView() ? 'want' : wishView() ? 'wish' : 'own';
+    form.rating.value = '';
   }
   giftUI();
+  listUI();
   showPhoto(item?.photo || item?.imageUrl);
   updateProfit();
   renderItemMarket(item);
@@ -665,6 +753,23 @@ function updateProfit() {
 }
 
 // campi del regalo attivi solo con la casella spuntata
+let listVal = 'own';
+function listUI() {
+  const f = $('#item-form'), W = WANT[f.type.value];
+  $('#list-f').hidden = !W;
+  $('#wish-check').hidden = !!W;
+  $('#seen-fs').hidden = !W;
+  if (!W) return;
+  if (!['own', 'want', 'wish'].includes(listVal)) listVal = 'own';
+  $('#list-want').textContent = `${W.icon} ${W.label}`;
+  document.querySelectorAll('#list-seg [data-list]').forEach(b => b.classList.toggle('on', b.dataset.list === listVal));
+  f.wishlist.checked = listVal === 'wish';
+  $('#want-why').hidden = listVal !== 'want';
+  $('#want-why-l').textContent = `Why I want to ${W.verb} it`;
+  $('#seen-legend').textContent = `✓ ${W.done}`;
+  $('#seen-when-l').firstChild.textContent = `${W.done} on `;
+  document.querySelectorAll('#rate-stars button').forEach((b, k) => b.classList.toggle('on', k < Number(f.rating.value || 0)));
+}
 function giftUI() {
   const f = $('#item-form');
   for (const [box, sel] of [['giftIn', '#gift-in-f'], ['gifted', '#gift-out-f']]) {
@@ -694,7 +799,11 @@ function readForm() {
     paidDate: readDate(form.paidDate.value),
     location: form.location.value.trim(),
     tags: form.tags.value.split(',').map(t => t.trim()).filter(Boolean),
-    wishlist: form.wishlist.checked,
+    wishlist: WANT[type] ? listVal === 'wish' : form.wishlist.checked,
+    want: (WANT[type] && listVal === 'want') || undefined,
+    wantWhy: WANT[type] && listVal === 'want' ? form.wantWhy.value.trim() || undefined : undefined,
+    doneAt: WANT[type] ? readDate(form.doneAt.value) || undefined : undefined,
+    rating: WANT[type] ? Number(form.rating.value) || undefined : undefined,
     loanedTo: form.loanedTo.value.trim(),
     loanedDate: readDate(form.loanedDate.value),
     notes: form.notes.value.trim(),
@@ -1040,9 +1149,9 @@ function csvCell(v) {
 
 function exportCSV() {
   const fieldKeys = [...new Set(Object.values(TYPES).flatMap(t => t.fields.map(f => f.key)))];
-  const head = ['portfolio', 'collection', 'title', ...fieldKeys, 'condition', 'quantity', 'value_each', 'paid_each', 'location', 'tags', 'wanted', 'loaned_to', 'loaned_since', 'sold', 'sold_price_total', 'sold_date', 'gift_from', 'gift_received', 'gifted_to', 'gift_given', 'gift_value', 'notes'];
+  const head = ['portfolio', 'collection', 'title', ...fieldKeys, 'condition', 'quantity', 'value_each', 'paid_each', 'location', 'tags', 'wanted', 'loaned_to', 'loaned_since', 'sold', 'sold_price_total', 'sold_date', 'gift_from', 'gift_received', 'gifted_to', 'gift_given', 'gift_value', 'want_list', 'done_date', 'rating', 'notes'];
   const rows = items.filter(inPortfolio).map(i => [pfName(pf(i)), TYPES[i.type]?.label, i.title, ...fieldKeys.map(k => i.fields?.[k]), i.condition, i.quantity, i.value, i.paid,
-    i.location, (i.tags || []).join(', '), i.wishlist ? 'yes' : '', i.loanedTo, showDate(i.loanedDate), i.sold ? 'yes' : '', i.soldPrice, showDate(i.soldDate), received(i) ? (i.giftFrom || 'yes') : '', showDate(i.giftInDate), i.gifted ? (i.giftTo || 'yes') : '', showDate(i.giftDate), i.giftValue, i.notes]);
+    i.location, (i.tags || []).join(', '), i.wishlist ? 'yes' : '', i.loanedTo, showDate(i.loanedDate), i.sold ? 'yes' : '', i.soldPrice, showDate(i.soldDate), received(i) ? (i.giftFrom || 'yes') : '', showDate(i.giftInDate), i.gifted ? (i.giftTo || 'yes') : '', showDate(i.giftDate), i.giftValue, i.want ? (WANT[i.type]?.label || 'yes') : '', showDate(i.doneAt), i.rating, i.notes]);
   // Punto e virgola + BOM: Excel in italiano lo apre correttamente
   download(`collections-${today()}.csv`, '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n'), 'text/csv');
 }
@@ -1354,8 +1463,9 @@ function bindEvents() {
   $('#wishseg').addEventListener('click', e => {
     const g = e.target.closest('[data-gift]');
     if (g) { giftView = g.dataset.gift; render(); return; }
+    if (e.target.closest('[data-want]')) { showWant = true; showWish = false; render(); return; }
     const b = e.target.closest('[data-wish]');
-    if (b) { showWish = b.dataset.wish === '1'; render(); }
+    if (b) { showWish = b.dataset.wish === '1'; showWant = false; render(); }
   });
   $('#games').addEventListener('click', e => {
     if (e.target.closest('[data-decks]')) { Decks.open(); return; }
@@ -1368,11 +1478,20 @@ function bindEvents() {
   $('#search').addEventListener('input', render);
   $('#sort').addEventListener('change', () => { localStorage.setItem('sort', $('#sort').value); render(); });
   $('#list').addEventListener('click', e => {
+    const d = e.target.closest('[data-done]');
+    if (d) { openDone(items.find(i => i.id === d.dataset.done)); return; }
     const b = e.target.closest('[data-id]');
     if (b && Wish.pick(b.dataset.id)) return;
     if (b) openItem(items.find(i => i.id === b.dataset.id));
   });
   $('#btn-add').addEventListener('click', () => openItem(null));
+  $('#done-stars').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = Number(b.dataset.s); doneStars = doneStars === k ? 0 : k; doneStarsUI(); });
+  $('#done-keep').addEventListener('click', () => finishDone('keep'));
+  $('#done-wish').addEventListener('click', () => finishDone('wish'));
+  $('#done-own').addEventListener('click', () => finishDone('own'));
+  // Scheda: in quale lista (collezione / da vedere / wishlist), voto e data
+  $('#list-seg').addEventListener('click', e => { const b = e.target.closest('[data-list]'); if (!b) return; listVal = b.dataset.list; listUI(); });
+  $('#rate-stars').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const f = $('#item-form'); const k = Number(b.dataset.s); f.rating.value = Number(f.rating.value) === k ? '' : k; listUI(); });
   $('#portfolio').addEventListener('change', e => {
     if (e.target.value === '__manage') { e.target.value = currentPortfolio; renderPortfolioManager(); $('#dlg-pf').showModal(); return; }
     currentPortfolio = e.target.value;
@@ -1404,7 +1523,7 @@ function bindEvents() {
   $('#item-form').sold.addEventListener('change', e => {
     if (e.target.checked && !$('#item-form').soldDate.value) $('#item-form').soldDate.value = showDate(today());
   });
-  $('#type-select').addEventListener('change', e => { renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}); Lookup.typeChanged(); coverBtn(); });
+  $('#type-select').addEventListener('change', e => { renderTypeFields(e.target.value, editing?.type === e.target.value ? editing.fields : {}); Lookup.typeChanged(); coverBtn(); listUI(); });
   $('#type-fields').addEventListener('change', e => { if (e.target.name === 'f_game') Lookup.typeChanged(); });
   $('#item-form').addEventListener('input', e => e.target.classList?.remove('lk-f'));
   Lookup.bind();

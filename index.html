@@ -88,6 +88,10 @@
           <select name="type" id="type-select" required></select>
         </label>
         <label>Name / title <input name="title" required></label>
+        <div class="list-f" id="list-f" hidden><span class="lbl">List</span>
+          <div class="listseg" id="list-seg"><button type="button" data-list="own">📦 Collection</button><button type="button" data-list="want" id="list-want">👀 Want to watch</button><button type="button" data-list="wish">⭐ Wishlist</button></div>
+          <label id="want-why"><span id="want-why-l">Why I want to watch it</span> <input name="wantWhy" placeholder="Recommended by…, in cinemas…"></label>
+        </div>
         <div id="type-fields"></div>
         <fieldset>
           <legend>My copy</legend>
@@ -114,7 +118,14 @@
           <label>Location <input name="location" placeholder="e.g. Binder 2, shelf" list="locations"></label>
           <datalist id="locations"></datalist>
           <label>Tags <input name="tags" placeholder="comma separated"></label>
-          <label class="check"><input type="checkbox" name="wishlist"> I don't own it yet: it's on my wishlist</label>
+          <label class="check" id="wish-check"><input type="checkbox" name="wishlist"> I don't own it yet: it's on my wishlist</label>
+        </fieldset>
+        <fieldset class="seenfs" id="seen-fs" hidden>
+          <legend id="seen-legend">✓ Watched</legend>
+          <div class="row2">
+            <label id="seen-when-l">Watched on <span class="date-field"><input name="doneAt" class="date" placeholder="yyyy/mm/dd" inputmode="numeric" maxlength="10" autocomplete="off"><button type="button" class="date-pick" aria-label="Pick a date">📅</button><input type="date" class="date-native" tabindex="-1" aria-hidden="true"></span></label>
+            <label>My rating <span class="rate" id="rate-stars"><button type="button" data-s="1">★</button><button type="button" data-s="2">★</button><button type="button" data-s="3">★</button><button type="button" data-s="4">★</button><button type="button" data-s="5">★</button></span><input type="hidden" name="rating"></label>
+          </div>
         </fieldset>
         <fieldset class="giftfs">
           <legend>🎀 Received as a gift</legend>
@@ -353,6 +364,19 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-done" class="done-dlg">
+    <div class="dlg-body">
+      <h3 id="done-title">✓ Watched</h3>
+      <p class="hint">Leave a rating if you like (optional)</p>
+      <div class="rate big" id="done-stars"><button type="button" data-s="1">★</button><button type="button" data-s="2">★</button><button type="button" data-s="3">★</button><button type="button" data-s="4">★</button><button type="button" data-s="5">★</button></div>
+      <div class="done-acts">
+        <button type="button" class="btn primary" id="done-keep">Done · keep it in the history</button>
+        <button type="button" class="btn" id="done-wish">⭐ Move to Wishlist</button>
+        <button type="button" class="btn" id="done-own">📦 I own it now</button>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+      </div>
+    </div>
+  </dialog>
   <div id="toast" class="toast" hidden></div>
 
   <div id="print-view" hidden>

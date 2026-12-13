@@ -834,3 +834,34 @@ dialog.bc-dlg[open] { display: flex; }
 .lk-ed .lk-ph { display: grid; place-items: center; font-size: .62rem; color: var(--muted); background: var(--bg2); }
 .lk-ed .lk-ph.cam { font-size: 1.8rem; background: linear-gradient(160deg, #5b4bd1, #1b1838); }
 .lk-upd { margin: 10px 2px 2px; font-size: .86rem; }
+/* 👀 Want to watch / read / play */
+.wishseg.three button { padding: 8px 4px; font-size: .82rem; }
+.wishseg button.want.on { background: linear-gradient(135deg, #5ec8ff, #7c6cff); }
+#list.wlist { display: flex; flex-direction: column; gap: 8px; }
+.wrow { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; cursor: pointer; }
+.wrow img, .wrow .wph { width: 50px; height: 74px; border-radius: 6px; object-fit: cover; flex: none; }
+.wrow .wph { display: grid; place-items: center; background: var(--bg2); font-size: 1.4rem; }
+.wrow .t { flex: 1; min-width: 0; }
+.wrow .t b { display: block; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrow .t small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px; }
+.wrow .t .why { color: #9fdcff; }
+.wrow .t .when { color: #c9cde0; }
+.wrow.done { opacity: .78; }
+.wrow.done img { filter: saturate(.7); }
+.stars, .rate button.on { color: #ffd166; }
+.wdone { flex: none; border: 1px solid rgba(94,200,255,.5); background: rgba(94,200,255,.12); color: #cfefff; border-radius: 999px; padding: 7px 11px; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.badge.seen { background: rgba(94,200,255,.1); color: #cfefff; border-color: rgba(94,200,255,.3); }
+.list-f { display: flex; flex-direction: column; gap: 6px; }
+.list-f[hidden] { display: none; }
+.list-f .lbl { font-size: .85rem; color: var(--muted); }
+.listseg { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; }
+.listseg button { flex: 1; border: 0; border-radius: 999px; padding: 8px 4px; background: none; color: inherit; font: inherit; font-size: .82rem; font-weight: 600; opacity: .7; cursor: pointer; }
+.listseg button.on { opacity: 1; background: linear-gradient(135deg, #7c6cff, #5ec8ff); color: #fff; }
+.seenfs[hidden], #want-why[hidden] { display: none; }
+.rate { display: flex; gap: 2px; margin-top: 6px; }
+.rate button { border: 0; background: none; font-size: 1.5rem; line-height: 1; color: #4a4f66; padding: 2px; cursor: pointer; }
+.rate.big { justify-content: center; margin: 6px 0 14px; }
+.rate.big button { font-size: 2.2rem; }
+.done-dlg { max-width: 420px; }
+.done-dlg h3 { margin: 0 0 4px; }
+.done-acts { display: flex; flex-direction: column; gap: 8px; }
