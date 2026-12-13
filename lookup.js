@@ -503,7 +503,7 @@ const Lookup = (() => {
       cv.list = out.list; cv.data = out.data;
     } catch (e) {
       if (my !== tok || !cv) return;
-      cv.list = []; cv.err = errText(e, t === 'film' ? 'Movies' : t === 'musica' ? 'Music' : 'Books');
+      cv.list = []; cv.err = errText(e, t === 'film' ? 'Films' : t === 'musica' ? 'Music' : 'Books');
     }
     renderCover();
   }
@@ -742,7 +742,7 @@ const Lookup = (() => {
     try { out = await searchCover(r, type()); }
     catch (e) {
       if (my !== tok) return;
-      if (['signin', 'nofn', 'nokey', 'forbidden'].includes(e.message)) { readBox = readBox.replace('<!--st-->', ''); showResults({ list: [] }, [`⚠️ ${errText(e, type() === 'film' ? 'Movies' : 'Board games')}`]); return; }
+      if (['signin', 'nofn', 'nokey', 'forbidden'].includes(e.message)) { readBox = readBox.replace('<!--st-->', ''); showResults({ list: [] }, [`⚠️ ${errText(e, type() === 'film' ? 'Films' : 'Board games')}`]); return; }
       out = { list: [], used: r.query };
     }
     if (my !== tok) return;
@@ -780,7 +780,7 @@ const Lookup = (() => {
     const res = $('#lk-res');
     res.innerHTML = '<p class="hint">Searching…</p>';
     let out;
-    const what = { film: 'Movies', giochi: 'Board games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
+    const what = { film: 'Films', giochi: 'Board games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
     // un codice a barre che non è un ISBN (film, giochi, fumetti americani): prima il nome del prodotto
     let sq = q, codeNote = '';
     const digits = q.replace(/[\s-]/g, '');

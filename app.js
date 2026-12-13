@@ -21,7 +21,7 @@ const TYPES = {
     sub: f => [f.author, f.year],
   },
   film: {
-    label: 'Movies', icon: '🎬', creator: 'director',
+    label: 'Films', icon: '🎬', creator: 'director',
     fields: [
       { key: 'director', label: 'Director', wide: true },
       { key: 'year', label: 'Year', type: 'number' },
