@@ -696,6 +696,10 @@ function renderHero(list) {
 
 function renderTypeFields(type, values = {}) {
   const def = TYPES[type];
+  // carte: niente "Received as a gift" e "Loan" (restano visibili solo se una carta li ha già)
+  const cards = type === 'carte';
+  $('#fs-giftin').hidden = cards && !editing?.giftIn;
+  $('#fs-loan').hidden = cards && !editing?.loanedTo;
   $('#type-fields').innerHTML = def.fields.map(f => {
     const v = values[f.key] ?? '';
     const name = `f_${f.key}`;
