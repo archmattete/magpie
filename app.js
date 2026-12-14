@@ -96,6 +96,7 @@ const TYPES = {
       { key: 'players', label: 'Players (e.g. 2-4)' },
       { key: 'playtime', label: 'Play time (min)' },
       { key: 'age', label: 'Minimum age' },
+      { key: 'weight', label: 'Complexity (BGG, 1–5)' },
       { key: 'barcode', label: 'Barcode', code: true },
     ],
     sub: f => [f.publisher, f.players && f.players + ' players', f.year],

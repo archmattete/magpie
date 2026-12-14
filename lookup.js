@@ -253,7 +253,7 @@ const Lookup = (() => {
     const s = await xml('search', { query: q, type: 'boardgame,boardgameexpansion' });
     const ids = [...new Set([...(s?.querySelectorAll('item') || [])].map(i => i.getAttribute('id')))].slice(0, 20);
     if (!ids.length) return { list: [] };
-    const t = await xml('thing', { id: ids.join(',') });
+    const t = await xml('thing', { id: ids.join(','), stats: 1 });
     const val = (el, sel) => el.querySelector(sel)?.getAttribute('value') || '';
     const items = [...(t?.querySelectorAll('items > item') || [])];
     items.sort((a, b) => ids.indexOf(a.getAttribute('id')) - ids.indexOf(b.getAttribute('id')));
@@ -263,9 +263,10 @@ const Lookup = (() => {
       const mn = val(it, 'minplayers'), mx = val(it, 'maxplayers'), yr = val(it, 'yearpublished');
       const players = mn && mx && mn !== mx ? `${mn}-${mx}` : mn || '';
       const exp = it.getAttribute('type') === 'boardgameexpansion';
-      return { row: { img: it.querySelector('thumbnail')?.textContent.trim(), sq: true, title: name, sub: [yr, links('boardgamepublisher')[0], players ? `${players} players` : '', exp ? 'Expansion' : ''].filter(Boolean).join(' · ') },
+      const w = Number(it.querySelector('statistics averageweight')?.getAttribute('value')) || 0;   // difficoltà BGG da 1 a 5 (0 = nessun voto)
+      return { row: { img: it.querySelector('thumbnail')?.textContent.trim(), sq: true, title: name, sub: [yr, links('boardgamepublisher')[0], players ? `${players} players` : '', w ? `Weight ${w.toFixed(1)}/5` : '', exp ? 'Expansion' : ''].filter(Boolean).join(' · ') },
         data: { title: name, fields: { publisher: links('boardgamepublisher')[0] || '', designer: links('boardgamedesigner').slice(0, 2).join(', '), year: yr === '0' ? '' : yr,
-          kind: exp ? 'Expansion' : 'Base game', players, playtime: val(it, 'playingtime') === '0' ? '' : val(it, 'playingtime'), age: val(it, 'minage') === '0' ? '' : val(it, 'minage') },
+          kind: exp ? 'Expansion' : 'Base game', players, playtime: val(it, 'playingtime') === '0' ? '' : val(it, 'playingtime'), age: val(it, 'minage') === '0' ? '' : val(it, 'minage'), weight: w ? w.toFixed(2) : '' },
           img: it.querySelector('image')?.textContent.trim(), src: 'BoardGameGeek' } };
     }) };
   }
