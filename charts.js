@@ -513,9 +513,9 @@ function histRef(i, index) {
   const f = i.fields || {}, g = colorKey(i);
   if (g === 'magic' && i.sref?.set && i.sref?.cn) return { pack: `magic-${String(i.sref.set).toLowerCase()}`, key: i.sref.cn };
   if (g === 'pokemon') {
-    if (i.pref?.lang === 'ja') return null;   // storico prezzi solo per le stampe inglesi
     const a = index.alias?.[`pokemon|${histNorm(f.set)}`];
-    if (a && f.number) return { pack: a, key: histNum(String(f.number).split('/')[0]) };
+    if (a && f.number) return { pack: a, key: histNum(String(f.number).split('/')[0]) };   // set giapponesi (es. M6a) con il numero giapponese
+    if (i.pref?.lang === 'ja') return null;
     const m = String(i.imageUrl || '').match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//);
     if (i.pref?.set && i.pref?.n) return { pack: `pokemon-${i.pref.set}`, key: histNum(i.pref.n) };
     if (m) return { pack: `pokemon-${m[1]}`, key: histNum(m[2]) };
