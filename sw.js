@@ -1,4 +1,4 @@
-const CACHE = 'magpie-v80';
+const CACHE = 'magpie-v81';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js', 'barcode.js', 'photoid.js', 'lookup.js', 'sounds/magpie-treasure.mp3', 'sounds/magpie-star.mp3', 'sounds/magpie-soft.mp3', 'vendor/mana/mana.css', 'vendor/mana/mana.woff2', 'vendor/keyrune/keyrune-map.js', 'vendor/keyrune/keyrune.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -7,7 +7,7 @@ self.addEventListener('install', e => {
 // Le immagini delle carte vengono scaricate una volta sola e poi tenute sul telefono
 // (YGOPRODeck chiede espressamente di non riscaricarle ogni volta)
 const IMG_CACHE = 'magpie-card-images';
-const IMG_HOSTS = ['cards.scryfall.io', 'assets.tcgdex.net', 'images.ygoprodeck.com', 'optcgapi.com'];
+const IMG_HOSTS = ['cards.scryfall.io', 'assets.tcgdex.net', 'images.ygoprodeck.com', 'optcgapi.com', 'tcgplayer-cdn.tcgplayer.com'];
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== IMG_CACHE && k !== 'magpie-sets').map(k => caches.delete(k)))));
   self.clients.claim();

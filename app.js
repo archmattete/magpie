@@ -1727,6 +1727,8 @@ async function init() {
   if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   try { render(); } catch (e) { console.error(e); startErrors.push(e); showStartError(e); }
   applyBundledFixes().then(() => backfillHistory()).catch(() => {}).then(() => Wish.seed()).catch(() => {});
+  // carte Pokémon giapponesi ancora senza immagine: la cerca (TCGdex giapponese o TCGplayer)
+  setTimeout(() => items.filter(i => i.pref?.lang === 'ja' && needsImage(i)).slice(0, 30).forEach(autoImage), 3000);
   maybeRefreshPrices();
   Sync.init();
   Notify.listen();

@@ -394,8 +394,9 @@ const Lookup = (() => {
           const cm = d?.pricing?.cardmarket || {};
           const v = d?.variants || {};
           const num = /^\d+$/.test(c.localId) && off ? `${c.localId}/${off}` : c.localId;
-          const img = c.image ? c.image + '/high.webp' : '';
-          out.push({ key: 'ja:' + c.id, jp: true, img: c.image ? c.image + '/low.webp' : '', big: img, set: { name: set.name }, label: `${set.name} · ${num}`, var: d?.rarity || '',
+          const tp = c.image ? null : await CardImages.jpCard(set.id, c.localId).catch(() => null);   // immagine TCGplayer se TCGdex non ce l'ha
+          const img = c.image ? c.image + '/high.webp' : tp?.big || '';
+          out.push({ key: 'ja:' + c.id, jp: true, img: c.image ? c.image + '/low.webp' : tp?.img || '', big: img, set: { name: set.name }, label: `${set.name} · ${num}`, var: d?.rarity || '',
             has: d ? { Normal: v.normal !== false, Holo: !!v.holo, Reverse: !!v.reverse } : { Normal: true, Holo: true, Reverse: true },
             price: { Normal: Number(cm.trend) || Number(cm['trend-holo']) || null, Holo: Number(cm['trend-holo']) || Number(cm.trend) || null, Reverse: Number(cm['trend-holo']) || null }, cur: '€',
             fill: fin => ({ title: name, fields: { game: 'Pokémon', product: 'Single card', set: `${set.id}: ${set.name}`, number: num, rarity: d?.rarity || '', finish: { Normal: 'Normal', Holo: 'Foil / Holo', Reverse: 'Reverse holo' }[fin], language: 'JP' },

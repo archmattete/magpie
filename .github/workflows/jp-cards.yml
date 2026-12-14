@@ -1,0 +1,41 @@
+# Every night: pictures and English names of the Japanese Pokémon cards (tools/build_jp_cards.py),
+# added to the "hist-data" branch (jp/ folder), which the app reads.
+name: Japanese cards
+
+on:
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/build_jp_cards.py']
+
+permissions:
+  contents: write
+
+concurrency: price-history   # same branch as the price history: never at the same time
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Current data (price history stays as it is)
+        uses: actions/checkout@v4
+        with:
+          ref: hist-data
+          path: out
+        continue-on-error: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: mkdir -p out && python tools/build_jp_cards.py out/jp
+      - name: Publish (the branch keeps only the latest version)
+        run: |
+          cd out
+          rm -rf .git
+          git init -q -b hist-data
+          git add -A
+          git -c user.name=magpie-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Japanese cards $(date -u +%F)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" hist-data

@@ -77,11 +77,28 @@ const CardImages = (() => {
   const tcgSets = lang => cached('tcg-sets-' + lang, () => getJSON(`https://api.tcgdex.net/v2/${lang}/sets`, 60));
   const tcgSet = (lang, id) => cached(`tcg-set-${lang}-${id}`, () => getJSON(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`, 60));
 
+  /* Carte giapponesi: immagine e nome inglese da TCGplayer (file preparati ogni notte da tools/build_jp_cards.py) */
+  const JP_URL = 'https://raw.githubusercontent.com/archmattete/magpie/hist-data/jp/';
+  const jpSets = new Map();
+  function jpSet(setId) {
+    const k = String(setId || '').toLowerCase();
+    if (!jpSets.has(k)) jpSets.set(k, fetch(JP_URL + encodeURIComponent(k) + '.json').then(r => (r.ok ? r.json() : {})).catch(() => { jpSets.delete(k); return {}; }));
+    return jpSets.get(k);
+  }
+  async function jpCard(setId, n) {
+    const m = await jpSet(setId);
+    const num = /^\d+$/.test(String(n)) ? String(Number(n)) : String(n || '');
+    const e = m[num] || m[String(n)];
+    return e ? { id: e[0], name: e[1], img: `https://tcgplayer-cdn.tcgplayer.com/product/${e[0]}_400w.jpg`, big: `https://tcgplayer-cdn.tcgplayer.com/product/${e[0]}_in_1000x1000.jpg` } : null;
+  }
+
   async function pokemon(item) {
-    // stampa giapponese scelta dalla ricerca: niente immagine di un'altra stampa (meglio una foto della propria)
+    // stampa giapponese scelta dalla ricerca: la sua immagine (TCGdex giapponese, altrimenti TCGplayer), mai quella di un'altra stampa
     if (item.pref?.lang === 'ja') {
       const c = await getJSON(`https://api.tcgdex.net/v2/ja/cards/${encodeURIComponent(`${item.pref.set}-${item.pref.n}`)}`, 60).catch(() => null);
-      return c?.image ? { url: c.image + '/high.webp', exact: true } : null;
+      if (c?.image) return { url: c.image + '/high.webp', exact: true };
+      const t = await jpCard(item.pref.set, item.pref.n);
+      return t ? { url: t.big, exact: true } : null;
     }
     const f = item.fields || {};
     const name = cleanName(item.title);
@@ -256,9 +273,11 @@ const CardImages = (() => {
   return {
     prices,
     refOf,
+    jpSet,
+    jpCard,
     supported: item => !!sourceFor(item),
     async find(item) { const fn = sourceFor(item); return fn ? fn(item) : null; },
-    hosts: ['cards.scryfall.io', 'assets.tcgdex.net', 'images.ygoprodeck.com', 'optcgapi.com'],
+    hosts: ['cards.scryfall.io', 'assets.tcgdex.net', 'images.ygoprodeck.com', 'optcgapi.com', 'tcgplayer-cdn.tcgplayer.com'],
   };
 })();
 

@@ -101,6 +101,9 @@ const SetsView = (() => {
     if (g === 'pokemon') {
       const ja = key.startsWith('ja:'), id = ja ? key.slice(3) : key;   // set giapponesi: "ja:M6a"
       const s = await cj(`https://api.tcgdex.net/v2/${ja ? 'ja' : 'en'}/sets/${id}`);
+      const tp = ja ? await CardImages.jpSet(id).catch(() => ({})) : {};   // giapponesi: immagine e nome inglese da TCGplayer
+      const tpOf = c => tp[/^\d+$/.test(c.localId) ? String(Number(c.localId)) : c.localId];
+      const tpImg = (c, size) => { const e = tpOf(c); return e ? `https://tcgplayer-cdn.tcgplayer.com/product/${e[0]}_${size}.jpg` : null; };
       const off = s.cardCount?.official || Infinity;
       return {
         g, key, ja, id, name: ja ? `${s.name} · 🇯🇵 JP` : s.name, rawName: s.name, date: s.releaseDate,
@@ -108,8 +111,8 @@ const SetsView = (() => {
         icon: s.symbol ? s.symbol + '.png' : `https://assets.tcgdex.net/univ/${s.serie?.id || ''}/${id}/symbol.png`,
         iconAlt: s.logo ? s.logo + '.png' : null,
         // le carte senza immagine su TCGdex restano: si usa l'immagine della tua carta, se c'è
-        cards: (s.cards || []).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: c.name,
-          img: c.image ? c.image + '/low.webp' : null, big: c.image ? c.image + '/high.webp' : null, imgUrl: c.image ? c.image + '/high.webp' : null, price: null, cur: '',
+        cards: (s.cards || []).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: (ja && tpOf(c)?.[1]) || c.name,
+          img: c.image ? c.image + '/low.webp' : tpImg(c, '200w'), big: c.image ? c.image + '/high.webp' : tpImg(c, 'in_1000x1000'), imgUrl: c.image ? c.image + '/high.webp' : tpImg(c, 'in_1000x1000'), price: null, cur: '',
           main: /^\d+$/.test(c.localId) && Number(c.localId) <= off })),
       };
     }
@@ -226,7 +229,8 @@ const SetsView = (() => {
       return { grp, s, t: s ? stats(s, grp) : null };
     });
     const sorters = {
-      done: (a, b) => (b.t?.pct ?? -1) - (a.t?.pct ?? -1),
+      // a pari percentuale, prima i set dove hai più carte (anche solo rare speciali)
+      done: (a, b) => (b.t?.pct ?? -1) - (a.t?.pct ?? -1) || ((b.t?.have || 0) + (b.t?.extra || 0)) - ((a.t?.have || 0) + (a.t?.extra || 0)),
       date: (a, b) => String(b.s?.date || '').localeCompare(String(a.s?.date || '')),
       name: (a, b) => (a.s?.name || a.grp.label).localeCompare(b.s?.name || b.grp.label),
       miss: (a, b) => (a.t?.missValue ?? 1e9) - (b.t?.missValue ?? 1e9),
