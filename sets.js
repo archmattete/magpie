@@ -13,7 +13,7 @@ const SetsView = (() => {
   const cleanName = s => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
   const sets = new Map();        // "g:key" → set caricato
   const loading = new Map();
-  let st = { screen: 'list', g: null, key: null, view: 'grid', filter: 'all', sort: 'num', variants: false, listSort: 'done' };
+  let st = { screen: 'list', g: null, key: null, view: 'grid', filter: 'all', sort: 'num', variants: !!localStorage.getItem('sets:variants'), listSort: 'done' };
 
   /* ---------- Rete con cache ---------- */
   async function cj(url) {
@@ -332,8 +332,8 @@ const SetsView = (() => {
         <div class="sh-top"><div><div class="hint">Completed</div><div class="big">${t.have} <small>/ ${t.total}</small></div></div>
           ${t.missValue != null ? `<div class="r"><div class="hint">To complete</div><b class="money">${priceText(t.missValue, s.cards[0]?.cur)}</b></div>` : ''}</div>
         <div class="bar"><i style="width:${Math.max(1, t.pct * 100)}%"></i></div>
-        <div class="sh-sub"><span>${Math.round(t.pct * 100)}% · main set${t.extra ? ` · you also own ${t.extra} variants` : ''}</span>
-          ${t.variants ? `<label class="vtog"><input type="checkbox" id="sets-var" ${st.variants ? 'checked' : ''}> ${t.variants} variants</label>` : ''}</div>
+        <div class="sh-sub"><span>${Math.round(t.pct * 100)}% · main set${t.extra ? ` · you also own ${t.extra} special rare${t.extra === 1 ? '' : 's'}` : ''}</span>
+          ${t.variants ? `<label class="vtog"><input type="checkbox" id="sets-var" ${st.variants ? 'checked' : ''}> Show the ${t.variants} special rares</label>` : ''}</div>
       </div>
       <div class="seg">${['grid', 'binder'].map(v => `<button class="${st.view === v ? 'on' : ''}" data-view="${v}">${v === 'grid' ? 'Grid' : 'Binder pages'}</button>`).join('')}</div>
       ${st.view === 'grid' ? `<div class="fchips">${chip('filter', 'all', 'All')}${chip('filter', 'own', `Owned ${t.have + (st.variants ? t.extra : 0)}`)}${chip('filter', 'miss', `Missing ${missing.length}`)}
@@ -548,7 +548,7 @@ const SetsView = (() => {
         else if (c.big) { $('#viewer-img').src = c.big; $('#dlg-viewer').showModal(); }
       }
     });
-    $('#sets-body').addEventListener('change', e => { if (e.target.id === 'sets-var') { st.variants = e.target.checked; renderSet(); } });
+    $('#sets-body').addEventListener('change', e => { if (e.target.id === 'sets-var') { st.variants = e.target.checked; localStorage.setItem('sets:variants', st.variants ? '1' : ''); renderSet(); } });
     // dopo aver modificato una carta, aggiorna il set
     $('#dlg-item').addEventListener('close', async () => { if ($('#dlg-sets').open) { G_CACHE = await groups(); rerender(); } });
     $('#pv-print').addEventListener('click', doPrint);
