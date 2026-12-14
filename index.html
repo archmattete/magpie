@@ -306,6 +306,14 @@
     <div class="dlg-head"><h2 id="prod-title">Product</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="dlg-body" id="prod-body"></div>
   </dialog>
+  <!-- Set: le carte a schermo intero, si scorre da una all'altra -->
+  <dialog id="dlg-cardview" aria-label="Cards of the set">
+    <div class="cv-top"><span id="cv-count"></span><button type="button" class="icon-btn" id="cv-close" aria-label="Close">✕</button></div>
+    <div class="cv-stage" id="cv-stage"><div class="cv-track" id="cv-track"></div>
+      <button type="button" class="cv-arrow l" id="cv-prev" aria-label="Previous card">‹</button><button type="button" class="cv-arrow r" id="cv-next" aria-label="Next card">›</button></div>
+    <div class="cv-info" id="cv-info"></div>
+  </dialog>
+
   <dialog id="dlg-copies">
     <div class="dlg-head"><h2 id="copies-title">Your copies</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div class="dlg-body" id="copies-body"></div>

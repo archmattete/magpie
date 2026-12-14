@@ -506,6 +506,103 @@ const SetsView = (() => {
     $('#dlg-sets').showModal();
   }
 
+  /* ---------- Carte a schermo intero: scorrendo si passa alla carta prima o dopo ---------- */
+  // stesso ordine della griglia o delle pagine del binder (con filtri e ordinamento)
+  let cv = null;
+  function cvList() {
+    const s = sets.get(`${st.g}:${st.key}`);
+    const grp = G_CACHE?.get(`${st.g}:${st.key}`) || { own: new Map(), wish: new Map() };
+    return { s, grp, cards: visibleCards(s, grp) };
+  }
+  function openCardView(k) {
+    const { cards } = cvList();
+    const i = cards.findIndex(c => c.k === k);
+    if (i < 0) return;
+    cv = { i };
+    cvRender();
+    $('#dlg-cardview').showModal();
+  }
+  function cvSlide(s, grp, c) {
+    if (!c) return '<div class="cv-slide"></div>';
+    const own = ownedIn(s, grp, c);
+    const src = imgOf(s, grp, c, true);
+    return `<div class="cv-slide${own ? '' : ' miss'}">${src ? `<img src="${esc(src)}" alt="${esc(c.name)}" draggable="false">` : `<div class="noimg">${esc(c.name)}</div>`}</div>`;
+  }
+  function cvRender() {
+    const { s, grp, cards } = cvList();
+    if (!cards.length) { $('#dlg-cardview').close(); return; }
+    cv.i = Math.max(0, Math.min(cv.i, cards.length - 1));
+    const c = cards[cv.i];
+    $('#cv-count').textContent = `${cv.i + 1} / ${cards.length}`;
+    const tr = $('#cv-track');
+    tr.classList.remove('anim');
+    tr.innerHTML = cvSlide(s, grp, cards[cv.i - 1]) + cvSlide(s, grp, c) + cvSlide(s, grp, cards[cv.i + 1]);
+    tr.style.transform = 'translateX(-100%)';
+    $('#cv-prev').hidden = cv.i === 0; $('#cv-next').hidden = cv.i === cards.length - 1;
+    const own = ownedIn(s, grp, c), wish = ownedIn(s, grp, c, 'wish');
+    const p = slots(s, grp).get(c.k);
+    const n = own ? qtyOf(own.filter(i => !isFoil(i))) : 0, f = own ? qtyOf(own.filter(isFoil)) : 0;
+    const price = c.price != null ? priceText(c.price, c.cur) : '';
+    $('#cv-info').innerHTML = `
+      <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
+      <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
+        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span>${price}</span>` : ''}</div>
+      <div class="cv-btns">${own ? `<button class="btn primary" data-cv="open">Open card ›</button>`
+        : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>`;
+    // le immagini vicine si caricano in anticipo
+    for (const d of [2, -2]) { const x = cards[cv.i + d]; const u = x && imgOf(s, grp, x, true); if (u) new Image().src = u; }
+  }
+  function cvGo(d) {
+    const { cards } = cvList();
+    const j = cv.i + d;
+    const tr = $('#cv-track');
+    if (j < 0 || j >= cards.length) { tr.classList.add('anim'); tr.style.transform = 'translateX(-100%)'; return; }
+    tr.classList.add('anim');
+    tr.style.transform = `translateX(${d > 0 ? -200 : 0}%)`;
+    setTimeout(() => { cv.i = j; cvRender(); }, 260);
+  }
+  function bindCardView() {
+    const dlg = $('#dlg-cardview'), stage = $('#cv-stage'), tr = $('#cv-track');
+    $('#cv-close').addEventListener('click', () => dlg.close());
+    $('#cv-prev').addEventListener('click', () => cvGo(-1));
+    $('#cv-next').addEventListener('click', () => cvGo(1));
+    dlg.addEventListener('keydown', e => { if (e.key === 'ArrowRight') cvGo(1); if (e.key === 'ArrowLeft') cvGo(-1); });
+    // il dito trascina la carta; oltre un quinto dello schermo (o con uno scatto veloce) passa alla successiva
+    let x0 = null, y0 = 0, t0 = 0, dx = 0, horiz = null;
+    stage.addEventListener('touchstart', e => { if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; horiz = null; tr.classList.remove('anim'); }, { passive: true });
+    stage.addEventListener('touchmove', e => {
+      if (x0 == null) return;
+      dx = e.touches[0].clientX - x0;
+      const dy = e.touches[0].clientY - y0;
+      if (horiz == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) horiz = Math.abs(dx) > Math.abs(dy);
+      if (horiz) tr.style.transform = `translateX(calc(-100% + ${dx}px))`;
+    }, { passive: true });
+    stage.addEventListener('touchend', () => {
+      if (x0 == null) return;
+      x0 = null;
+      if (!horiz) return;
+      const w = stage.clientWidth, fast = Math.abs(dx) > 40 && Date.now() - t0 < 300;
+      if (Math.abs(dx) > w / 5 || fast) cvGo(dx < 0 ? 1 : -1);
+      else { tr.classList.add('anim'); tr.style.transform = 'translateX(-100%)'; }
+    }, { passive: true });
+    $('#cv-info').addEventListener('click', async e => {
+      const b = e.target.closest('[data-cv]');
+      if (!b) return;
+      const { s, grp, cards } = cvList();
+      const c = cards[cv.i];
+      if (b.dataset.cv === 'open') { const own = ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish'); if (own) openCopies(c, own); return; }
+      b.disabled = true;
+      if (b.dataset.cv === 'own') await addOwned(c.k);
+      if (b.dataset.cv === 'wish') await toggleWish(c.k);
+      // con un filtro (es. "Missing") la carta può uscire dall'elenco: resta sulla stessa posizione
+      const now = cvList().cards, at = now.findIndex(x => x.k === c.k);
+      if (at >= 0) cv.i = at;
+      cvRender();
+    });
+    // dopo aver modificato la carta dalla sua scheda, aggiorna la vista
+    $('#dlg-item').addEventListener('close', () => setTimeout(() => { if (dlg.open) cvRender(); }, 300));
+  }
+
   /* ---------- Apertura ed eventi ---------- */
   async function open(gameKey) {
     G_CACHE = null;
@@ -539,18 +636,12 @@ const SetsView = (() => {
       if (b.id === 'sets-wishall') { wishAll(); return; }
       if (b.id === 'sets-print') { askPrint(); return; }
       if (b.id === 'sets-scan') { startScan(); return; }
-      if (b.classList.contains('sc')) {
-        const s = sets.get(`${st.g}:${st.key}`);
-        const grp = G_CACHE.get(`${st.g}:${st.key}`);
-        const c = s.cards.find(x => x.k === b.dataset.k);
-        const own = ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish');
-        if (own) openCopies(c, own);
-        else if (c.big) { $('#viewer-img').src = c.big; $('#dlg-viewer').showModal(); }
-      }
+      if (b.classList.contains('sc')) openCardView(b.dataset.k);
     });
     $('#sets-body').addEventListener('change', e => { if (e.target.id === 'sets-var') { st.variants = e.target.checked; localStorage.setItem('sets:variants', st.variants ? '1' : ''); renderSet(); } });
     // dopo aver modificato una carta, aggiorna il set
     $('#dlg-item').addEventListener('close', async () => { if ($('#dlg-sets').open) { G_CACHE = await groups(); rerender(); } });
+    bindCardView();
     $('#pv-print').addEventListener('click', doPrint);
     $('#pv-close').addEventListener('click', closePrint);
     window.addEventListener('resize', () => { if (!$('#print-view').hidden) fitSheets(); });
