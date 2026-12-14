@@ -1167,27 +1167,40 @@ async function applyAdd(data) {
 }
 
 const FIXES = ['fixes/pokemon-images-1.json', 'fixes/history-1.json', 'fixes/wishlist-pokemon-1.json', 'fixes/wishlist-pokemon-images-1.json'];
-async function migrateM6a() {
+async function migrateM6a(flag) {
   const list = items.filter(i => i.type === 'carte' && colorKey(i) === 'pokemon' && i.pref?.lang !== 'ja' &&
-    (/assets\.tcgdex\.net\/en\/[^/]+\/30th(-c)?\//.test(i.imageUrl || '') || /30th celebration/i.test(i.fields?.set || '')));
-  if (!list.length) { localStorage.setItem('migrate:m6a-1', String(Date.now())); return 0; }
-  const ja = await fetch('https://api.tcgdex.net/v2/ja/sets/M6a').then(r => r.json());
-  const tp = await CardImages.jpSet('M6a');
+    (/assets\.tcgdex\.net\/en\/[^/]+\/30th(-c)?\//.test(i.imageUrl || '') || /30th (celebration|classic)/i.test(i.fields?.set || '')));
+  if (!list.length) { localStorage.setItem(flag, String(Date.now())); return 0; }
+  const J = u => fetch(u).then(r => r.json());
+  const [ja, en, enc, tp] = await Promise.all([J('https://api.tcgdex.net/v2/ja/sets/M6a'), J('https://api.tcgdex.net/v2/en/sets/30th'), J('https://api.tcgdex.net/v2/en/sets/30th-c'), CardImages.jpSet('M6a')]);
   if (!ja?.cards?.length || !Object.keys(tp).length) return 0;     // dati non ancora pronti: riprova alla prossima apertura
   const ids = new Set(ja.cards.map(c => c.localId));
-  const clean = s => norm(s).replace(/[^a-z0-9]+/g, '');
-  // dal nome; se ci sono più stampe, quella normale o quella speciale come nella numerazione inglese (128 carte normali)
-  const byName = (n, enNum) => {
-    let m = Object.entries(tp).filter(([, e]) => clean(e[1]) === clean(n));
-    if (m.length > 1 && enNum) m = m.filter(([k]) => (Number(k) <= 103) === (enNum <= 128));
-    return m.length === 1 ? m[0][0] : null;
-  };
+  // nome senza le aggiunte di TCGplayer: "Gengar (Prime)", "N (Supporter)", "Palkia LV.X", "… Legend (Top)"
+  const base = s => norm(s).replace(/\([^)]*\)/g, ' ').replace(/\b(legend|lv\W?x|prime)\b/g, ' ').replace(/[^a-z0-9]+/g, '');
+  const jpBy = b => Object.entries(tp).filter(([, e]) => base(e[1]) === b).map(([k]) => k).sort((x, y) => x - y);
   const now = Date.now(), done = [], left = [];
   for (const i of list) {
+    const b = base(i.title);
     const m = String(i.fields?.number || '').match(/^\s*(\d+)\s*(?:\/\s*(\d+))?/);
-    let n = m && (!m[2] || Number(m[2]) === 103) ? String(Number(m[1])) : null;     // numero giapponese (xxx/103)
-    if (n && tp[n] && clean(tp[n][1]) !== clean(i.title)) n = byName(i.title) || n;  // nome diverso: prova a riconoscerla dal nome
-    if (!n) n = byName(i.title, m && m[2] ? Number(m[1]) : Number((i.imageUrl || '').match(/\/30th\/(\d+)\//)?.[1]) || 0);
+    const im = (i.imageUrl || '').match(/\/(30th(?:-c)?)\/(\d+)\//);
+    // la stampa inglese (dall'immagine o dal numero xxx/128 o xxx/30)
+    const enSet = im ? im[1] : m && m[2] === '128' ? '30th' : m && m[2] === '30' ? '30th-c' : null;
+    const enNum = im ? Number(im[2]) : enSet ? Number(m[1]) : 0;
+    let n = null;
+    if (m && (!m[2] || m[2] === '103') && tp[String(Number(m[1]))] && base(tp[String(Number(m[1]))][1]) === b) n = String(Number(m[1]));   // numero giapponese giusto
+    if (!n) {
+      let c = jpBy(b);
+      const special = enSet ? enSet === '30th-c' || enNum > 128 : /classic/i.test(i.fields?.rarity || '') ? true : null;
+      if (c.length > 1 && special !== null) c = c.filter(k => (Number(k) > 103) === !!special);
+      if (c.length > 1 && enSet && enNum) {
+        // più stampe con lo stesso nome (es. i Pikachu): stessa posizione nell'elenco inglese
+        const el = ((enSet === '30th' ? en : enc)?.cards || []).filter(x => base(x.name) === b && (enSet === '30th-c' || (Number(x.localId) > 128) === (enNum > 128)))
+          .map(x => Number(x.localId)).sort((x, y) => x - y);
+        const r = el.indexOf(enNum);
+        if (r >= 0 && el.length === c.length) c = [c[r]];
+      }
+      if (c.length === 1) n = c[0];
+    }
     const id = n && [...ids].find(x => String(Number(x)) === n);
     if (!id) { left.push(i.title); continue; }
     i.pref = { set: 'M6a', n: id, lang: 'ja' };
@@ -1199,8 +1212,8 @@ async function migrateM6a() {
     done.push(i);
   }
   if (done.length) { await DB.putMany(done); render(); }
-  localStorage.setItem('migrate:m6a-1', String(now));
-  toast(`30th Celebration: ${done.length} card${done.length === 1 ? '' : 's'} moved to the Japanese set${left.length ? ` · not recognised: ${left.slice(0, 3).join(', ')}${left.length > 3 ? '…' : ''}` : ''}`, 6000);
+  localStorage.setItem(flag, String(now));
+  if (done.length || left.length) toast(`30th Celebration: ${done.length} card${done.length === 1 ? '' : 's'} moved to the Japanese set${left.length ? ` · not recognised (${left.length}): ${left.slice(0, 6).join(', ')}${left.length > 6 ? '…' : ''}` : ''}`, 9000);
   return done.length;
 }
 async function applyBundledFixes() {
@@ -1226,7 +1239,8 @@ async function applyBundledFixes() {
     } catch { /* offline: riprova alla prossima apertura */ }
   }
   // Una volta: le carte del 30° anniversario sono giapponesi (set M6a), non della stampa inglese
-  if (!localStorage.getItem('migrate:m6a-1')) await migrateM6a().catch(() => {});
+  // (la seconda passata riconosce anche le Classic Collection e le carte con lo stesso nome)
+  if (!localStorage.getItem('migrate:m6a-2')) await migrateM6a('migrate:m6a-2').catch(() => {});
   // Una volta: le carte Pokémon del portfolio "Personale" passano al portfolio Pokémon
   if (!localStorage.getItem('move:pkmn-1')) {
     const dest = portfolios.find(p => p.id !== 'personale' && norm(p.name).includes('pokemon'));

@@ -103,13 +103,20 @@ const SetsView = (() => {
       const s = await cj(`https://api.tcgdex.net/v2/${ja ? 'ja' : 'en'}/sets/${id}`);
       const tp = ja ? await CardImages.jpSet(id).catch(() => ({})) : {};   // giapponesi: immagine e nome inglese da TCGplayer
       const tpOf = c => tp[/^\d+$/.test(c.localId) ? String(Number(c.localId)) : c.localId];
+      // i set giapponesi su TCGdex non hanno simbolo né logo: quelli del set inglese con lo stesso nome
+      let enTwin = null;
+      if (ja) {
+        const l = await cj('https://api.tcgdex.net/v2/en/sets').catch(() => []);
+        const tw = (l || []).find(x => x.name.toLowerCase() === String(s.name || '').toLowerCase());
+        if (tw) enTwin = await cj(`https://api.tcgdex.net/v2/en/sets/${tw.id}`).catch(() => null);
+      }
       const tpImg = (c, size) => { const e = tpOf(c); return e ? `https://tcgplayer-cdn.tcgplayer.com/product/${e[0]}_${size}.jpg` : null; };
       const off = s.cardCount?.official || Infinity;
       return {
         g, key, ja, id, name: ja ? `${s.name} · 🇯🇵 JP` : s.name, rawName: s.name, date: s.releaseDate,
         // TCGdex a volte non indica il simbolo anche se c'è: prova il percorso standard, poi il logo
-        icon: s.symbol ? s.symbol + '.png' : `https://assets.tcgdex.net/univ/${s.serie?.id || ''}/${id}/symbol.png`,
-        iconAlt: s.logo ? s.logo + '.png' : null,
+        icon: s.symbol ? s.symbol + '.png' : enTwin ? (enTwin.symbol ? enTwin.symbol + '.png' : `https://assets.tcgdex.net/univ/${enTwin.serie?.id || ''}/${enTwin.id}/symbol.png`) : `https://assets.tcgdex.net/univ/${s.serie?.id || ''}/${id}/symbol.png`,
+        iconAlt: s.logo ? s.logo + '.png' : enTwin?.logo ? enTwin.logo + '.png' : null,
         // le carte senza immagine su TCGdex restano: si usa l'immagine della tua carta, se c'è
         cards: (s.cards || []).map(c => ({ k: c.localId, cn: c.localId, n: numOf(c.localId), name: (ja && tpOf(c)?.[1]) || c.name,
           img: c.image ? c.image + '/low.webp' : tpImg(c, '200w'), big: c.image ? c.image + '/high.webp' : tpImg(c, 'in_1000x1000'), imgUrl: c.image ? c.image + '/high.webp' : tpImg(c, 'in_1000x1000'), price: null, cur: '',
