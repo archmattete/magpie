@@ -365,12 +365,18 @@ function renderItemMarket(item) {
   const cur = item.value != null && item.value !== '' ? Number(item.value) : null;
   const usd = v => `<span class="money">$${Number(v).toFixed(2)}</span>`;
   const rows = [];
-  if (m?.cm?.trend != null) rows.push(['Cardmarket trend', 'Europe · price trend', money(m.cm.trend)]);
-  if (m?.cm?.avg30 != null) rows.push(['Cardmarket 30-day average', '', money(m.cm.avg30)]);
-  if (m?.cm?.avg7 != null) rows.push(['Cardmarket 7-day average', '', money(m.cm.avg7)]);
-  if (m?.cm?.low != null) rows.push(['Cardmarket lowest listing', '', money(m.cm.low)]);
-  if (m?.cm?.anyPrint != null) rows.push(['Cardmarket', 'cheapest print of this card', money(m.cm.anyPrint)]);
-  if (m?.us) rows.push([m.us.label, 'USA · in dollars', usd(m.us.price)]);
+  // tocca la fonte: si apre la pagina della carta sul sito (o la ricerca con il suo nome)
+  const cmGame = { magic: 'Magic', pokemon: 'Pokemon', yugioh: 'YuGiOh', onepiece: 'OnePiece' }[isCard ? colorKey(item) : ''];
+  const q = encodeURIComponent(String(item.title || '').trim());
+  const cmUrl = m?.cmUrl || (cmGame ? `https://www.cardmarket.com/en/${cmGame}/Products/Search?searchString=${q}` : '');
+  const tpUrl = m?.tpId ? `https://www.tcgplayer.com/product/${m.tpId}` : `https://www.tcgplayer.com/search/all/product?q=${q}`;
+  if (m?.cm?.trend != null) rows.push(['Cardmarket trend', 'Europe · price trend', money(m.cm.trend), cmUrl]);
+  if (m?.cm?.avg30 != null) rows.push(['Cardmarket 30-day average', '', money(m.cm.avg30), cmUrl]);
+  if (m?.cm?.avg7 != null) rows.push(['Cardmarket 7-day average', '', money(m.cm.avg7), cmUrl]);
+  if (m?.cm?.low != null) rows.push(['Cardmarket lowest listing', '', money(m.cm.low), cmUrl]);
+  if (m?.cm?.anyPrint != null) rows.push(['Cardmarket', 'cheapest print of this card', money(m.cm.anyPrint), cmUrl]);
+  if (m?.us) rows.push([m.us.label, 'USA · in dollars', usd(m.us.price), tpUrl]);
+  else if (m?.tpId) rows.push(['TCGplayer', 'open the card page', '', tpUrl]);
   if (isCard) {
     rows.push(...ctRows(item));
     rows.push(['eBay sold', 'needs an eBay developer key', '<span class="soon">later</span>']);
@@ -378,7 +384,8 @@ function renderItemMarket(item) {
   const jp = /^(jp|ja|japanese)/i.test(item.fields?.language || '');
   const notes = [];
   if (m?.at) notes.push(`Market prices updated ${longDay(new Date(m.at).toISOString().slice(0, 10))}.`);
-  if (m && jp) notes.push('Prices are for the English print of this card.');
+  if (m && jp && item.pref?.lang !== 'ja') notes.push('Prices are for the English print of this card.');
+  if (rows.some(r => r[3])) notes.push('Tap a price source to open the card on that site.');
   if (m?.auto != null) notes.push(item.valueManual ? 'You set this value by hand: clear it to follow Cardmarket again.' : 'The value follows the Cardmarket trend every day.');
   if (isCard) ctMaybeLoad(item);
   if (isCard && !m) notes.push(item.imageUrl ? 'No market prices yet: use "Update prices" in the menu.' : 'Market prices need the card to be recognised (automatic image).');
@@ -393,7 +400,7 @@ function renderItemMarket(item) {
     ${wish && vals.length > 1 ? wishStats(item, days, vals) : ''}
     ${wish && vals.length <= 1 ? '<div class="chart-empty">📈 The history starts today and grows every day</div>' : ''}
     ${!wish && vals.length === 1 ? '<p class="hint">The history starts today and grows every day.</p>' : ''}
-    ${rows.length ? `<div class="mk-list">${rows.map(r => `<div class="mk-row"><span>${esc(r[0])}${r[1] ? `<small>${esc(r[1])}</small>` : ''}</span><b>${r[2]}</b></div>`).join('')}</div>` : ''}
+    ${rows.length ? `<div class="mk-list">${rows.map(r => `<div class="mk-row"><span>${r[3] ? `<a class="mk-src" href="${esc(r[3])}" target="_blank" rel="noopener">${esc(r[0])} ↗</a>` : esc(r[0])}${r[1] ? `<small>${esc(r[1])}</small>` : ''}</span><b>${r[2]}</b></div>`).join('')}</div>` : ''}
     ${notes.length ? `<p class="hint">${notes.map(esc).join(' ')}</p>` : ''}`;
   if (vals.length > 1 || !wish && vals.length) {
     const tgt = wish && item.alert?.mode === 'below' && item.alert.price != null ? Number(item.alert.price) : null;
@@ -572,7 +579,9 @@ async function backfillRun() {
   // Una volta: i giorni stimati vecchi (import a giorni alterni) vanno ricalcolati con gli stessi prezzi
   // dei giorni aggiunti dopo, altrimenti la curva fa a dente di sega
   const redo = localStorage.getItem('histRedo') !== '2';
-  const need = items.filter(i => counted(i) && tried[i.id] !== stamp && history.some(e => e.day < td && !e.v[i.id]));
+  // ogni carta si prova una volta per notte, e di nuovo se cambia la stampa (es. spostata nel set giapponese)
+  const tkey = i => { const r = histRef(i, index); return `${stamp}|${r ? r.pack + ':' + r.key : ''}`; };
+  const need = items.filter(i => counted(i) && tried[i.id] !== tkey(i) && history.some(e => e.day < td && !e.v[i.id]));
   if (!gaps.length && !need.length && !redo) { localStorage.setItem('histGap', stamp); return 0; }
   const targets = gaps.length || redo ? items.filter(counted) : need;
   const refs = new Map();
@@ -597,7 +606,7 @@ async function backfillRun() {
   for (const i of targets) {
     const r = refs.get(i.id), pack = r && packs.get(r.pack);
     const ser = pack && histSeries(i, pack, pack.cards[r.key]);
-    if (need.includes(i)) tried[i.id] = stamp;
+    if (need.includes(i)) tried[i.id] = tkey(i);
     if (!ser) continue;
     const last = ser[ser.length - 1], cur = Number(i.value), q = Number(i.quantity) || 1;
     const ratio = true;   // sempre in proporzione al valore della carta: i prezzi del mercato possono riferirsi a un'altra stampa

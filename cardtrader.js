@@ -239,9 +239,8 @@ function ctRows(item) {
   const sym = ct.cur === 'USD' ? '$' : '';
   const p = v => (v == null ? '<span class="soon">—</span>' : sym ? `<span class="money">$${v.toFixed(2)}</span>` : money(v));
   return [
-    ['CardTrader Zero', 'cheapest copy shipped via Zero', p(ct.zero)],
-    ['CardTrader lowest', `${ct.n} offers in your language${ct.nm != null ? ` · NM from ${sym || '€'}${ct.nm.toFixed(2)}` : ''}`, p(ct.low)],
-    ['Open on CardTrader', ct.set || '', `<a href="${CardTrader.link(ct)}" target="_blank" rel="noopener">↗</a>`],
+    ['CardTrader Zero', 'cheapest copy shipped via Zero', p(ct.zero), CardTrader.link(ct)],
+    ['CardTrader lowest', `${ct.n} offers in your language${ct.nm != null ? ` · NM from ${sym || '€'}${ct.nm.toFixed(2)}` : ''}${ct.set ? ` · ${ct.set}` : ''}`, p(ct.low), CardTrader.link(ct)],
   ];
 }
 

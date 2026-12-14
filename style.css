@@ -270,6 +270,8 @@ h3 { font-size: .8rem; margin: 6px 0 0; text-transform: uppercase; letter-spacin
 .mk-row small { display: block; color: var(--muted); font-size: .74rem; }
 .mk-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mk-row .soon { color: var(--muted); font-weight: 500; }
+.mk-row a.mk-src { color: inherit; text-decoration: underline dotted rgba(159,211,234,.55); text-underline-offset: 3px; }
+.mk-row a.mk-src:active { color: var(--brand-l, #9fd3ea); }
 
 /* Modalità privacy */
 .money { transition: filter .25s; }

@@ -220,7 +220,7 @@ const CardImages = (() => {
         const eur = foil ? num(p.eur_foil) ?? num(p.eur) : num(p.eur) ?? num(p.eur_foil);
         const usd = foil ? num(p.usd_foil) ?? num(p.usd) : num(p.usd) ?? num(p.usd_foil);
         out.set(i.id, { at, cm: eur != null ? { trend: eur } : null, us: usd != null ? { price: usd, label: 'TCGplayer market' } : null,
-          auto: i.imageExact !== false && eur != null ? eur : null });
+          auto: i.imageExact !== false && eur != null ? eur : null, cmUrl: c.purchase_uris?.cardmarket || undefined, tpId: c.tcgplayer_id || undefined });
       }
     }
 
@@ -230,10 +230,14 @@ const CardImages = (() => {
       tick();
       const cm = c?.pricing?.cardmarket, tp = c?.pricing?.tcgplayer;
       if (!cm && !tp) continue;
-      const foil = isFoil(i), h = k => foil ? num(cm?.[k + '-holo']) ?? num(cm?.[k]) : num(cm?.[k]) ?? num(cm?.[k + '-holo']);
+      // 0 vuol dire "nessun prezzo" (es. trend-holo delle carte che esistono solo holo)
+      const pos = v => (num(v) > 0 ? num(v) : null);
+      const foil = isFoil(i), h = k => foil ? pos(cm?.[k + '-holo']) ?? pos(cm?.[k]) : pos(cm?.[k]) ?? pos(cm?.[k + '-holo']);
       const tpv = tp && (foil ? (tp['reverse-holofoil'] || tp.holofoil || tp.normal) : (tp.normal || tp.holofoil || tp['reverse-holofoil']));
       const m = { at, cm: cm ? { trend: h('trend'), avg30: h('avg30'), avg7: h('avg7'), low: h('low') } : null,
-        us: num(tpv?.marketPrice) != null ? { price: num(tpv.marketPrice), label: 'TCGplayer market' } : null };
+        us: num(tpv?.marketPrice) != null ? { price: num(tpv.marketPrice), label: 'TCGplayer market' } : null,
+        // per aprire la pagina della carta su TCGplayer
+        tpId: (c.variants_detailed || []).map(v => v.thirdParty?.tcgplayer).find(Boolean) || (r.lang === 'ja' ? (await jpCard(r.id.slice(0, r.id.lastIndexOf('-')), r.id.slice(r.id.lastIndexOf('-') + 1)).catch(() => null))?.id : undefined) || undefined };
       // Le carte giapponesi hanno prezzi diversi dalla versione inglese: non si aggiornano da sole
       // (tranne quelle trovate sul TCGdex giapponese: lì il prezzo è proprio quello della carta JP)
       m.auto = r.lang === 'ja' || (!isJP(i) && i.imageExact !== false) ? m.cm?.trend ?? null : null;
