@@ -385,6 +385,30 @@ const SetsView = (() => {
     G_CACHE = await groups(); render(); renderSet();
     toast(`${c.name} added to your collection${wish ? ' (moved from the wishlist)' : ''} · tap the card to edit language and condition`, 4500);
   }
+  // ＋/− dalla vista a schermo intero: cambia la quantità della copia normale (o della prima);
+  // con tutte le copie a ×1, il − toglie l'ultima copia aggiunta (chiedendo conferma)
+  async function changeQty(k, d) {
+    const s = sets.get(`${st.g}:${st.key}`);
+    const grp = G_CACHE.get(`${st.g}:${st.key}`);
+    const c = s.cards.find(x => x.k === k);
+    const own = ownedIn(s, grp, c);
+    if (!own) return;
+    const q = i => Number(i.quantity) || 1;
+    const pref = [...own.filter(i => !isFoil(i)), ...own.filter(isFoil)];
+    if (d > 0 || pref.some(i => q(i) > 1)) {
+      const it = d > 0 ? pref[0] : pref.find(i => q(i) > 1);
+      it.quantity = q(it) + d; it.updatedAt = Date.now();
+      await DB.put(it);
+    } else {
+      const it = [...own].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+      const f = it.fields || {};
+      const desc = [f.language, f.condition || it.condition, isFoil(it) ? 'foil' : ''].filter(Boolean).join(', ');
+      if (!confirm(own.length > 1 ? `Remove this copy of ${c.name}${desc ? ` (${desc})` : ''} from your collection?` : `Remove ${c.name} from your collection?`)) return;
+      await DB.delete(it.id); Sync.markDeleted(it.id);
+      items = items.filter(i => i.id !== it.id);
+    }
+    G_CACHE = await groups(); render(); renderSet();
+  }
   async function wishAll() {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
@@ -547,7 +571,7 @@ const SetsView = (() => {
       <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
         ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span>${price}</span>` : ''}</div>
-      <div class="cv-btns">${own ? `<button class="btn primary" data-cv="open">Open card ›</button>`
+      <div class="cv-btns">${own ? `<div class="cv-qty"><button data-cv="minus" aria-label="One less">−</button><b>×${n + f}</b><button data-cv="plus" aria-label="One more">＋</button></div><button class="btn primary" data-cv="open">Open card ›</button>`
         : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>`;
     // le immagini vicine si caricano in anticipo
     for (const d of [2, -2]) { const x = cards[cv.i + d]; const u = x && imgOf(s, grp, x, true); if (u) new Image().src = u; }
@@ -594,6 +618,8 @@ const SetsView = (() => {
       b.disabled = true;
       if (b.dataset.cv === 'own') await addOwned(c.k);
       if (b.dataset.cv === 'wish') await toggleWish(c.k);
+      if (b.dataset.cv === 'plus') await changeQty(c.k, 1);
+      if (b.dataset.cv === 'minus') await changeQty(c.k, -1);
       // con un filtro (es. "Missing") la carta può uscire dall'elenco: resta sulla stessa posizione
       const now = cvList().cards, at = now.findIndex(x => x.k === c.k);
       if (at >= 0) cv.i = at;

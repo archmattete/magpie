@@ -956,3 +956,7 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .cv-meta .wish { color: #f08cb6; border-color: rgba(226,77,139,.4); }
 .cv-btns { display: flex; gap: 10px; }
 .cv-btns .btn { flex: 1; justify-content: center; }
+.cv-qty { display: flex; align-items: center; gap: 2px; border: 1px solid var(--line, rgba(255,255,255,.18)); border-radius: 12px; padding: 3px; flex: none; }
+.cv-qty button { width: 40px; height: 38px; border: 0; border-radius: 9px; background: rgba(255,255,255,.08); color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.cv-qty button:active { background: rgba(255,255,255,.18); }
+.cv-qty b { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
