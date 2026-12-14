@@ -58,11 +58,15 @@ const CardTrader = (() => {
     if (!game) return null;
     const ref = CardImages.refOf(item);
     const { code, number, scryfall } = await setCode(item, ref);
-    const exps = (await expansions()).filter(e => e.game_id === game.id);
-    const setName = clean(item.fields?.set);
-    const score = e => (code && norm(e.code) === norm(code) ? 3 : 0)
-      + (setName && clean(e.name) === setName ? 2 : setName && (clean(e.name).includes(setName) || setName.includes(clean(e.name))) ? 1 : 0);
-    const cands = exps.map(e => [score(e), e]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
+    const ja = item.pref?.lang === 'ja';
+    // carte giapponesi: solo espansioni giapponesi (stesso nome della inglese, ma numeri diversi)
+    const gameIds = ja ? (await games()).filter(g => GAME_RX[key].test(`${g.name} ${g.display_name || ''}`)).map(g => g.id) : [game.id];
+    const exps = (await expansions()).filter(e => gameIds.includes(e.game_id));
+    const setName = clean(String(item.fields?.set || '').replace(/^[A-Za-z0-9-]+:\s*/, ''));
+    const jpMark = e => /japan|jpn|\bjp\b|\(ja\)/i.test(`${e.name} ${e.code}`) || (ja && norm(e.code) === norm(item.pref.set));
+    const score = e => (code && norm(e.code) === norm(code) ? 3 : 0) + (ja && norm(e.code) === norm(item.pref.set) ? 4 : 0)
+      + (setName && clean(e.name).replace(/\b(japanese|japan|jp)\b/g, ' ').replace(/\s+/g, ' ').trim() === setName ? 2 : setName && (clean(e.name).includes(setName) || setName.includes(clean(e.name))) ? 1 : 0);
+    const cands = exps.filter(e => !ja || jpMark(e)).map(e => [score(e), e]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
     const title = clean(item.title.replace(/\(.*?\)/g, ''));
     for (const e of cands) {
       const bps = await blueprints(e.id);
@@ -72,7 +76,7 @@ const CardTrader = (() => {
         hit = byNum.find(b => clean(b.name) === title) || byNum.find(b => title.startsWith(clean(b.name)) || clean(b.name).startsWith(title))
           || (byNum.length === 1 ? byNum[0] : null);
       }
-      if (hit) return { bp: hit.id, exp: e.id, name: hit.name, set: e.name };
+      if (hit) return { bp: hit.id, exp: e.id, name: hit.name, set: e.name, jp: ja ? 1 : undefined };
     }
     return null;
   }
@@ -87,7 +91,7 @@ const CardTrader = (() => {
   }
   async function market(item) {
     let ct = item.ct;
-    if (!ct?.bp) {
+    if (!ct?.bp || (item.pref?.lang === 'ja' && ct.jp !== 1)) {   // (le giapponesi trovate prima nel set inglese vanno ricercate)
       ct = await findBlueprint(item);
       if (!ct) return { none: true };
     }
@@ -234,7 +238,8 @@ function ctRows(item) {
   const ct = item.ct;
   if (!Sync.user()) return [['CardTrader', 'sign in to Sync in the menu', '<span class="soon">—</span>']];
   if (ct?.err && ct.low === undefined) return [['CardTrader', ct.err, '<span class="soon">⚠️</span>']];
-  if (ct?.none) return [['CardTrader', 'card not found on CardTrader', '<span class="soon">—</span>']];
+  if (ct?.none) return [['CardTrader', 'not matched automatically · search it on CardTrader', '<span class="soon">—</span>',
+    `https://www.cardtrader.com/search?q=${encodeURIComponent([item.title, String(item.fields?.set || '').replace(/^[A-Za-z0-9-]+:\s*/, ''), item.pref?.lang === 'ja' ? 'Japanese' : ''].filter(Boolean).join(' '))}`]];
   if (!ct?.bp || ct.low === undefined) return [['CardTrader', 'loading…', '<span class="soon">…</span>']];
   const sym = ct.cur === 'USD' ? '$' : '';
   const p = v => (v == null ? '<span class="soon">—</span>' : sym ? `<span class="money">$${v.toFixed(2)}</span>` : money(v));
@@ -245,7 +250,7 @@ function ctRows(item) {
 }
 
 function ctMaybeLoad(item) {
-  if (item?.type !== 'carte' || !Sync.user() || CardTrader.fresh(item.ct)) return;
+  if (item?.type !== 'carte' || !Sync.user() || (CardTrader.fresh(item.ct) && !(item.pref?.lang === 'ja' && item.ct?.bp && item.ct.jp !== 1))) return;
   CardTrader.loadFor(item, (cur, err) => {
     if (err) { item.ct = { ...(item.ct || {}), err: err.message, at: Date.now() }; }
     const open = $('#dlg-item').open && editing && editing.id === item.id;

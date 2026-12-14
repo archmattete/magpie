@@ -927,6 +927,8 @@ async function saveItem(e) {
   toast(editing ? (item.gifted && !editing.gifted ? `🎁 Gift to ${item.giftTo || 'someone'} saved` : 'Changes saved') : 'Added to collection');
   if (needsImage(item)) autoImage(item);
   else if (item.type === 'carte' && item.imageUrl && !item.market) priceOne(item);
+  // storico prezzi dei giorni passati subito, non alla prossima apertura
+  if (item.type === 'carte' && counted(item)) setTimeout(() => backfillHistory().catch(() => {}), 1500);
 }
 
 // 🔊 Il suono di MAGPIE quando aggiungi qualcosa alla collezione (si spegne nel Menu → Notifications)
