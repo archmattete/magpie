@@ -368,7 +368,7 @@ function renderItemMarket(item) {
   // tocca la fonte: si apre la pagina della carta sul sito (o la ricerca con il suo nome)
   const cmGame = { magic: 'Magic', pokemon: 'Pokemon', yugioh: 'YuGiOh', onepiece: 'OnePiece' }[isCard ? colorKey(item) : ''];
   const q = encodeURIComponent(String(item.title || '').trim());
-  const cmUrl = m?.cmUrl || (cmGame ? `https://www.cardmarket.com/en/${cmGame}/Products/Search?searchString=${q}` : '');
+  const cmUrl = (m?.cmUrl || '').replace(/([?&])(utm_[^&=]*|referrer)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/&{2,}/g, '&').replace(/\?&/, '?') || (cmGame ? `https://www.cardmarket.com/en/${cmGame}/Products/Search?searchString=${q}` : '');
   const tpUrl = m?.tpId ? `https://www.tcgplayer.com/product/${m.tpId}` : `https://www.tcgplayer.com/search/all/product?q=${q}`;
   if (m?.cm?.trend != null) rows.push(['Cardmarket trend', 'Europe · price trend', money(m.cm.trend), cmUrl]);
   if (m?.cm?.avg30 != null) rows.push(['Cardmarket 30-day average', '', money(m.cm.avg30), cmUrl]);
@@ -386,7 +386,8 @@ function renderItemMarket(item) {
   if (m?.at) notes.push(`Market prices updated ${longDay(new Date(m.at).toISOString().slice(0, 10))}.`);
   if (m && jp && item.pref?.lang !== 'ja') notes.push('Prices are for the English print of this card.');
   if (rows.some(r => r[3])) notes.push('Tap a price source to open the card on that site.');
-  if (m?.auto != null) notes.push(item.valueManual ? 'You set this value by hand: clear it to follow Cardmarket again.' : 'The value follows the Cardmarket trend every day.');
+  if (m?.cmOdd) notes.push('The Cardmarket price looks unreliable for this card (too few sales): the value follows TCGplayer, converted to euro.');
+  if (m?.auto != null) notes.push(item.valueManual ? `You set this value by hand: clear it to follow ${m.cmOdd ? 'the market' : 'Cardmarket'} again.` : m.cmOdd ? 'The value follows TCGplayer every day.' : 'The value follows the Cardmarket trend every day.');
   if (isCard) ctMaybeLoad(item);
   if (isCard && !m) notes.push(item.imageUrl ? 'No market prices yet: use "Update prices" in the menu.' : 'Market prices need the card to be recognised (automatic image).');
 

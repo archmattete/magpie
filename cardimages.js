@@ -193,6 +193,13 @@ const CardImages = (() => {
     if (item.pref?.set && item.pref?.n) return { src: 'tcgdex', id: `${item.pref.set}-${item.pref.n}` };
     return null;
   }
+  const USD_EUR = 0.86;   // cambio indicativo dollaro → euro, solo per il confronto qui sopra
+  // i link di Scryfall portano parametri (referrer, utm_*) che il firewall di Cardmarket blocca
+  const cleanCm = u => {
+    if (!u) return undefined;
+    try { const x = new URL(u); for (const k of [...x.searchParams.keys()]) if (/^(utm_|referrer$)/.test(k)) x.searchParams.delete(k); return x.toString(); }
+    catch { return undefined; }
+  };
   const num = v => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v));
   const isFoil = item => /foil|holo/i.test(item.fields?.finish || '');
   const isJP = item => /^(jp|ja|japanese|giapponese)/i.test(item.fields?.language || '');
@@ -219,8 +226,12 @@ const CardImages = (() => {
         const p = c.prices || {}, foil = isFoil(i);
         const eur = foil ? num(p.eur_foil) ?? num(p.eur) : num(p.eur) ?? num(p.eur_foil);
         const usd = foil ? num(p.usd_foil) ?? num(p.usd) : num(p.usd) ?? num(p.usd_foil);
-        out.set(i.id, { at, cm: eur != null ? { trend: eur } : null, us: usd != null ? { price: usd, label: 'TCGplayer market' } : null,
-          auto: i.imageExact !== false && eur != null ? eur : null, cmUrl: c.purchase_uris?.cardmarket || undefined, tpId: c.tcgplayer_id || undefined });
+        // carte rarissime (es. le serializzate o le "gleaming gold"): su Cardmarket il trend può essere
+        // del tutto sballato (pochissime vendite). Se è 10 volte sotto TCGplayer, il valore segue TCGplayer
+        const odd = eur != null && usd != null && usd >= 50 && eur * 10 < usd * USD_EUR;
+        const auto = odd ? Math.round(usd * USD_EUR * 100) / 100 : eur;
+        out.set(i.id, { at, cm: eur != null ? { trend: eur } : null, us: usd != null ? { price: usd, label: 'TCGplayer market' } : null, cmOdd: odd || undefined,
+          auto: i.imageExact !== false && auto != null ? auto : null, cmUrl: cleanCm(c.purchase_uris?.cardmarket), tpId: c.tcgplayer_id || undefined });
       }
     }
 
