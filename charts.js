@@ -464,10 +464,22 @@ function applyMarket(it, m) {
   return false;
 }
 
-function rescaleHistory(id, k) {
+function rescaleHistory(id, k, only = () => true) {
   const ch = [];
-  for (const e of history) if (e.v[id]) { e.v[id] = [Math.round(e.v[id][0] * k * 100) / 100, e.v[id][1]]; ch.push(e); }
+  for (const e of history) if (e.v[id] && only(e.v[id][0])) { e.v[id] = [Math.round(e.v[id][0] * k * 100) / 100, e.v[id][1]]; ch.push(e); }
   if (ch.length) DB.putDays(ch).catch(() => {});
+  if (typeof Wish !== 'undefined') Wish.rescale(id, k, only);   // carte in wishlist: il loro registro prezzi
+}
+// Una volta: le carte già passate a TCGplayer (prezzo Cardmarket inaffidabile) prima che lo storico
+// venisse riportato in scala hanno ancora i giorni vecchi al prezzo Cardmarket
+function fixOddHistory() {
+  if (localStorage.getItem('fix:cmOdd-1')) return;
+  for (const i of items) {
+    const m = i.market, v = Number(i.value);
+    if (!m?.cmOdd || !(m.cm?.trend > 0) || !(v > 0)) continue;
+    rescaleHistory(i.id, v / m.cm.trend, x => x * 4 < v);
+  }
+  localStorage.setItem('fix:cmOdd-1', '1');
 }
 
 async function refreshPrices(manual = false) {

@@ -76,6 +76,12 @@ const Wish = (() => {
     })().finally(() => { seeding = null; });
     return seeding;
   }
+  // il valore è cambiato fonte (es. da Cardmarket a TCGplayer): i prezzi passati si riportano in scala
+  function rescale(id, k, only = () => true) {
+    const l = log[id]; if (!l) return;
+    for (const d of Object.keys(l)) if (only(l[d])) l[d] = Math.round(l[d] * k * 100) / 100;
+    saveLog();
+  }
   // Serie [{day, v}] in ordine di data
   const series = i => Object.entries(log[i.id] || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, v]) => ({ day, v }));
   function priceAgo(i, days) {
@@ -356,5 +362,5 @@ const Wish = (() => {
     return true;
   }
 
-  return { record, seed, state, toBuy, pill, filter, renderBar, decorate, banner, renderSheet, bind, pick, series, openSend, goBuy, sendToBuy, get selecting() { return selecting; }, _log: () => log };
+  return { record, seed, rescale, state, toBuy, pill, filter, renderBar, decorate, banner, renderSheet, bind, pick, series, openSend, goBuy, sendToBuy, get selecting() { return selecting; }, _log: () => log };
 })();

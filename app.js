@@ -1787,7 +1787,7 @@ async function init() {
   const toMigrate = items.filter(i => JSON.stringify(i) !== JSON.stringify(migrateItem({ ...i, fields: { ...i.fields } })));
   if (toMigrate.length) { items = items.map(migrateItem); await DB.putMany(items); }
   try { render(); } catch (e) { console.error(e); startErrors.push(e); showStartError(e); }
-  applyBundledFixes().then(() => backfillHistory()).catch(() => {}).then(() => Wish.seed()).catch(() => {});
+  applyBundledFixes().then(() => { fixOddHistory(); render(); }).then(() => backfillHistory()).catch(() => {}).then(() => Wish.seed()).catch(() => {});
   // carte Pokémon giapponesi ancora senza immagine: la cerca (TCGdex giapponese o TCGplayer)
   setTimeout(() => items.filter(i => i.pref?.lang === 'ja' && needsImage(i)).slice(0, 30).forEach(autoImage), 3000);
   maybeRefreshPrices();
