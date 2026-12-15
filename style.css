@@ -298,16 +298,22 @@ dialog.small { width: min(360px, 100vw - 32px); }
 .splash-word { position: absolute; left: 50%; top: calc(50% - 12px + 120px + 30px); width: 240px; margin-left: -120px; height: auto;
   animation: splash-word .5s .15s ease-out both; }
 @keyframes splash-word { from { opacity: 0; } to { opacity: 1; } }
-/* riflesso sul logo, come la luce su una medaglietta: una banda iridescente attraversa in diagonale
-   solo il disegno della gazza (.medal: maschera = il tratto nero del logo; .medal.tile: tutto il riquadro) */
-.medal { position: absolute; left: -17.14px; top: -17.14px; width: 274.29px; height: 274.29px; pointer-events: none;
-  -webkit-mask: url(icon-ink.svg) center / 100% 100% no-repeat; mask: url(icon-ink.svg) center / 100% 100% no-repeat;
-  background: linear-gradient(to bottom right, transparent 43.5%, rgba(105,66,126,.9) 45%, #2a7fa6 46.3%, #9ad7ff 47.8%, #fff 50%,
-    #b5ffa8 52.2%, #4f9a60 53.7%, #ffb547 55%, rgba(255,154,223,.9) 56.3%, transparent 58%);
-  background-size: 300% 300%; background-position: 100% 100%;
-  animation: medal 1.15s cubic-bezier(.35,.1,.65,.9) .1s both; }
-.medal.tile { -webkit-mask: none; mask: none; mix-blend-mode: multiply; opacity: .8; }
-@keyframes medal { from { background-position: 100% 100%; } to { background-position: 0% 0%; } }
+/* riflesso sul logo, come la luce su una medaglietta: una banda iridescente dai bordi ondulati (pellicola di sapone)
+   attraversa in diagonale il logo. .medal = solo il disegno della gazza; .medal.tile = il riquadro chiaro e la scritta */
+.medal { position: absolute; left: 50%; top: calc(50% - 132px); width: 240px; height: 324px; margin-left: -120px; overflow: hidden; pointer-events: none;
+  -webkit-mask: url(icon-ink.svg) -17.14px -17.14px / 274.29px 274.29px no-repeat; mask: url(icon-ink.svg) -17.14px -17.14px / 274.29px 274.29px no-repeat; }
+.medal.tile { mix-blend-mode: multiply;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Crect width='240' height='240' rx='21'/%3E%3C/svg%3E") 0 0 / 240px 240px no-repeat,
+    url(magpie-wordmark.svg) 0 270px / 240px 53.9px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Crect width='240' height='240' rx='21'/%3E%3C/svg%3E") 0 0 / 240px 240px no-repeat,
+    url(magpie-wordmark.svg) 0 270px / 240px 53.9px no-repeat; }
+.medal-band { position: absolute; left: 50%; top: 50%; width: 120px; height: 760px; margin: -380px 0 0 -60px; filter: url(#soap) blur(.6px);
+  animation: medal-move 1.6s cubic-bezier(.35,.1,.65,.9) .05s both; }
+.medal-band i { position: absolute; inset: 0;
+  background: repeating-linear-gradient(to right, #69427e 0, #2a7fa6 8%, #9ad7ff 14%, #b5ffa8 20%, #4f9a60 25%, #ffb547 31%, #ff9adf 37%, #69427e 44%);
+  -webkit-mask-image: linear-gradient(to right, transparent 6%, rgba(0,0,0,.6) 22%, #000 40%, #000 60%, rgba(0,0,0,.6) 78%, transparent 94%);
+          mask-image: linear-gradient(to right, transparent 6%, rgba(0,0,0,.6) 22%, #000 40%, #000 60%, rgba(0,0,0,.6) 78%, transparent 94%); }
+@keyframes medal-move { from { transform: translate(-260px, -260px) rotate(45deg); } to { transform: translate(260px, 260px) rotate(45deg); } }
 @media (prefers-reduced-motion: reduce) { .medal { display: none; } }
 @media (prefers-reduced-motion: reduce) { .splash-word { animation: none; } }
 
