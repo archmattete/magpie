@@ -301,7 +301,7 @@ dialog.small { width: min(360px, 100vw - 32px); }
 /* riflesso olografico: una colonna di colori della palette, dai bordi ondulati come una pellicola di sapone
    sull'acqua, scorre una volta in diagonale dall'angolo in alto a sinistra a quello in basso a destra */
 .splash-holo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen; }
-.soap-band { position: absolute; left: 50%; top: 50%; width: 34.5vmax; height: 260vmax; margin: -130vmax 0 0 -17.25vmax;
+.soap-band { position: absolute; left: 50%; top: 50%; width: 18.4vmax; height: 260vmax; margin: -130vmax 0 0 -9.2vmax;
   filter: url(#soap) blur(1.5px); will-change: transform;
   animation: soap-move 1.15s cubic-bezier(.35,.1,.65,.9) .05s both; }
 .soap-band i { position: absolute; inset: 0;
