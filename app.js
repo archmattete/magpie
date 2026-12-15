@@ -1736,8 +1736,13 @@ function bindEvents() {
   $('#import-csv').addEventListener('change', fileHandler(importCollectr));
 }
 
-// La splash resta almeno 1,2 s (per vedere il logo), poi si dissolve
+// La splash resta almeno 1,6 s (per vedere il logo e il riflesso), poi si dissolve
 const splashStart = performance.now();
+// quando il riflesso passa sulla scritta MAGPIE suona la notifica dell'app (si spegne con "MAGPIE sound" nel Menu → Notifications)
+setTimeout(() => {
+  const el = document.getElementById('splash');
+  if (el && !el.classList.contains('gone') && !matchMedia('(prefers-reduced-motion: reduce)').matches) playTreasure(false);
+}, Math.max(0, 1000 - performance.now()));
 function hideSplash() {
   const el = $('#splash');
   if (!el || el.classList.contains('gone')) return;
