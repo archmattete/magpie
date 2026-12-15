@@ -1741,7 +1741,7 @@ const splashStart = performance.now();
 function hideSplash() {
   const el = $('#splash');
   if (!el || el.classList.contains('gone')) return;
-  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, Math.max(0, 1200 - (performance.now() - splashStart)));
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, Math.max(0, 2600 - (performance.now() - splashStart)));
 }
 
 // Se l'apertura non riesce, invece di una pagina vuota mostra cosa è successo e un pulsante per ricaricare
