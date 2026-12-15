@@ -450,14 +450,24 @@ let priceJob = false;
 const autoPricesOn = () => localStorage.getItem('autoPrices') !== '0';
 
 function applyMarket(it, m) {
+  const wasOdd = !!it.market?.cmOdd;
   it.market = m;
   if (autoPricesOn() && m.auto > 0 && !it.valueManual) {
     const v = Math.round(m.auto * 100) / 100, cur = Number(it.value) || 0;
+    // Cardmarket inaffidabile (es. Smaug gleaming gold a €300 contro $24.500): il valore passa a TCGplayer
+    // e lo storico già salvato si riporta in scala, così la curva non fa un salto finto
+    if (m.cmOdd && !wasOdd && cur > 0 && v / cur > 4) { it.value = v; rescaleHistory(it.id, v / cur); return true; }
     // Un salto enorme di solito vuol dire che il mercato si riferisce a un'altra variante: meglio non toccare
     if (cur > 0 && (v / cur > 4 || v / cur < 0.25)) return false;
     if (Number(it.value) !== v) { it.value = v; return true; }
   }
   return false;
+}
+
+function rescaleHistory(id, k) {
+  const ch = [];
+  for (const e of history) if (e.v[id]) { e.v[id] = [Math.round(e.v[id][0] * k * 100) / 100, e.v[id][1]]; ch.push(e); }
+  if (ch.length) DB.putDays(ch).catch(() => {});
 }
 
 async function refreshPrices(manual = false) {
