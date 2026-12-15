@@ -298,6 +298,19 @@ dialog.small { width: min(360px, 100vw - 32px); }
 .splash-word { position: absolute; left: 50%; top: calc(50% - 12px + 120px + 30px); width: 240px; margin-left: -120px; height: auto;
   animation: splash-word .5s .15s ease-out both; }
 @keyframes splash-word { from { opacity: 0; } to { opacity: 1; } }
+/* riflesso olografico: una colonna di colori della palette, dai bordi ondulati come una pellicola di sapone
+   sull'acqua, scorre una volta in diagonale dall'angolo in alto a sinistra a quello in basso a destra */
+.splash-holo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen; }
+.soap-band { position: absolute; left: 50%; top: 50%; width: 18.4vmax; height: 260vmax; margin: -130vmax 0 0 -9.2vmax;
+  filter: url(#soap) blur(1.5px); will-change: transform;
+  animation: soap-move 1.15s cubic-bezier(.35,.1,.65,.9) .05s both; }
+.soap-band i { position: absolute; inset: 0;
+  background: repeating-linear-gradient(to right, rgba(105,66,126,.8) 0, rgba(42,127,166,.9) 8%, rgba(154,215,255,.95) 14%, rgba(181,255,168,.85) 20%,
+    rgba(79,154,96,.8) 25%, rgba(255,181,71,.8) 31%, rgba(255,154,223,.8) 37%, rgba(105,66,126,.8) 44%);
+  -webkit-mask-image: linear-gradient(to right, transparent 8%, rgba(0,0,0,.55) 24%, #000 42%, #000 58%, rgba(0,0,0,.55) 76%, transparent 92%);
+          mask-image: linear-gradient(to right, transparent 8%, rgba(0,0,0,.55) 24%, #000 42%, #000 58%, rgba(0,0,0,.55) 76%, transparent 92%); }
+@keyframes soap-move { from { transform: translate(-60vmax, -60vmax) rotate(45deg); } to { transform: translate(60vmax, 60vmax) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { .splash-holo { display: none; } }
 @media (prefers-reduced-motion: reduce) { .splash-word { animation: none; } }
 
 .mk-row a { color: var(--accent, #2a7fa6); text-decoration: none; font-size: 1.05rem; }
