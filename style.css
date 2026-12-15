@@ -298,6 +298,17 @@ dialog.small { width: min(360px, 100vw - 32px); }
 .splash-word { position: absolute; left: 50%; top: calc(50% - 12px + 120px + 30px); width: 240px; margin-left: -120px; height: auto;
   animation: splash-word .5s .15s ease-out both; }
 @keyframes splash-word { from { opacity: 0; } to { opacity: 1; } }
+/* riflesso sul logo, come la luce su una medaglietta: una banda iridescente attraversa in diagonale
+   solo il disegno della gazza (.medal: maschera = il tratto nero del logo; .medal.tile: tutto il riquadro) */
+.medal { position: absolute; left: -17.14px; top: -17.14px; width: 274.29px; height: 274.29px; pointer-events: none;
+  -webkit-mask: url(icon-ink.svg) center / 100% 100% no-repeat; mask: url(icon-ink.svg) center / 100% 100% no-repeat;
+  background: linear-gradient(to bottom right, transparent 43.5%, rgba(105,66,126,.9) 45%, #2a7fa6 46.3%, #9ad7ff 47.8%, #fff 50%,
+    #b5ffa8 52.2%, #4f9a60 53.7%, #ffb547 55%, rgba(255,154,223,.9) 56.3%, transparent 58%);
+  background-size: 300% 300%; background-position: 100% 100%;
+  animation: medal 1.15s cubic-bezier(.35,.1,.65,.9) .1s both; }
+.medal.tile { -webkit-mask: none; mask: none; mix-blend-mode: multiply; opacity: .8; }
+@keyframes medal { from { background-position: 100% 100%; } to { background-position: 0% 0%; } }
+@media (prefers-reduced-motion: reduce) { .medal { display: none; } }
 @media (prefers-reduced-motion: reduce) { .splash-word { animation: none; } }
 
 .mk-row a { color: var(--accent, #2a7fa6); text-decoration: none; font-size: 1.05rem; }
