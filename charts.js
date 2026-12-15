@@ -504,15 +504,28 @@ function maybeRefreshPrices() {
   if (navigator.onLine !== false && Date.now() - last > 20 * 3600e3) refreshPrices(false);
 }
 
-async function priceOne(item) {
+async function priceOne(item) { return priceMany([item]); }
+// prezzi di mercato subito per le carte appena aggiunte (es. dai set) o mai prezzate
+async function priceMany(list) {
   try {
-    const res = await CardImages.prices([item]);
-    const m = res.get(item.id);
-    const cur = items.find(i => i.id === item.id);
-    if (!m || !cur) return;
-    applyMarket(cur, m);
-    await DB.put(cur);
+    const res = await CardImages.prices(list);
+    const put = [];
+    for (const item of list) {
+      const m = res.get(item.id), cur = items.find(i => i.id === item.id);
+      if (!m || !cur) continue;
+      applyMarket(cur, m); put.push(cur);
+    }
+    if (!put.length) return;
+    await DB.putMany(put);
     render();
+    // la scheda aperta di una di queste carte si aggiorna
+    if ($('#dlg-item').open && editing && put.some(i => i.id === editing.id)) {
+      const cur = put.find(i => i.id === editing.id);
+      renderItemMarket(cur);
+      const f = $('#item-form'), clean = JSON.stringify(readForm()) === formAtOpen;
+      // il campo valore segue il nuovo prezzo solo se non si stava modificando la scheda
+      if (clean && f.value.value !== String(cur.value ?? '')) { f.value.value = cur.value ?? ''; formAtOpen = JSON.stringify(readForm()); if (typeof updateProfit === 'function') updateProfit(); }
+    }
   } catch { /* senza rete: ci pensa l'aggiornamento giornaliero */ }
 }
 

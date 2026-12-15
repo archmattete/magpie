@@ -36,10 +36,17 @@ const Sync = (() => {
     const s = session();
     if (!s) throw new Error('Not signed in');
     if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
-    try { keep(await auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token })); }
-    catch (e) { if (/invalid|not found|revoked/i.test(e.message)) { LS.del('session'); renderSync(); } throw e; }
+    // un solo rinnovo alla volta: due richieste insieme con lo stesso refresh token fanno invalidare la sessione
+    if (!refreshing) refreshing = auth('token?grant_type=refresh_token', { refresh_token: s.refresh_token }).then(keep).finally(() => { refreshing = null; });
+    try { await refreshing; }
+    catch (e) {
+      // sessione scaduta del tutto ("Refresh token is not valid", "Invalid Refresh Token"…): serve rientrare
+      if (/invalid|not valid|not found|revoked|already used/i.test(e.message) && session()) { LS.del('session'); renderSync(); if (typeof toast === 'function') toast('Your Sync session expired: sign in again from the menu', 5000); }
+      throw e;
+    }
     return session().access_token;
   }
+  let refreshing = null;
 
   async function signIn(email, password) {
     keep(await auth('token?grant_type=password', { email, password }));

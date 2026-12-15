@@ -366,7 +366,7 @@ const SetsView = (() => {
       toast(`${c.name} removed from the wishlist`);
     } else {
       const it = newWish(s, c);
-      items.push(it); await DB.put(it);
+      items.push(it); await DB.put(it); priceOne(it);
       toast(`${c.name} added to the wishlist`);
     }
     G_CACHE = await groups(); render(); renderSet();
@@ -381,6 +381,7 @@ const SetsView = (() => {
     if (wish) { it = wish; it.wishlist = false; it.updatedAt = Date.now(); }
     else { it = newWish(s, c); it.wishlist = false; items.push(it); }
     await DB.put(it);
+    if (!it.market) priceOne(it);
     await backfillHistory().catch(() => {});
     G_CACHE = await groups(); render(); renderSet();
     toast(`${c.name} added to your collection${wish ? ' (moved from the wishlist)' : ''} · tap the card to edit language and condition`, 4500);
@@ -416,7 +417,7 @@ const SetsView = (() => {
     if (!miss.length) { toast('All missing cards are already in the wishlist'); return; }
     if (!confirm(`Add ${miss.length} missing cards of ${s.name} to the wishlist?`)) return;
     const add = miss.map(c => newWish(s, c));
-    items.push(...add); await DB.putMany(add);
+    items.push(...add); await DB.putMany(add); priceMany(add);
     G_CACHE = await groups(); render(); renderSet();
     toast(`${add.length} cards added to the wishlist`);
   }
