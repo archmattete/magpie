@@ -314,6 +314,9 @@ dialog.small { width: min(360px, 100vw - 32px); }
   -webkit-mask-image: linear-gradient(to right, transparent 6%, rgba(0,0,0,.6) 22%, #000 40%, #000 60%, rgba(0,0,0,.6) 78%, transparent 94%);
           mask-image: linear-gradient(to right, transparent 6%, rgba(0,0,0,.6) 22%, #000 40%, #000 60%, rgba(0,0,0,.6) 78%, transparent 94%); }
 @keyframes medal-move { from { transform: translate(-260px, -260px) rotate(45deg); } to { transform: translate(260px, 260px) rotate(45deg); } }
+/* solo sul disegno: la banda percorre giusto il riquadro, così il passaggio sul disegno dura tutti i 2 secondi */
+.medal:not(.tile) .medal-band { animation: medal-move-ink 2s cubic-bezier(.3,.1,.7,.9) .05s both; }
+@keyframes medal-move-ink { from { transform: translate(-150px, -110px) rotate(45deg); } to { transform: translate(110px, 150px) rotate(45deg); } }
 @media (prefers-reduced-motion: reduce) { .medal { display: none; } }
 @media (prefers-reduced-motion: reduce) { .splash-word { animation: none; } }
 
