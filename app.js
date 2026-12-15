@@ -1736,17 +1736,17 @@ function bindEvents() {
   $('#import-csv').addEventListener('change', fileHandler(importCollectr));
 }
 
-// La splash resta almeno 2 s (per vedere il logo e il riflesso), poi si dissolve
+// La splash resta almeno 1,8 s (per vedere il logo e il riflesso), poi si dissolve
 const splashStart = performance.now();
 // quando il riflesso è a metà del disegno suona la notifica dell'app (si spegne con "MAGPIE sound" nel Menu → Notifications)
 setTimeout(() => {
   const el = document.getElementById('splash');
   if (el && !el.classList.contains('gone') && !matchMedia('(prefers-reduced-motion: reduce)').matches) playTreasure(false);
-}, Math.max(0, 850 - performance.now()));
+}, Math.max(0, 800 - performance.now()));
 function hideSplash() {
   const el = $('#splash');
   if (!el || el.classList.contains('gone')) return;
-  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, Math.max(0, 2000 - (performance.now() - splashStart)));
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, Math.max(0, 1800 - (performance.now() - splashStart)));
 }
 
 // Se l'apertura non riesce, invece di una pagina vuota mostra cosa è successo e un pulsante per ricaricare
