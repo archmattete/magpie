@@ -100,6 +100,9 @@ const Sync = (() => {
     const startedAt = Date.now();
     let pulled = 0, pushed = 0;
 
+    // una volta sola: riscarica tutto, per recuperare le modifiche coperte dal vecchio aggiornamento prezzi
+    if (!LS.get('repull1')) { LS.del('pulledAt'); LS.set('repull1', true); }
+
     // 1) scarica le modifiche degli altri dispositivi
     const rows = await pullAll('items', LS.get('pulledAt'), 'id,data,deleted,updated_at,synced_at');
     if (rows.length) {
@@ -170,6 +173,7 @@ const Sync = (() => {
     LS.set('histPushed', true);
 
     LS.set('lastSync', Date.now());
+    LS.del('lastError');
     return { pulled, pushed };
   }
 
@@ -187,6 +191,7 @@ const Sync = (() => {
         return r;
       } catch (e) {
         if (manual) toast('Sync failed: ' + e.message);
+        LS.set('lastError', { at: Date.now(), msg: String(e.message || e).slice(0, 200) });
         console.warn('sync', e);
       } finally {
         running = null;
@@ -231,9 +236,12 @@ const Sync = (() => {
       return;
     }
     const last = LS.get('lastSync');
-    const when = last ? new Date(last).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'never';
+    const fmtWhen = t => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const when = last ? fmtWhen(last) : 'never';
+    const err = state !== 'busy' && LS.get('lastError');
     box.innerHTML = `
       <p class="hint">Signed in as <b>${esc(u.email)}</b> · last sync ${state === 'busy' ? 'in progress…' : esc(when)}</p>
+      ${err ? `<p class="hint sync-err">⚠️ Last attempt failed (${esc(fmtWhen(err.at))}): ${esc(err.msg)}</p>` : ''}
       <div class="row2">
         <button type="button" class="btn" id="sync-now"${state === 'busy' ? ' disabled' : ''}>🔄 Sync now</button>
         <button type="button" class="btn ghost" id="sync-out">Sign out</button>

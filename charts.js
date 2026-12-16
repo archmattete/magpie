@@ -492,11 +492,13 @@ async function refreshPrices(manual = false) {
     const res = await CardImages.prices(list, (d, n) => { if (btn) btn.textContent = `💶 Updating prices… ${d}/${n}`; });
     let changed = 0;
     const touched = [];
+    // si scrive la versione attuale di ogni carta: durante l'attesa la sincronizzazione può averla
+    // sostituita con quella di un altro dispositivo, che non va sovrascritta con la copia vecchia
     for (const it of list) {
-      const m = res.get(it.id);
-      if (!m) continue;
-      if (applyMarket(it, m)) changed++;
-      touched.push(it);
+      const m = res.get(it.id), cur = items.find(i => i.id === it.id);
+      if (!m || !cur) continue;
+      if (applyMarket(cur, m)) changed++;
+      touched.push(cur);
     }
     if (touched.length) await DB.putMany(touched);
     localStorage.setItem('pricesAt', String(Date.now()));

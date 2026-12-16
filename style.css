@@ -984,3 +984,6 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .cv-meta .strend { font-style: normal; font-weight: 700; margin-left: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cv-meta .strend.up { color: #ff7a86; }
 .cv-meta .strend.down { color: var(--good); }
+.cv-meta .strend.mine.up { color: var(--good); }
+.cv-meta .strend.mine.down { color: #ff7a86; }
+.sync-err { color: #ff7a86; }

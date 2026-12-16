@@ -345,7 +345,7 @@ const SetsView = (() => {
     setHist(s).then(pk => { if (pk && $('#dlg-cardview').open) cvRender(); });
   }
 
-  /* ---------- Andamento del prezzo delle carte mancanti, nella carta aperta (dai pacchetti dello storico) ---------- */
+  /* ---------- Andamento del prezzo delle carte, nella carta aperta (dai pacchetti dello storico) ---------- */
   const HIST = new Map();   // nome del pacchetto → pacchetto | null
   let histIndex = null;
   async function setHist(s) {
@@ -377,8 +377,9 @@ const SetsView = (() => {
     return out;
   }
   const pctText = p => Math.abs(p) < 10 ? Math.abs(p).toFixed(1) : String(Math.round(Math.abs(p)));
-  const trendChip = t => t?.pct != null && Math.abs(t.pct) >= 0.5
-    ? `<i class="strend ${t.pct > 0 ? 'up' : 'down'}" title="Change · ${rangeKey}">${t.pct > 0 ? '▲' : '▼'} ${pctText(t.pct)}%</i>` : '';
+  // carte mancanti: salire è rosso (costa di più), come in wishlist; carte possedute: salire è verde (valgono di più)
+  const trendChip = (t, owned = false) => t?.pct != null && Math.abs(t.pct) >= 0.5
+    ? `<i class="strend ${t.pct > 0 ? 'up' : 'down'}${owned ? ' mine' : ''}" title="Change · ${rangeKey}">${t.pct > 0 ? '▲' : '▼'} ${pctText(t.pct)}%</i>` : '';
 
   /* ---------- Wishlist ---------- */
   const gameLabel = g => G[g].label === 'Magic' ? 'Magic' : G[g].label;
@@ -604,12 +605,13 @@ const SetsView = (() => {
     const own = ownedIn(s, grp, c), wish = ownedIn(s, grp, c, 'wish');
     const p = slots(s, grp).get(c.k);
     const n = own ? qtyOf(own.filter(i => !isFoil(i))) : 0, f = own ? qtyOf(own.filter(isFoil)) : 0;
-    const pt = own ? null : cardTrend(s, c);   // Pokémon: l'elenco del set non ha prezzi, si usa quello dello storico
-    const price = c.price != null ? priceText(c.price, c.cur) : pt?.now != null ? moneyText(pt.now) : '';
+    const pt = cardTrend(s, c);   // Pokémon: l'elenco del set non ha prezzi, si usa quello dello storico
+    const ownVal = own?.find(i => i.value != null)?.value;   // ultima risorsa: il valore salvato nella carta posseduta
+    const price = c.price != null ? priceText(c.price, c.cur) : pt?.now != null ? moneyText(pt.now) : ownVal != null ? moneyText(ownVal) : '';
     $('#cv-info').innerHTML = `
       <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
-        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt)}</span>` : ''}</div>
+        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt, !!own)}</span>` : ''}</div>
       <div class="cv-btns">${own ? `<div class="cv-qty"><button data-cv="minus" aria-label="One less">−</button><b>×${n + f}</b><button data-cv="plus" aria-label="One more">＋</button></div><button class="btn primary" data-cv="open">Open card ›</button>`
         : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>`;
     // le immagini vicine si caricano in anticipo
