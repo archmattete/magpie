@@ -604,11 +604,12 @@ const SetsView = (() => {
     const own = ownedIn(s, grp, c), wish = ownedIn(s, grp, c, 'wish');
     const p = slots(s, grp).get(c.k);
     const n = own ? qtyOf(own.filter(i => !isFoil(i))) : 0, f = own ? qtyOf(own.filter(isFoil)) : 0;
-    const price = c.price != null ? priceText(c.price, c.cur) : '';
+    const pt = own ? null : cardTrend(s, c);   // Pokémon: l'elenco del set non ha prezzi, si usa quello dello storico
+    const price = c.price != null ? priceText(c.price, c.cur) : pt?.now != null ? moneyText(pt.now) : '';
     $('#cv-info').innerHTML = `
       <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
-        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${own ? '' : trendChip(cardTrend(s, c))}</span>` : ''}</div>
+        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt)}</span>` : ''}</div>
       <div class="cv-btns">${own ? `<div class="cv-qty"><button data-cv="minus" aria-label="One less">−</button><b>×${n + f}</b><button data-cv="plus" aria-label="One more">＋</button></div><button class="btn primary" data-cv="open">Open card ›</button>`
         : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>`;
     // le immagini vicine si caricano in anticipo
