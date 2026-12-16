@@ -980,3 +980,7 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .cv-qty button { width: 40px; height: 38px; border: 0; border-radius: 9px; background: rgba(255,255,255,.08); color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
 .cv-qty button:active { background: rgba(255,255,255,.18); }
 .cv-qty b { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
+/* Carta aperta di un set: andamento del prezzo nella stessa etichetta (▲ rosso = sale, ▼ verde = scende, come in wishlist) */
+.cv-meta .strend { font-style: normal; font-weight: 700; margin-left: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cv-meta .strend.up { color: #ff7a86; }
+.cv-meta .strend.down { color: var(--good); }
