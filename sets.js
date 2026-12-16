@@ -312,6 +312,7 @@ const SetsView = (() => {
       const p = pos.get(c.k);
       return `<div class="sc${own ? '' : ' miss'}${own && own.some(isFoil) ? ' foilfx' : ''}" data-k="${esc(c.k)}">
         ${imgTag(imgOf(s, grp, c), c.name)}
+        ${own ? '' : priceTag(s, c)}
         <span class="n">${esc(s.g === 'yugioh' ? String(c.cn).replace(/^[A-Z0-9]+-[A-Z]*(?=\d)/i, '') : c.cn)}</span>
         ${own ? qtyBadges(own) : `<button class="add" data-own="${esc(c.k)}" aria-label="I own it" title="I own it">＋</button><button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
         ${st.view === 'grid' && st.sort !== 'num' && p ? `<span class="ps">p.${p.page}·${p.slot}</span>` : ''}
@@ -341,6 +342,50 @@ const SetsView = (() => {
       ${grid}
       ${s.g !== 'yugioh' ? '<button class="btn scanbtn" id="sets-scan">📷 Scan a binder page</button>' : ''}
       <div class="sets-actions"><button class="btn" id="sets-wishall">♡ Wishlist missing</button><button class="btn primary" id="sets-print">🖨 Print missing</button></div>`;
+    // lo storico del set arriva dopo: le carte mancanti mostrano prezzo e andamento appena c'è
+    const key = st.key;
+    setHist(s).then(pk => { if (pk && !HIST_SHOWN.has(key) && st.screen === 'set' && st.key === key && $('#dlg-sets').open) { HIST_SHOWN.add(key); renderSet(); } });
+  }
+
+  /* ---------- Prezzo e andamento delle carte mancanti (dai pacchetti dello storico) ---------- */
+  const HIST = new Map();   // nome del pacchetto → pacchetto | null
+  let histIndex = null;
+  const HIST_SHOWN = new Set();   // set già ridisegnati dopo l'arrivo dello storico
+  async function setHist(s) {
+    if (navigator.onLine === false || !s.cards.length) return null;
+    try { histIndex = histIndex || await (await fetch(HIST_URL + 'index.json', { cache: 'no-cache' })).json(); } catch { return null; }
+    const r = histRef(newWish(s, s.cards[0]), histIndex);
+    if (!r || !histIndex.packs.includes(r.pack)) return null;
+    if (!HIST.has(r.pack)) HIST.set(r.pack, fetch(HIST_URL + r.pack + '.json').then(x => x.json()).catch(() => null).then(pk => (HIST.set(r.pack, pk), pk)));
+    return HIST.get(r.pack);
+  }
+  // { now, pct }: prezzo di oggi (in €) e variazione nel periodo scelto (1W, 1M…), come in wishlist
+  const TREND = new Map();
+  function cardTrend(s, c) {
+    const it = newWish(s, c), r = histIndex && histRef(it, histIndex);
+    const pack = r && HIST.get(r.pack);
+    if (!pack || typeof pack.then === 'function') return null;
+    const ck = `${r.pack}|${r.key}|${c.k}|${rangeKey}`;
+    if (TREND.has(ck)) return TREND.get(ck);
+    const ser = histSeries(it, pack, pack.cards[r.key]);
+    let out = null;
+    if (ser && ser.length > 1) {
+      const last = ser[ser.length - 1];
+      const n = RANGES[rangeKey], from = isFinite(n) ? dayAdd(today(), -n) : pack.days[0];
+      const p0 = histPrice(pack, ser, from);
+      const now = c.cur === '€' && c.price != null ? c.price : last != null ? (pack.cur === '$' ? last * 0.86 : last) : null;
+      out = { now, pct: p0 > 0 && last > 0 ? (last - p0) / p0 * 100 : null };
+    }
+    TREND.set(ck, out);
+    return out;
+  }
+  const pctText = p => Math.abs(p) < 10 ? Math.abs(p).toFixed(1) : String(Math.round(Math.abs(p)));
+  const trendChip = (t, cls = '') => t?.pct != null && Math.abs(t.pct) >= 0.5
+    ? `<span class="strend ${t.pct > 0 ? 'up' : 'down'}${cls}" title="Change · ${rangeKey}">${t.pct > 0 ? '▲' : '▼'} ${pctText(t.pct)}%</span>` : '';
+  function priceTag(s, c) {
+    const t = cardTrend(s, c), v = t?.now ?? (c.cur === '€' ? c.price : null);
+    if (v == null && !t) return '';
+    return `<span class="spr">${v != null ? `<b>${moneyText(v)}</b>` : ''}${trendChip(t)}</span>`;
   }
 
   /* ---------- Wishlist ---------- */
@@ -571,7 +616,7 @@ const SetsView = (() => {
     $('#cv-info').innerHTML = `
       <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
-        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span>${price}</span>` : ''}</div>
+        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span>${price}${own ? '' : trendChip(cardTrend(s, c), ' cv')}</span>` : ''}</div>
       <div class="cv-btns">${own ? `<div class="cv-qty"><button data-cv="minus" aria-label="One less">−</button><b>×${n + f}</b><button data-cv="plus" aria-label="One more">＋</button></div><button class="btn primary" data-cv="open">Open card ›</button>`
         : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>`;
     // le immagini vicine si caricano in anticipo
