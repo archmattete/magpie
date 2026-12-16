@@ -1,0 +1,32 @@
+# Every 3 days: a few light requests to the Supabase project used by Sync, so the free plan
+# does not pause it after 7 days without activity. Uses only the public key already in sync.js.
+# If the project is down or paused, the run fails and GitHub sends an email.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '41 7 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Auth, Storage and the database
+        env:
+          URL: https://rbvwojywfqdywjgislwf.supabase.co
+          KEY: sb_publishable_Lo4cmbarSTsUrByIH8qrWQ_tc4lib5D   # public key, same as sync.js
+        run: |
+          set -u
+          check() {  # name, expected HTTP codes, path
+            code=$(curl -s -o /tmp/body -w '%{http_code}' --retry 3 --retry-delay 20 --max-time 30 \
+              -H "apikey: $KEY" "$URL$3")
+            echo "$1: HTTP $code"
+            case " $2 " in *" $code "*) ;; *) echo "::error::$1 answered HTTP $code"; head -c 300 /tmp/body; echo; exit 1 ;; esac
+          }
+          check Auth     '200'     /auth/v1/health
+          check Storage  '200'     /storage/v1/bucket                      # reads storage.buckets in Postgres
+          check Database '200 401' '/rest/v1/settings?select=updated_at&limit=1'   # 401 = row security said no: the database answered
