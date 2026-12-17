@@ -2,7 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
-- 2026-12-17 · Grafica, avvio e animazioni · ramo claude/splash-sound-sync — suono della splash anticipato e agganciato al tempo dell'animazione del riflesso (parte a 0,38 s; il file si carica subito) (index.html, app.js)
+- 2026-12-17 · Grafica, avvio e animazioni · v109 — suono della splash anticipato e agganciato al tempo dell'animazione del riflesso (parte a 0,38 s; il file si carica subito) (index.html, app.js, sw.js)
 - 2026-12-17 · MAGPIE · v108 — portfolio manager: le frecce ▲▼ sostituite dal trascinamento (maniglia ⠿, funziona al tocco e col mouse) (app.js, index.html, style.css, sw.js)
 - 2026-12-17 · MAGPIE · v107 — portfolio manager: ▲▼ per riordinare i portfolio, il primo è il principale (riceve gli oggetti dei portfolio eliminati) (app.js, index.html, style.css, sw.js)
 - 2026-12-17 · Libri, giochi, film e musica · v106 — videogiochi: più dettagli IGDB, scelta dell'uscita (piattaforma/regione), "Change cover"; funzione Supabase lookup da rideployare (app.js, lookup.js, supabase/functions/lookup/index.ts)
