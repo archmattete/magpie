@@ -1826,11 +1826,13 @@ async function init() {
       // Quando torni nell'app controlla se c'è una versione nuova
       document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     }).catch(() => {});
-    // Versione nuova installata: ricarica da sola (una volta), così non serve chiudere l'app
+    // Versione nuova installata: ricarica da sola (una volta), così non serve chiudere l'app.
+    // La ricarica salta la splash, altrimenti si vedrebbe partire una seconda volta.
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || reloaded || document.querySelector('dialog[open]')) return;
       reloaded = true;
+      try { sessionStorage.setItem('quietStart', '1'); } catch {}
       location.reload();
     });
   }

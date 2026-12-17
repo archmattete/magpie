@@ -12,7 +12,8 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Schermata di apertura -->
+  <!-- Schermata di apertura (saltata se la pagina si è appena ricaricata da sola per un aggiornamento) -->
+  <script>if (sessionStorage.getItem('quietStart')) { sessionStorage.removeItem('quietStart'); document.documentElement.classList.add('no-splash'); }</script>
   <div id="splash" aria-hidden="true">
     <div class="splash-logo"><img src="icon.svg" alt=""></div>
     <img class="splash-word" src="magpie-wordmark.svg" alt="Magpie">
@@ -26,7 +27,7 @@
   // Suono della splash agganciato al riflesso: il file si carica subito e parte appena la banda entra nel disegno (~400 ms): il picco del suono (~130 ms dopo l'inizio)
   // cade mentre la banda attraversa la gazza. Il tempo è quello vero dell'animazione, non quello della pagina.
   (function () {
-    if (localStorage.getItem('sound:add') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.documentElement.classList.contains('no-splash') || localStorage.getItem('sound:add') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var a = new Audio('sounds/magpie-treasure.mp3'); a.preload = 'auto'; a.load();
     window.SPLASH_AUDIO = a;
     var band = document.querySelector('#splash .medal-band');

@@ -297,6 +297,7 @@ dialog.small { width: min(360px, 100vw - 32px); }
    dell'icona. Qui si ricalca identica e si aggiunge solo la scritta sotto, larga quanto l'icona. */
 #splash { position: fixed; inset: 0; z-index: 100; background: #060606; transition: opacity .4s ease, visibility .4s; }
 #splash.gone { opacity: 0; visibility: hidden; }
+.no-splash #splash { display: none; }
 .splash-logo { position: absolute; left: 50%; top: calc(50% - 12px); width: 240px; height: 240px; margin: -120px 0 0 -120px;
   border-radius: 21px; overflow: hidden; background: #ecebe6; }
 .splash-logo img { position: absolute; left: -17.14px; top: -17.14px; width: 274.29px; height: 274.29px; display: block; }
