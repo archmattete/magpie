@@ -125,7 +125,13 @@ const TYPES = {
       { key: 'developer', label: 'Developer' },
       { key: 'publisher', label: 'Publisher' },
       { key: 'year', label: 'Year', type: 'number' },
+      { key: 'series', label: 'Series' },
+      { key: 'age', label: 'Age rating (e.g. PEGI 12)' },
+      { key: 'modes', label: 'Modes' },
+      { key: 'rating', label: 'IGDB rating (0–100)' },
       { key: 'barcode', label: 'Barcode', code: true },
+      { key: 'genres', label: 'Genres', wide: true },
+      { key: 'description', label: 'Description', wide: true, area: true },
     ],
     sub: f => [f.platform, /digital/i.test(f.format || '') ? (f.store || 'Digital') : f.completeness, f.year],
   },
@@ -725,7 +731,9 @@ function renderTypeFields(type, values = {}) {
     return `<label class="${f.wide ? 'wide' : ''}">${esc(f.label)} ${input}</label>`;
   }).join('') +
     // giochi da tavolo: i dati vengono da BoardGameGeek, che chiede il logo "Powered by BGG" con il link al sito
-    (type === 'giochi' && (editing?.bggId || values.weight) ? `<div class="wide bgg-credit">Data from BoardGameGeek ${BGG_BADGE(editing?.bggId ? `https://boardgamegeek.com/boardgame/${encodeURIComponent(editing.bggId)}` : undefined)}</div>` : '');
+    (type === 'giochi' && (editing?.bggId || values.weight) ? `<div class="wide bgg-credit">Data from BoardGameGeek ${BGG_BADGE(editing?.bggId ? `https://boardgamegeek.com/boardgame/${encodeURIComponent(editing.bggId)}` : undefined)}</div>` : '') +
+    // videogiochi trovati su IGDB: fonte con link alla pagina del gioco
+    (type === 'videogiochi' && /^https:\/\/www\.igdb\.com\//.test(editing?.igdbUrl || '') ? `<div class="wide bgg-credit">Data from <a href="${esc(editing.igdbUrl)}" target="_blank" rel="noopener">IGDB.com</a></div>` : '');
 }
 
 // "Change cover": libri, fumetti, manga, film e musica (edizioni online o foto tua)

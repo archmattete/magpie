@@ -40,20 +40,39 @@ async function igdbToken(id: string, secret: string, fresh = false): Promise<str
   igdbTok = { v: j.access_token, until: Date.now() + (Number(j.expires_in) || 3600) * 1000 - 3600_000 };
   return igdbTok.v;
 }
-async function igdbSearch(q: string): Promise<Response> {
+// IGDB: le query sono scritte qui (l'app manda solo il testo cercato o l'id del gioco).
+// Ogni richiesta ha più insiemi di campi, dal più ricco al più semplice: se IGDB rifiuta
+// un campo (400) si riprova con il successivo, così un cambio dell'API non blocca la ricerca.
+const IGDB_BASE = "name,first_release_date,cover.image_id,platforms.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name";
+const IGDB_SEARCH = [
+  `${IGDB_BASE},url,summary,total_rating,total_rating_count,genres.name,themes.name,game_modes.name,franchises.name,collections.name`,
+  IGDB_BASE,
+];
+const IGDB_GAME = [
+  "artworks.image_id,game_localizations.name,game_localizations.region.name,game_localizations.cover.image_id,release_dates.date,release_dates.platform.name,release_dates.release_region.region,age_ratings.organization.name,age_ratings.rating_category.rating",
+  "artworks.image_id,game_localizations.name,game_localizations.region.name,game_localizations.cover.image_id,release_dates.date,release_dates.platform.name,release_dates.release_region.region",
+  "artworks.image_id,release_dates.date,release_dates.platform.name,release_dates.region",
+  "artworks.image_id,release_dates.date,release_dates.platform.name",
+];
+async function igdbSearch(q: string, gameId: string): Promise<Response> {
   const id = Deno.env.get("IGDB_CLIENT_ID"), secret = Deno.env.get("IGDB_CLIENT_SECRET");
   if (!id || !secret) return json({ error: "no key", src: "igdb" }, 503);
   const text = q.replace(/["\\]/g, " ").trim().slice(0, 100);
-  if (!text) return json([]);
-  const body = `search "${text}"; fields name,first_release_date,cover.image_id,platforms.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name; limit 20;`;
-  for (const fresh of [false, true]) {
+  const gid = /^\d{1,12}$/.test(gameId) ? gameId : "";
+  if (!text && !gid) return json([]);
+  const bodies = gid ? IGDB_GAME.map((f) => `fields ${f}; where id = ${gid};`) : IGDB_SEARCH.map((f) => `search "${text}"; fields ${f}; limit 20;`);
+  let fresh = false, k = 0, last: Response | null = null;
+  while (k < bodies.length) {
     const tok = await igdbToken(id, secret, fresh);
     if (!tok) return json({ error: "no key", src: "igdb" }, 503);
-    const r = await fetch("https://api.igdb.com/v4/games", { method: "POST", headers: { "Client-ID": id, Authorization: `Bearer ${tok}`, Accept: "application/json" }, body });
-    if (r.status === 401 && !fresh) continue;   // token scaduto: ne chiede uno nuovo
-    return new Response(await r.text(), { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+    const r = await fetch("https://api.igdb.com/v4/games", { method: "POST", headers: { "Client-ID": id, Authorization: `Bearer ${tok}`, Accept: "application/json" }, body: bodies[k] });
+    if (r.status === 401 && !fresh) { fresh = true; continue; }   // token scaduto: ne chiede uno nuovo
+    const body = await r.text();
+    last = new Response(body, { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+    if (r.status !== 400) return last;
+    k++;   // campo non accettato: prova l'insieme successivo
   }
-  return json({ error: "igdb" }, 502);
+  return last || json({ error: "igdb" }, 502);
 }
 
 Deno.serve(async (req) => {
@@ -67,7 +86,7 @@ Deno.serve(async (req) => {
   const s = SOURCES[src];
   const path = (url.searchParams.get("path") || "").replace(/^\/+/, "");
   if (!s || !s.paths.some((r) => r.test(path))) return json({ error: "path not allowed" }, 400);
-  if (src === "igdb") return igdbSearch(url.searchParams.get("q") || "");
+  if (src === "igdb") return igdbSearch(url.searchParams.get("q") || "", url.searchParams.get("id") || "");
   url.searchParams.delete("src");
   url.searchParams.delete("path");
   const headers: Record<string, string> = { Accept: "application/json, text/xml" };

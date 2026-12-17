@@ -228,24 +228,107 @@ const Lookup = (() => {
   const IGDB_PLAT = { 'PC (Microsoft Windows)': 'PC', 'PlayStation Portable': 'PSP', 'PlayStation Vita': 'PS Vita', 'Nintendo GameCube': 'GameCube',
     'Super Nintendo Entertainment System': 'SNES', 'Nintendo Entertainment System': 'NES', 'Sega Mega Drive/Genesis': 'Mega Drive', 'Sega Saturn': 'Saturn', 'Sega Dreamcast': 'Dreamcast' };
   const vgPlat = n => { const v = IGDB_PLAT[n] || n; return TYPES.videogiochi.fields.find(f => f.key === 'platform').options.includes(v) ? v : ''; };
+  const igdbImg = (id, sz) => id ? `https://images.igdb.com/igdb/image/upload/t_${sz}/${id}.jpg` : '';
+  const yearOfTs = t => t ? String(new Date(t * 1000).getUTCFullYear()) : '';
+  // regioni IGDB → campo Region di MAGPIE
+  const IGDB_REGION = { europe: 'PAL', australia: 'PAL', new_zealand: 'PAL', north_america: 'NTSC-U (USA)', japan: 'NTSC-J (Japan)' };
+  const IGDB_REGION_OLD = { 1: 'europe', 2: 'north_america', 3: 'australia', 4: 'new_zealand', 5: 'japan', 6: 'china', 7: 'asia', 8: 'worldwide', 9: 'korea', 10: 'brazil' };
+  const REGION_NAME = { europe: 'Europe', north_america: 'North America', australia: 'Australia', new_zealand: 'New Zealand', japan: 'Japan', china: 'China', asia: 'Asia', worldwide: 'Worldwide', korea: 'Korea', brazil: 'Brazil' };
+  const regKey = r => { const k = String(r || '').toLowerCase().replace(/[\s-]+/g, '_'); return REGION_NAME[k] ? k : ''; };
+  const names = l => (l || []).map(x => x?.name).filter(Boolean);
+  async function igdb(p) { const r = await proxy('igdb', 'games', p); const j = r ? await r.json() : []; return Array.isArray(j) ? j : []; }
   async function searchVideoGames(q) {
-    const r = await proxy('igdb', 'games', { q });
-    const list = r ? await r.json() : [];
-    return { list: (Array.isArray(list) ? list : []).slice(0, 20).map(g => {
+    const list = await igdb({ q });
+    return { list: list.slice(0, 20).map(g => {
       const plats = (g.platforms || []).map(p => IGDB_PLAT[p.name] || p.name);
       const known = [...new Set((g.platforms || []).map(p => vgPlat(p.name)).filter(Boolean))];
       const cos = g.involved_companies || [];
       const dev = cos.filter(c => c.developer).map(c => c.company?.name).filter(Boolean).slice(0, 2).join(', ');
       const pub = cos.filter(c => c.publisher).map(c => c.company?.name).filter(Boolean)[0] || '';
-      const yr = g.first_release_date ? String(new Date(g.first_release_date * 1000).getUTCFullYear()) : '';
-      const img = sz => g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_${sz}/${g.cover.image_id}.jpg` : '';
-      const fields = { developer: dev, publisher: pub, year: yr, kind: 'Game' };
+      const yr = yearOfTs(g.first_release_date);
+      const rating = g.total_rating && (g.total_rating_count || 0) >= 3 ? String(Math.round(g.total_rating)) : '';
+      const fields = { developer: dev, publisher: pub, year: yr, kind: 'Game', rating,
+        series: names(g.franchises)[0] || names(g.collections)[0] || '',
+        modes: names(g.game_modes).join(', '), genres: [...new Set([...names(g.genres), ...names(g.themes)])].join(', '),
+        description: String(g.summary || '').trim() };
       // una sola piattaforma: la mette; altrimenti tiene quella che hai già scelto se il gioco esiste anche lì
       const cur = form().elements.f_platform?.value;
       if (known.length === 1) fields.platform = known[0]; else if (cur && known.includes(cur)) fields.platform = cur;
-      return { row: { img: img('cover_small'), title: g.name, sub: [yr, plats.slice(0, 4).join(', ') + (plats.length > 4 ? '…' : '')].filter(Boolean).join(' · ') },
-        data: { title: g.name, fields, img: img('cover_big'), src: 'IGDB' } };
+      const url = /^https:\/\/www\.igdb\.com\//.test(g.url || '') ? g.url : undefined;
+      return { row: { img: igdbImg(g.cover?.image_id, 'cover_small'), title: g.name, sub: [yr, plats.slice(0, 4).join(', ') + (plats.length > 4 ? '…' : ''), rating ? `★ ${rating}` : ''].filter(Boolean).join(' · ') },
+        igdb: String(g.id || ''), cover: g.cover?.image_id || '',
+        data: { title: g.name, fields, img: igdbImg(g.cover?.image_id, 'cover_big'), src: 'IGDB', extra: { igdbId: g.id ? String(g.id) : undefined, igdbUrl: url } } };
     }) };
+  }
+  // dettagli di un gioco: uscite (piattaforma, regione, data), copertine per regione, artwork, classificazione per età
+  async function igdbGame(id) {
+    const g = (await igdb({ id }))[0];
+    if (!g) return null;
+    const locCover = {};
+    for (const l of g.game_localizations || []) { const k = regKey(l.region?.name); if (k && l.cover?.image_id && !locCover[k]) locCover[k] = l.cover.image_id; }
+    const seen = new Set();
+    const releases = (g.release_dates || []).map(r => {
+      const reg = regKey(r.release_region?.region) || IGDB_REGION_OLD[r.region] || '';
+      return { plat: r.platform?.name || '', reg, year: yearOfTs(r.date), date: r.date || 9e12 };
+    }).filter(r => r.plat).sort((a, b) => a.date - b.date).filter(r => { const k = r.plat + '|' + r.reg; if (seen.has(k)) return false; seen.add(k); return true; });
+    const ages = (g.age_ratings || []).map(a => ({ org: a.organization?.name || '', r: String(a.rating_category?.rating || '') })).filter(a => a.org && a.r);
+    const pegi = ages.find(a => /pegi/i.test(a.org)) || ages.find(a => /esrb/i.test(a.org));
+    const age = pegi ? (pegi.r.toUpperCase().startsWith(pegi.org.toUpperCase()) ? pegi.r : `${pegi.org} ${pegi.r}`) : '';
+    return { releases, locCover, age, artworks: (g.artworks || []).map(a => a.image_id).filter(Boolean) };
+  }
+  let rState = null;
+  async function openReleases(r) {
+    const my = ++tok;
+    rState = { r, list: null, sel: 'base', age: '' };
+    renderReleases();
+    const det = await igdbGame(r.igdb).catch(() => null);
+    if (my !== tok || rState?.r !== r) return;
+    if (!det?.releases.length) { rState = null; await fill(withAge(r.data, det?.age)); return; }
+    const f = form().elements, curPlat = f.f_platform?.value, curReg = f.f_region?.value;
+    const list = det.releases.map(x => ({ ...x, platform: vgPlat(x.plat) || IGDB_PLAT[x.plat] || x.plat, region: IGDB_REGION[x.reg] || '', cover: det.locCover[x.reg] || r.cover }));
+    // prima la piattaforma che hai già scelto, poi l'Europa
+    const rank = x => (curPlat && x.platform === curPlat ? 0 : 2) + (curReg ? (x.region === curReg ? 0 : 1) : x.reg === 'europe' ? 0 : 1);
+    list.sort((a, b) => rank(a) - rank(b) || a.date - b.date);
+    rState.list = list.slice(0, 30); rState.age = det.age;
+    renderReleases();
+  }
+  const withAge = (d, age) => (age ? { ...d, fields: { ...d.fields, age } } : d);
+  function renderReleases() {
+    const s = rState, d = s.r.data;
+    const res = $('#lk-res');
+    const head = `<div class="lk-chosen">${s.r.row.img ? `<img src="${esc(s.r.row.img)}" alt="">` : placeholder(d.title)}<div><b>${esc(d.title)}</b><small>${esc([d.fields.year, s.list ? `${s.list.length} release${s.list.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '))}</small></div><button type="button" class="btn sm" data-lk="rback">‹ Other games</button></div>`;
+    if (!s.list) { res.innerHTML = readBox + head + '<p class="hint">Looking for the releases on IGDB…</p>'; return; }
+    const tile = (k, img, t, sub) => `<button type="button" class="lk-pt lk-ed${s.sel === k ? ' on' : ''}" data-lkrel="${k}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : placeholder(t)}<b>${esc(t)}</b><small>${esc(sub)}</small></button>`;
+    res.innerHTML = readBox + head + `<div class="lbl">Which release do you have?</div>
+      <div class="lk-prints">${tile('base', igdbImg(s.r.cover, 'cover_big'), 'Any release', 'game data only')}
+      ${s.list.map((x, k) => tile(k, igdbImg(x.cover, 'cover_big'), x.platform, [REGION_NAME[x.reg], x.year].filter(Boolean).join(' · '))).join('')}</div>
+      <button type="button" class="btn primary lk-use" data-lk="userel">✓ Use this ${s.sel === 'base' ? 'game' : 'release'}</button>
+      <p class="hint">${s.sel === 'base' ? 'Fills the game data from IGDB (first release year).' : 'Also fills platform, region, year and the cover of that region.'}</p>`;
+  }
+  function releaseData(s) {
+    const d = withAge(s.r.data, s.age), x = s.sel === 'base' ? null : s.list[s.sel];
+    if (!x) return d;
+    return { ...d, img: igdbImg(x.cover, 'cover_big') || d.img, fields: { ...d.fields, platform: x.platform, region: x.region, year: x.year || d.fields.year } };
+  }
+  // "Change cover" dei videogiochi: copertina principale, quelle delle altre regioni e gli artwork
+  async function videoGameCovers(title, fields) {
+    let id = (typeof editing !== 'undefined' && editing?.igdbId) || extra?.igdbId || '', main = '';
+    if (!id) {
+      const l = await igdb({ q: title });
+      const plat = fields.platform;
+      const g = l.find(x => norm(x.name) === norm(title) && (!plat || (x.platforms || []).some(p => vgPlat(p.name) === plat))) || l.find(x => norm(x.name) === norm(title)) || l[0];
+      id = g?.id ? String(g.id) : ''; main = g?.cover?.image_id || '';
+    }
+    if (!id) return [];
+    const det = await igdbGame(id);
+    if (!main) main = (await igdb({ q: title }).catch(() => [])).find(x => String(x.id) === String(id))?.cover?.image_id || '';
+    const out = [], seen = new Set();
+    const add = (img, t, sub, f) => { if (!img || seen.has(img)) return; seen.add(img); out.push({ img: igdbImg(img, 'cover_small'), t, sub, data: { img: igdbImg(img, 'cover_big'), src: 'IGDB', extra: { igdbId: id }, fields: f || {} } }); };
+    add(main, 'Main cover', 'IGDB');
+    const regs = Object.keys(det?.locCover || {}).sort((a, b) => (IGDB_REGION[b] === fields.region) - (IGDB_REGION[a] === fields.region) || (b === 'europe') - (a === 'europe'));
+    for (const k of regs) add(det.locCover[k], REGION_NAME[k], IGDB_REGION[k] || 'Regional cover', IGDB_REGION[k] ? { region: IGDB_REGION[k] } : {});
+    (det?.artworks || []).slice(0, 12).forEach((a, k) => add(a, 'Artwork', `${k + 1}`));
+    return out;
   }
 
   /* ---------- Giochi da tavolo: BoardGameGeek (tramite Supabase) ---------- */
@@ -673,7 +756,7 @@ const Lookup = (() => {
   }
 
   /* ---------- 🔄 Change cover: le edizioni dello stesso titolo, o una tua foto ---------- */
-  const COVER_TYPES = ['libri', 'fumetti', 'manga', 'film', 'musica', 'giochi'];
+  const COVER_TYPES = ['libri', 'fumetti', 'manga', 'film', 'musica', 'giochi', 'videogiochi'];
   async function coverList(t, f, fields) {
     const title = f.title.value.trim();
     if (BOOKISH.includes(t)) {
@@ -682,6 +765,7 @@ const Lookup = (() => {
       return { list: eds.slice(1).map(o => ({ img: o.img, t: o.publisher || o.title, sub: [o.year, o.lang !== 'Italian' && o.lang !== 'English' ? o.lang : '', o.isbn].filter(Boolean).join(' · '), data: bookData(o, t) })), data: true };
     }
     if (t === 'giochi') return { list: await gameCovers(title, fields), data: true };
+    if (t === 'videogiochi') return { list: await videoGameCovers(title, fields), data: true };
     if (t === 'film') {
       const r = await proxy('tmdb', 'search/movie', { query: title, include_adult: 'false', ...(fields.year ? { year: fields.year } : {}) });
       let m = r ? (await r.json()).results?.[0] : null;
@@ -722,14 +806,14 @@ const Lookup = (() => {
       cv.list = out.list; cv.data = out.data;
     } catch (e) {
       if (my !== tok || !cv) return;
-      cv.list = []; cv.err = errText(e, t === 'film' ? 'Films' : t === 'musica' ? 'Music' : t === 'giochi' ? 'Board games' : 'Books');
+      cv.list = []; cv.err = errText(e, t === 'film' ? 'Films' : t === 'musica' ? 'Music' : t === 'giochi' ? 'Board games' : t === 'videogiochi' ? 'Video games' : 'Books');
     }
     renderCover();
   }
   function renderCover() {
     const s = cv, f = form();
     const cur = $('#photo-preview').hidden ? '' : $('#photo-preview').src;
-    const src = { film: 'TMDB', musica: 'MusicBrainz', giochi: 'BoardGameGeek' }[s.t] || 'Google Books';
+    const src = { film: 'TMDB', musica: 'MusicBrainz', giochi: 'BoardGameGeek', videogiochi: 'IGDB' }[s.t] || 'Google Books';
     const sq = ['musica', 'giochi'].includes(s.t) ? ' sq' : '';
     const head = `<div class="lk-chosen">${cur ? `<img src="${esc(cur)}" alt="">` : placeholder(f.title.value)}<div><b>${esc(f.title.value)}</b><small>${s.list ? `${s.list.length} other cover${s.list.length === 1 ? '' : 's'} · ${src}` : 'Looking for other editions…'}</small></div><button type="button" class="btn sm" data-lk="cvclose">✕ Close</button></div>`;
     const tile = (k, img, t, sub) => `<button type="button" class="lk-pt lk-ed${sq}${s.sel === k ? ' on' : ''}" data-lkcv="${k}">${img ? `<img src="${esc(img)}" alt="${esc(t)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'lk-ph',textContent:'No image'}))">` : '<div class="lk-ph">No image</div>'}<b>${esc(t)}</b><small>${esc(sub)}</small></button>`;
@@ -739,9 +823,9 @@ const Lookup = (() => {
       ${s.err ? `<p class="hint">⚠️ ${esc(s.err)}</p>` : !s.list.length ? `<p class="hint">No other editions found online for this title. You can use a photo of your copy.</p>` : ''}
       <div class="lbl">Which cover do you have?</div>
       <div class="lk-prints">${s.list.map((o, k) => tile(k, o.img, o.t, o.sub)).join('')}${mine}</div>
-      ${s.list.length ? `${s.data ? `<label class="check lk-upd"><input type="checkbox" id="lk-upd"${s.upd ? ' checked' : ''}> Also update ${s.t === 'musica' ? 'label, year, country and catalog no.' : s.t === 'giochi' ? 'publisher, year, language and barcode' : 'publisher, year and ISBN'}</label>` : ''}
+      ${s.list.length ? `${s.data ? `<label class="check lk-upd"><input type="checkbox" id="lk-upd"${s.upd ? ' checked' : ''}> Also update ${s.t === 'musica' ? 'label, year, country and catalog no.' : s.t === 'giochi' ? 'publisher, year, language and barcode' : s.t === 'videogiochi' ? 'the region' : 'publisher, year and ISBN'}</label>` : ''}
       <button type="button" class="btn primary lk-use" data-lk="cvuse">✓ Use this cover</button>` : ''}
-      <p class="hint">${s.t === 'musica' ? 'All the releases of this album on MusicBrainz, the ones with a cover first. ▦ The barcode finds the exact one.' : s.t === 'film' ? 'The posters of this film on TMDB, Italian first.' : s.t === 'giochi' ? `The box of each edition on BoardGameGeek, Italian first. ${BGG_BADGE()}` : 'Other editions of this book.'}</p>`;
+      <p class="hint">${s.t === 'musica' ? 'All the releases of this album on MusicBrainz, the ones with a cover first. ▦ The barcode finds the exact one.' : s.t === 'film' ? 'The posters of this film on TMDB, Italian first.' : s.t === 'giochi' ? `The box of each edition on BoardGameGeek, Italian first. ${BGG_BADGE()}` : s.t === 'videogiochi' ? 'The main cover, the covers of each region and the artworks on IGDB.' : 'Other editions of this book.'}</p>`;
     $('#lookup').innerHTML = `<div class="lk-head">🔄 Change cover</div><div class="lk-res" id="lk-res">${head}${body}</div>`;
   }
   function closeCover() {
@@ -1087,10 +1171,14 @@ const Lookup = (() => {
     }
     if (ds.lkv != null && vState?.list) { vState.sel = ds.lkv === 'base' ? 'base' : Number(ds.lkv); renderVersions(); return; }
     if (ds.lk === 'vback') { vState = null; tok++; showResults({ list: results }); return; }
+    if (ds.lkrel != null && rState?.list) { rState.sel = ds.lkrel === 'base' ? 'base' : Number(ds.lkrel); renderReleases(); return; }
+    if (ds.lk === 'rback') { rState = null; tok++; showResults({ list: results }); return; }
+    if (ds.lk === 'userel' && rState?.list) { const d = releaseData(rState); rState = null; await fill(d); return; }
     if (ds.lk === 'usev' && vState?.list) { const d = versionData(vState); vState = null; await fill(d); return; }
     if (ds.lkr != null) {
       const r = results[Number(ds.lkr)];
       if (r.bgg) { openVersions(r); return; }
+      if (r.igdb) { openReleases(r); return; }
       if (r.cardPick) { openCard(r.cardPick); return; }
       if (r.book) { openEditions(r); return; }
       b.classList.add('on');
@@ -1135,7 +1223,7 @@ const Lookup = (() => {
   return {
     // nuova scheda: mostra la ricerca; modifica: nascosta
     show(isNew) {
-      extra = null; filledFrom = ''; results = []; cardState = null; edState = null; vState = null; lastPhoto = ''; lastQ = ''; tok++;
+      extra = null; filledFrom = ''; results = []; cardState = null; edState = null; vState = null; rState = null; lastPhoto = ''; lastQ = ''; tok++;
       cv = null; prevImg = null; editMode = !isNew;
       form().querySelectorAll('.lk-f').forEach(el => el.classList.remove('lk-f'));
       form().querySelectorAll('[data-lk-old]').forEach(el => { delete el.dataset.lkOld; });
