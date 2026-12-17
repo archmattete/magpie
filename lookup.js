@@ -309,12 +309,35 @@ const Lookup = (() => {
   async function bggVersions(id) {
     const t = await bggXml('thing', { id, versions: 1 });
     const it = t?.querySelector('items > item');
-    return [...(it ? kid(it, 'versions')?.children || [] : [])].map(v => {
+    const list = [...(it ? kid(it, 'versions')?.children || [] : [])].map(v => {
       const year = kidVal(v, 'yearpublished'), code = kidVal(v, 'productcode').replace(/[\s-]/g, '');
       return { id: v.getAttribute('id'), name: kid(v, 'name[type="primary"]')?.getAttribute('value') || kidVal(v, 'name') || '',
         publisher: kidLinks(v, 'boardgamepublisher').join(', '), lang: kidLinks(v, 'language').join(', '), year: year === '0' ? '' : year,
         barcode: /^\d{8,14}$/.test(code) ? code : '', thumb: kid(v, 'thumbnail')?.textContent.trim(), img: kid(v, 'image')?.textContent.trim() };
     });
+    // anche la scatola principale del gioco (serve a "Change cover")
+    return Object.assign(list, { base: it ? { thumb: kid(it, 'thumbnail')?.textContent.trim(), img: kid(it, 'image')?.textContent.trim(), year: kidVal(it, 'yearpublished') } : null });
+  }
+  // "Change cover" dei giochi da tavolo: la scatola originale e quelle delle edizioni su BGG
+  async function gameCovers(title, fields) {
+    let id = (typeof editing !== 'undefined' && editing?.bggId) || extra?.bggId || '';
+    if (!id) {
+      const s = await bggXml('search', { query: title, type: 'boardgame,boardgameexpansion', exact: 1 });
+      let ids = [...(s?.querySelectorAll('item') || [])].map(i => i.getAttribute('id'));
+      if (!ids.length) { const s2 = await bggXml('search', { query: title, type: 'boardgame,boardgameexpansion' }); ids = [...(s2?.querySelectorAll('item') || [])].map(i => i.getAttribute('id')); }
+      id = ids[0] || '';
+    }
+    if (!id) return [];
+    const vs = await bggVersions(id);
+    const code = String(fields.barcode || '').replace(/[\s-]/g, '');
+    const lang = String(fields.language || '');
+    const rank = v => (code && v.barcode === code ? 0 : lang && v.lang === lang ? 1 : /italian/i.test(v.lang) ? 2 : /english/i.test(v.lang) ? 3 : 4);
+    const list = vs.filter(v => v.img || v.thumb).sort((a, b) => rank(a) - rank(b) || (Number(b.year) || 0) - (Number(a.year) || 0)).map(v => ({
+      img: v.thumb || v.img, t: v.lang || v.name || 'Edition', sub: [v.publisher, v.year].filter(Boolean).join(' · '),
+      data: { img: v.img || v.thumb, src: 'BoardGameGeek', extra: { bggId: id, bggVersion: v.id }, fields: { publisher: v.publisher, year: v.year, edition: v.name, language: v.lang, barcode: v.barcode } } }));
+    const b = vs.base;
+    if (b?.img || b?.thumb) list.unshift({ img: b.thumb || b.img, t: 'Original box', sub: b.year && b.year !== '0' ? b.year : 'BoardGameGeek', data: { img: b.img || b.thumb, src: 'BoardGameGeek', extra: { bggId: id }, fields: {} } });
+    return list;
   }
   let vState = null;
   async function openVersions(r) {
@@ -650,7 +673,7 @@ const Lookup = (() => {
   }
 
   /* ---------- 🔄 Change cover: le edizioni dello stesso titolo, o una tua foto ---------- */
-  const COVER_TYPES = ['libri', 'fumetti', 'manga', 'film', 'musica'];
+  const COVER_TYPES = ['libri', 'fumetti', 'manga', 'film', 'musica', 'giochi'];
   async function coverList(t, f, fields) {
     const title = f.title.value.trim();
     if (BOOKISH.includes(t)) {
@@ -658,6 +681,7 @@ const Lookup = (() => {
       const eds = await bookEditions(base);
       return { list: eds.slice(1).map(o => ({ img: o.img, t: o.publisher || o.title, sub: [o.year, o.lang !== 'Italian' && o.lang !== 'English' ? o.lang : '', o.isbn].filter(Boolean).join(' · '), data: bookData(o, t) })), data: true };
     }
+    if (t === 'giochi') return { list: await gameCovers(title, fields), data: true };
     if (t === 'film') {
       const r = await proxy('tmdb', 'search/movie', { query: title, include_adult: 'false', ...(fields.year ? { year: fields.year } : {}) });
       let m = r ? (await r.json()).results?.[0] : null;
@@ -698,25 +722,26 @@ const Lookup = (() => {
       cv.list = out.list; cv.data = out.data;
     } catch (e) {
       if (my !== tok || !cv) return;
-      cv.list = []; cv.err = errText(e, t === 'film' ? 'Films' : t === 'musica' ? 'Music' : 'Books');
+      cv.list = []; cv.err = errText(e, t === 'film' ? 'Films' : t === 'musica' ? 'Music' : t === 'giochi' ? 'Board games' : 'Books');
     }
     renderCover();
   }
   function renderCover() {
     const s = cv, f = form();
     const cur = $('#photo-preview').hidden ? '' : $('#photo-preview').src;
-    const src = { film: 'TMDB', musica: 'MusicBrainz' }[s.t] || 'Google Books';
+    const src = { film: 'TMDB', musica: 'MusicBrainz', giochi: 'BoardGameGeek' }[s.t] || 'Google Books';
+    const sq = ['musica', 'giochi'].includes(s.t) ? ' sq' : '';
     const head = `<div class="lk-chosen">${cur ? `<img src="${esc(cur)}" alt="">` : placeholder(f.title.value)}<div><b>${esc(f.title.value)}</b><small>${s.list ? `${s.list.length} other cover${s.list.length === 1 ? '' : 's'} · ${src}` : 'Looking for other editions…'}</small></div><button type="button" class="btn sm" data-lk="cvclose">✕ Close</button></div>`;
-    const tile = (k, img, t, sub) => `<button type="button" class="lk-pt lk-ed${s.t === 'musica' ? ' sq' : ''}${s.sel === k ? ' on' : ''}" data-lkcv="${k}">${img ? `<img src="${esc(img)}" alt="${esc(t)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'lk-ph',textContent:'No image'}))">` : '<div class="lk-ph">No image</div>'}<b>${esc(t)}</b><small>${esc(sub)}</small></button>`;
-    const mine = `<button type="button" class="lk-pt lk-ed mine${s.t === 'musica' ? ' sq' : ''}" data-lk="cvcam"><div class="lk-ph cam">📷</div><b>Take a photo</b><small>of your copy</small></button>
-      <button type="button" class="lk-pt lk-ed mine${s.t === 'musica' ? ' sq' : ''}" data-lk="cvgal"><div class="lk-ph cam">🖼️</div><b>From gallery</b><small>a photo you have</small></button>`;
+    const tile = (k, img, t, sub) => `<button type="button" class="lk-pt lk-ed${sq}${s.sel === k ? ' on' : ''}" data-lkcv="${k}">${img ? `<img src="${esc(img)}" alt="${esc(t)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'lk-ph',textContent:'No image'}))">` : '<div class="lk-ph">No image</div>'}<b>${esc(t)}</b><small>${esc(sub)}</small></button>`;
+    const mine = `<button type="button" class="lk-pt lk-ed mine${sq}" data-lk="cvcam"><div class="lk-ph cam">📷</div><b>Take a photo</b><small>of your copy</small></button>
+      <button type="button" class="lk-pt lk-ed mine${sq}" data-lk="cvgal"><div class="lk-ph cam">🖼️</div><b>From gallery</b><small>a photo you have</small></button>`;
     const body = !s.list ? '<p class="hint">Searching…</p>' : `
       ${s.err ? `<p class="hint">⚠️ ${esc(s.err)}</p>` : !s.list.length ? `<p class="hint">No other editions found online for this title. You can use a photo of your copy.</p>` : ''}
       <div class="lbl">Which cover do you have?</div>
       <div class="lk-prints">${s.list.map((o, k) => tile(k, o.img, o.t, o.sub)).join('')}${mine}</div>
-      ${s.list.length ? `${s.data ? `<label class="check lk-upd"><input type="checkbox" id="lk-upd"${s.upd ? ' checked' : ''}> Also update ${s.t === 'musica' ? 'label, year, country and catalog no.' : 'publisher, year and ISBN'}</label>` : ''}
+      ${s.list.length ? `${s.data ? `<label class="check lk-upd"><input type="checkbox" id="lk-upd"${s.upd ? ' checked' : ''}> Also update ${s.t === 'musica' ? 'label, year, country and catalog no.' : s.t === 'giochi' ? 'publisher, year, language and barcode' : 'publisher, year and ISBN'}</label>` : ''}
       <button type="button" class="btn primary lk-use" data-lk="cvuse">✓ Use this cover</button>` : ''}
-      <p class="hint">${s.t === 'musica' ? 'All the releases of this album on MusicBrainz, the ones with a cover first. ▦ The barcode finds the exact one.' : s.t === 'film' ? 'The posters of this film on TMDB, Italian first.' : 'Other editions of this book.'}</p>`;
+      <p class="hint">${s.t === 'musica' ? 'All the releases of this album on MusicBrainz, the ones with a cover first. ▦ The barcode finds the exact one.' : s.t === 'film' ? 'The posters of this film on TMDB, Italian first.' : s.t === 'giochi' ? `The box of each edition on BoardGameGeek, Italian first. ${BGG_BADGE()}` : 'Other editions of this book.'}</p>`;
     $('#lookup').innerHTML = `<div class="lk-head">🔄 Change cover</div><div class="lk-res" id="lk-res">${head}${body}</div>`;
   }
   function closeCover() {
