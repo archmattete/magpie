@@ -1,0 +1,11 @@
+# Registro delle modifiche tra le chat MAGPIE
+
+Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
+
+- 2026-12-17 · MAGPIE · CLAUDE.md — aggiornamenti in silenzio tramite questo file; messaggi solo alle chat toccate
+- 2026-12-17 · MAGPIE · CLAUDE.md — aggiornamenti mostrati all'utente in una sola riga
+- 2026-12-17 · Libri, giochi, film e musica · v105 — "Change cover" per i giochi da tavolo (lookup.js)
+- 2026-12-17 · Libri, giochi, film e musica · v104 — logo Powered by BGG, nuovi campi giochi da tavolo, scelta edizione (app.js, lookup.js, style.css, sw.js, powered-by-bgg.svg)
+- 2026-12-16 · Sync, avvio e manutenzione · v103 — refreshPrices non sovrascrive le carte di altri dispositivi, errore sync nel menu, supabase-keepalive.yml
+- 2026-12-16 · Carte e prezzi · v101–v102 — prezzo e andamento nel visore a schermo intero dei set (sets.js, style.css)
+- 2026-12-16 · MAGPIE · v100 — splash con riflesso a sapone sul disegno del logo (1,8 s) e suono Treasure (index.html, style.css, app.js, icon-ink.svg)
