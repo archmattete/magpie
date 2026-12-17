@@ -1,5 +1,5 @@
 const CACHE = 'magpie-v103';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-ink.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js', 'barcode.js', 'photoid.js', 'lookup.js', 'sounds/magpie-treasure.mp3', 'sounds/magpie-star.mp3', 'sounds/magpie-soft.mp3', 'vendor/mana/mana.css', 'vendor/mana/mana.woff2', 'vendor/keyrune/keyrune-map.js', 'vendor/keyrune/keyrune.woff2'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-ink.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'powered-by-bgg.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js', 'barcode.js', 'photoid.js', 'lookup.js', 'sounds/magpie-treasure.mp3', 'sounds/magpie-star.mp3', 'sounds/magpie-soft.mp3', 'vendor/mana/mana.css', 'vendor/mana/mana.woff2', 'vendor/keyrune/keyrune-map.js', 'vendor/keyrune/keyrune.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();

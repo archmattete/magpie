@@ -762,6 +762,10 @@ dialog.bsheet { margin: auto auto 0; border-radius: 22px 22px 0 0; max-height: 8
 .lk-head span { font-weight: 500; font-size: .76rem; color: var(--muted); }
 .lk-row { display: flex; gap: 8px; } .lk-row input { flex: 1; min-width: 0; } .lk-row .btn { flex: none; }
 .lk-src { font-size: .72rem; color: var(--muted); } .lk-src b { color: #9fd3ea; font-weight: 600; }
+/* logo "Powered by BGG" (obbligatorio per i dati di BoardGameGeek): leggibile, con link al sito */
+.bgg-badge { display: inline-block; vertical-align: middle; line-height: 0; margin-left: 4px; }
+.bgg-badge img { height: 24px; width: auto; display: block; }
+.bgg-credit { display: flex; align-items: center; gap: 8px; font-size: .72rem; color: var(--muted); grid-column: 1 / -1; }
 .lk-games { display: flex; gap: 6px; flex-wrap: wrap; }
 .lk-games button { font: inherit; font-size: .76rem; padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
 .lk-games button.on { border-color: var(--brand); color: var(--ink); background: var(--card2); }

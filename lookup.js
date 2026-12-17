@@ -9,6 +9,7 @@
    - Giochi:     BoardGameGeek ┘ le chiavi restano nei segreti di Supabase
    Usa lo stato e le funzioni di app.js (form, showPhoto, pendingPhoto…). */
 
+const BGG_BADGE = (href = 'https://boardgamegeek.com') => `<a class="bgg-badge" href="${href}" target="_blank" rel="noopener" title="BoardGameGeek"><img src="powered-by-bgg.svg" alt="Powered by BGG"></a>`;
 const Lookup = (() => {
   const FN = `${SUPA_URL}/functions/v1/lookup`;
   const enc = encodeURIComponent;
@@ -22,7 +23,7 @@ const Lookup = (() => {
     manga: '<b>Google Books</b> (volumes) + <b>AniList</b> (series) · 📷 cover, ▦ barcode, name or ISBN',
     musica: '<b>MusicBrainz</b> · covers from <b>Cover Art Archive</b> · album, artist or barcode',
     film: '<b>TMDB</b> · 📷 cover, ▦ barcode or film title',
-    giochi: '<b>BoardGameGeek</b> · 📷 box, ▦ barcode or game name',
+    giochi: `<b>BoardGameGeek</b> · 📷 box, ▦ barcode or game name ${BGG_BADGE()}`,
     videogiochi: '<b>IGDB</b> · 📷 cover, ▦ barcode or game name',
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
@@ -267,7 +268,7 @@ const Lookup = (() => {
       return { row: { img: it.querySelector('thumbnail')?.textContent.trim(), sq: true, title: name, sub: [yr, links('boardgamepublisher')[0], players ? `${players} players` : '', w ? `Weight ${w.toFixed(1)}/5` : '', exp ? 'Expansion' : ''].filter(Boolean).join(' · ') },
         data: { title: name, fields: { publisher: links('boardgamepublisher')[0] || '', designer: links('boardgamedesigner').slice(0, 2).join(', '), year: yr === '0' ? '' : yr,
           kind: exp ? 'Expansion' : 'Base game', players, playtime: val(it, 'playingtime') === '0' ? '' : val(it, 'playingtime'), age: val(it, 'minage') === '0' ? '' : val(it, 'minage'), weight: w ? w.toFixed(2) : '' },
-          img: it.querySelector('image')?.textContent.trim(), src: 'BoardGameGeek' } };
+          img: it.querySelector('image')?.textContent.trim(), src: 'BoardGameGeek', extra: { bggId: it.getAttribute('id') } } };
     }) };
   }
 
@@ -566,7 +567,7 @@ const Lookup = (() => {
     if (d.focus) f.elements[d.focus]?.focus();
   }
   function renderDone() {
-    $('#lookup').innerHTML = `<div class="lk-done">✨ ${filledFrom === 'cover' ? 'New cover chosen' : `Filled from <b>${esc(filledFrom)}</b>`}: check the details and save. <button type="button" class="linkb" data-lk="undo">Undo</button>${editMode ? '' : ' · <button type="button" class="linkb" data-lk="again">Search again</button>'}</div>`;
+    $('#lookup').innerHTML = `<div class="lk-done">✨ ${filledFrom === 'cover' ? 'New cover chosen' : `Filled from <b>${esc(filledFrom)}</b>`}: check the details and save.${filledFrom === 'BoardGameGeek' && extra?.bggId ? ' ' + BGG_BADGE(`https://boardgamegeek.com/boardgame/${encodeURIComponent(extra.bggId)}`) : ''} <button type="button" class="linkb" data-lk="undo">Undo</button>${editMode ? '' : ' · <button type="button" class="linkb" data-lk="again">Search again</button>'}</div>`;
   }
 
   /* ---------- 🔄 Change cover: le edizioni dello stesso titolo, o una tua foto ---------- */

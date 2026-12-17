@@ -712,7 +712,9 @@ function renderTypeFields(type, values = {}) {
       input = `<input name="${name}" value="${esc(v)}"${f.type === 'number' ? ' type="number" inputmode="numeric"' : ''}${f.code ? ' inputmode="numeric"' : ''}>`;
     }
     return `<label class="${f.wide ? 'wide' : ''}">${esc(f.label)} ${input}</label>`;
-  }).join('');
+  }).join('') +
+    // giochi da tavolo: i dati vengono da BoardGameGeek, che chiede il logo "Powered by BGG" con il link al sito
+    (type === 'giochi' && (editing?.bggId || values.weight) ? `<div class="wide bgg-credit">Data from BoardGameGeek ${BGG_BADGE(editing?.bggId ? `https://boardgamegeek.com/boardgame/${encodeURIComponent(editing.bggId)}` : undefined)}</div>` : '');
 }
 
 // "Change cover": libri, fumetti, manga, film e musica (edizioni online o foto tua)
