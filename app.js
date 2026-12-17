@@ -1797,11 +1797,8 @@ function bindEvents() {
 
 // La splash resta almeno 1,8 s (per vedere il logo e il riflesso), poi si dissolve
 const splashStart = performance.now();
-// quando il riflesso è a metà del disegno suona la notifica dell'app (si spegne con "MAGPIE sound" nel Menu → Notifications)
-setTimeout(() => {
-  const el = document.getElementById('splash');
-  if (el && !el.classList.contains('gone') && !matchMedia('(prefers-reduced-motion: reduce)').matches) playTreasure(false);
-}, Math.max(0, 800 - performance.now()));
+// il suono della splash parte da index.html, agganciato al tempo dell'animazione del riflesso
+if (window.SPLASH_AUDIO) SOUNDS.treasure = window.SPLASH_AUDIO;
 function hideSplash() {
   const el = $('#splash');
   if (!el || el.classList.contains('gone')) return;
