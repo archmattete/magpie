@@ -91,13 +91,22 @@ const TYPES = {
     fields: [
       { key: 'publisher', label: 'Publisher' },
       { key: 'designer', label: 'Designer' },
+      { key: 'artist', label: 'Artist' },
       { key: 'year', label: 'Year', type: 'number' },
+      { key: 'edition', label: 'Edition' },
+      { key: 'language', label: 'Language' },
       { key: 'kind', label: 'Type', options: ['Base game', 'Expansion', 'Accessory'] },
       { key: 'players', label: 'Players (e.g. 2-4)' },
-      { key: 'playtime', label: 'Play time (min)' },
+      { key: 'bestplayers', label: 'Best with (BGG)' },
+      { key: 'playtime', label: 'Play time (min, e.g. 60-90)' },
       { key: 'age', label: 'Minimum age' },
       { key: 'weight', label: 'Complexity (BGG, 1–5)' },
+      { key: 'rating', label: 'BGG rating (1–10)' },
+      { key: 'rank', label: 'BGG rank' },
       { key: 'barcode', label: 'Barcode', code: true },
+      { key: 'categories', label: 'Categories', wide: true },
+      { key: 'mechanics', label: 'Mechanics', wide: true },
+      { key: 'description', label: 'Description', wide: true, area: true },
     ],
     sub: f => [f.publisher, f.players && f.players + ' players', f.year],
   },
@@ -708,6 +717,8 @@ function renderTypeFields(type, values = {}) {
     if (f.options) {
       const opts = f.options.includes(v) || !v ? f.options : [v, ...f.options];
       input = `<select name="${name}"><option value="">—</option>${opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    } else if (f.area) {
+      input = `<textarea name="${name}" rows="4">${esc(v)}</textarea>`;
     } else {
       input = `<input name="${name}" value="${esc(v)}"${f.type === 'number' ? ' type="number" inputmode="numeric"' : ''}${f.code ? ' inputmode="numeric"' : ''}>`;
     }

@@ -249,27 +249,106 @@ const Lookup = (() => {
   }
 
   /* ---------- Giochi da tavolo: BoardGameGeek (tramite Supabase) ---------- */
+  const bggXml = async (path, p) => { const r = await proxy('bgg', path, p); return r ? new DOMParser().parseFromString(await r.text(), 'text/xml') : null; };
+  // solo i figli diretti: dentro <versions> ci sono altri <link> e <name> che non vanno confusi con quelli del gioco
+  const kids = (el, sel) => [...el.children].filter(c => c.matches(sel));
+  const kid = (el, sel) => kids(el, sel)[0] || null;
+  const kidVal = (el, sel) => kid(el, sel)?.getAttribute('value') || '';
+  const kidLinks = (el, k) => kids(el, `link[type="${k}"]`).map(l => l.getAttribute('value')).filter(v => v && !/uncredited|\(Unknown\)/i.test(v));
+  // BGG scrive la descrizione con entità HTML (&#10; &quot; …): si decodificano, il testo resta quello di BGG
+  const unHtml = t => { const d = document.createElement('textarea'); d.innerHTML = String(t || ''); return d.value.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim(); };
+  // "Best with" dal riepilogo del sondaggio, o calcolato dai voti
+  function bestWith(it) {
+    const sum = [...it.querySelectorAll('poll-summary result')].find(r => r.getAttribute('name') === 'bestwith')?.getAttribute('value') || '';
+    const m = sum.match(/best with\s+(.+?)\s+players?/i);
+    if (m) return m[1].replace(/–/g, '-');
+    const poll = kids(it, 'poll').find(p => p.getAttribute('name') === 'suggested_numplayers');
+    if (!poll || Number(poll.getAttribute('totalvotes')) < 5) return '';
+    let top = null;
+    for (const r of poll.querySelectorAll('results')) {
+      const v = t => Number([...r.querySelectorAll('result')].find(x => x.getAttribute('value') === t)?.getAttribute('numvotes')) || 0;
+      const best = v('Best'), all = best + v('Recommended') + v('Not Recommended');
+      if (all && (!top || best > top.best)) top = { n: r.getAttribute('numplayers'), best };
+    }
+    return top?.best ? top.n : '';
+  }
+  function gameData(it) {
+    const name = kid(it, 'name[type="primary"]')?.getAttribute('value') || '';
+    const mn = kidVal(it, 'minplayers'), mx = kidVal(it, 'maxplayers'), yr = kidVal(it, 'yearpublished');
+    const players = mn && mx && mn !== mx ? `${mn}-${mx}` : mn || '';
+    const tmin = Number(kidVal(it, 'minplaytime')) || 0, tmax = Number(kidVal(it, 'maxplaytime')) || 0, tavg = Number(kidVal(it, 'playingtime')) || 0;
+    const playtime = tmin && tmax && tmin !== tmax ? `${tmin}-${tmax}` : String(tmax || tmin || tavg || '');
+    const exp = it.getAttribute('type') === 'boardgameexpansion';
+    const st = kid(it, 'statistics');
+    const w = Number(st?.querySelector('averageweight')?.getAttribute('value')) || 0;   // difficoltà BGG da 1 a 5 (0 = nessun voto)
+    const avg = Number(st?.querySelector('average')?.getAttribute('value')) || 0;
+    const rank = [...(st?.querySelectorAll('rank') || [])].find(r => r.getAttribute('name') === 'boardgame')?.getAttribute('value') || '';
+    const age = kidVal(it, 'minage');
+    const fields = { publisher: kidLinks(it, 'boardgamepublisher')[0] || '', designer: kidLinks(it, 'boardgamedesigner').slice(0, 2).join(', '),
+      artist: kidLinks(it, 'boardgameartist').slice(0, 3).join(', '), year: yr === '0' ? '' : yr,
+      kind: exp ? 'Expansion' : 'Base game', players, bestplayers: bestWith(it), playtime: playtime === '0' ? '' : playtime, age: age === '0' ? '' : age,
+      weight: w ? w.toFixed(2) : '', rating: avg ? avg.toFixed(1) : '', rank: /^\d+$/.test(rank) ? rank : '',
+      categories: kidLinks(it, 'boardgamecategory').join(', '), mechanics: kidLinks(it, 'boardgamemechanic').join(', '),
+      description: unHtml(kid(it, 'description')?.textContent) };
+    return { name, yr, exp, w, avg, players, fields, thumb: kid(it, 'thumbnail')?.textContent.trim(), img: kid(it, 'image')?.textContent.trim() };
+  }
   async function searchGames(q) {
-    const xml = async (path, p) => { const r = await proxy('bgg', path, p); return r ? new DOMParser().parseFromString(await r.text(), 'text/xml') : null; };
-    const s = await xml('search', { query: q, type: 'boardgame,boardgameexpansion' });
+    const s = await bggXml('search', { query: q, type: 'boardgame,boardgameexpansion' });
     const ids = [...new Set([...(s?.querySelectorAll('item') || [])].map(i => i.getAttribute('id')))].slice(0, 20);
     if (!ids.length) return { list: [] };
-    const t = await xml('thing', { id: ids.join(','), stats: 1 });
-    const val = (el, sel) => el.querySelector(sel)?.getAttribute('value') || '';
+    const t = await bggXml('thing', { id: ids.join(','), stats: 1 });
     const items = [...(t?.querySelectorAll('items > item') || [])];
     items.sort((a, b) => ids.indexOf(a.getAttribute('id')) - ids.indexOf(b.getAttribute('id')));
     return { list: items.map(it => {
-      const name = it.querySelector('name[type=primary]')?.getAttribute('value') || '';
-      const links = k => [...it.querySelectorAll(`link[type=${k}]`)].map(l => l.getAttribute('value')).filter(v => !/uncredited|\(Unknown\)/i.test(v));
-      const mn = val(it, 'minplayers'), mx = val(it, 'maxplayers'), yr = val(it, 'yearpublished');
-      const players = mn && mx && mn !== mx ? `${mn}-${mx}` : mn || '';
-      const exp = it.getAttribute('type') === 'boardgameexpansion';
-      const w = Number(it.querySelector('statistics averageweight')?.getAttribute('value')) || 0;   // difficoltà BGG da 1 a 5 (0 = nessun voto)
-      return { row: { img: it.querySelector('thumbnail')?.textContent.trim(), sq: true, title: name, sub: [yr, links('boardgamepublisher')[0], players ? `${players} players` : '', w ? `Weight ${w.toFixed(1)}/5` : '', exp ? 'Expansion' : ''].filter(Boolean).join(' · ') },
-        data: { title: name, fields: { publisher: links('boardgamepublisher')[0] || '', designer: links('boardgamedesigner').slice(0, 2).join(', '), year: yr === '0' ? '' : yr,
-          kind: exp ? 'Expansion' : 'Base game', players, playtime: val(it, 'playingtime') === '0' ? '' : val(it, 'playingtime'), age: val(it, 'minage') === '0' ? '' : val(it, 'minage'), weight: w ? w.toFixed(2) : '' },
-          img: it.querySelector('image')?.textContent.trim(), src: 'BoardGameGeek', extra: { bggId: it.getAttribute('id') } } };
+      const g = gameData(it), id = it.getAttribute('id');
+      return { row: { img: g.thumb, sq: true, title: g.name, sub: [g.yr, g.fields.publisher, g.players ? `${g.players} players` : '', g.w ? `Weight ${g.w.toFixed(1)}/5` : '', g.avg ? `★ ${g.avg.toFixed(1)}` : '', g.exp ? 'Expansion' : ''].filter(Boolean).join(' · ') },
+        bgg: id, data: { title: g.name, fields: g.fields, img: g.img, src: 'BoardGameGeek', extra: { bggId: id } } };
     }) };
+  }
+  // le edizioni (versioni) del gioco: lingua, editore, anno e codice a barre di quella che hai
+  async function bggVersions(id) {
+    const t = await bggXml('thing', { id, versions: 1 });
+    const it = t?.querySelector('items > item');
+    return [...(it ? kid(it, 'versions')?.children || [] : [])].map(v => {
+      const year = kidVal(v, 'yearpublished'), code = kidVal(v, 'productcode').replace(/[\s-]/g, '');
+      return { id: v.getAttribute('id'), name: kid(v, 'name[type="primary"]')?.getAttribute('value') || kidVal(v, 'name') || '',
+        publisher: kidLinks(v, 'boardgamepublisher').join(', '), lang: kidLinks(v, 'language').join(', '), year: year === '0' ? '' : year,
+        barcode: /^\d{8,14}$/.test(code) ? code : '', thumb: kid(v, 'thumbnail')?.textContent.trim(), img: kid(v, 'image')?.textContent.trim() };
+    });
+  }
+  let vState = null;
+  async function openVersions(r) {
+    const my = ++tok;
+    vState = { r, list: null, sel: 'base' };
+    renderVersions();
+    const list = await bggVersions(r.bgg).catch(() => []);
+    if (my !== tok || vState?.r !== r) return;
+    if (!list.length) { vState = null; await fill(r.data); return; }
+    // prima quella con il codice a barre che hai scansionato, poi italiano, poi inglese
+    const code = form().elements.f_barcode?.value.replace(/[\s-]/g, '');
+    const rank = v => (code && v.barcode === code ? 0 : /italian/i.test(v.lang) ? 1 : /english/i.test(v.lang) ? 2 : 3);
+    list.sort((a, b) => rank(a) - rank(b) || (Number(b.year) || 0) - (Number(a.year) || 0));
+    vState.list = list;
+    if (code && list[0].barcode === code) vState.sel = 0;
+    renderVersions();
+  }
+  function renderVersions() {
+    const s = vState, d = s.r.data;
+    const res = $('#lk-res');
+    const head = `<div class="lk-chosen">${s.r.row.img ? `<img src="${esc(s.r.row.img)}" alt="">` : placeholder(d.title)}<div><b>${esc(d.title)}</b><small>${esc([d.fields.year, s.list ? `${s.list.length} edition${s.list.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '))}</small></div><button type="button" class="btn sm" data-lk="vback">‹ Other games</button></div>`;
+    if (!s.list) { res.innerHTML = readBox + head + '<p class="hint">Looking for the editions on BoardGameGeek…</p>'; return; }
+    const tile = (k, img, t, sub) => `<button type="button" class="lk-pt lk-ed sq${s.sel === k ? ' on' : ''}" data-lkv="${k}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : placeholder(t)}<b>${esc(t)}</b><small>${esc(sub)}</small></button>`;
+    res.innerHTML = readBox + head + `<div class="lbl">Which edition do you have?</div>
+      <div class="lk-prints">${tile('base', s.r.row.img, 'Any edition', 'game data only')}
+      ${s.list.map((v, k) => tile(k, v.thumb, v.lang || v.name || 'Edition', [v.publisher, v.year, v.barcode && '▦'].filter(Boolean).join(' · '))).join('')}</div>
+      <button type="button" class="btn primary lk-use" data-lk="usev">✓ Use this ${s.sel === 'base' ? 'game' : 'edition'}</button>
+      <p class="hint">${s.sel === 'base' ? 'Fills the game data from BoardGameGeek (original publisher and year).' : 'Also fills publisher, year, language, barcode and box image of this edition.'}</p>`;
+  }
+  function versionData(s) {
+    const d = s.r.data, v = s.sel === 'base' ? null : s.list[s.sel];
+    if (!v) return d;
+    return { ...d, img: v.img || d.img, extra: { ...d.extra, bggVersion: v.id },
+      fields: { ...d.fields, publisher: v.publisher || d.fields.publisher, year: v.year || d.fields.year, edition: v.name, language: v.lang, barcode: v.barcode } };
   }
 
   /* ---------- Carte: prima la carta, poi la stampa ---------- */
@@ -981,8 +1060,12 @@ const Lookup = (() => {
       } else await fill(bookData(s.list[s.sel], s.kind));
       return;
     }
+    if (ds.lkv != null && vState?.list) { vState.sel = ds.lkv === 'base' ? 'base' : Number(ds.lkv); renderVersions(); return; }
+    if (ds.lk === 'vback') { vState = null; tok++; showResults({ list: results }); return; }
+    if (ds.lk === 'usev' && vState?.list) { const d = versionData(vState); vState = null; await fill(d); return; }
     if (ds.lkr != null) {
       const r = results[Number(ds.lkr)];
+      if (r.bgg) { openVersions(r); return; }
       if (r.cardPick) { openCard(r.cardPick); return; }
       if (r.book) { openEditions(r); return; }
       b.classList.add('on');
@@ -1027,7 +1110,7 @@ const Lookup = (() => {
   return {
     // nuova scheda: mostra la ricerca; modifica: nascosta
     show(isNew) {
-      extra = null; filledFrom = ''; results = []; cardState = null; edState = null; lastPhoto = ''; lastQ = ''; tok++;
+      extra = null; filledFrom = ''; results = []; cardState = null; edState = null; vState = null; lastPhoto = ''; lastQ = ''; tok++;
       cv = null; prevImg = null; editMode = !isNew;
       form().querySelectorAll('.lk-f').forEach(el => el.classList.remove('lk-f'));
       form().querySelectorAll('[data-lk-old]').forEach(el => { delete el.dataset.lkOld; });
