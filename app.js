@@ -1060,11 +1060,13 @@ function renderMenuHome() {
 
 /* Gestione portfolio */
 function renderPortfolioManager() {
-  $('#pf-list').innerHTML = portfolios.map(p => {
+  const last = portfolios.length - 1;
+  $('#pf-list').innerHTML = portfolios.map((p, k) => {
     const n = items.filter(i => pf(i) === p.id).length;
     return `<div class="pf-row" data-pf="${esc(p.id)}">
+      ${last ? `<span class="pf-move"><button type="button" class="icon-btn" data-pf-up aria-label="Move up"${k ? '' : ' disabled'}>▲</button><button type="button" class="icon-btn" data-pf-down aria-label="Move down"${k < last ? '' : ' disabled'}>▼</button></span>` : ''}
       <input value="${esc(p.name)}" aria-label="Portfolio name">
-      <span class="pf-n">${n} items</span>
+      <span class="pf-n">${n} items${k === 0 && last ? '<small>main</small>' : ''}</span>
       ${portfolios.length > 1 ? '<button type="button" class="icon-btn" data-pf-del aria-label="Delete">🗑️</button>' : ''}
     </div>`;
   }).join('');
@@ -1677,6 +1679,14 @@ function bindEvents() {
   });
   $('#pf-list').addEventListener('click', e => {
     if (e.target.closest('[data-pf-del]')) deletePortfolio(e.target.closest('[data-pf]').dataset.pf);
+    // ▲▼: il primo portfolio è il principale (accoglie gli oggetti dei portfolio cancellati)
+    const mv = e.target.closest('[data-pf-up], [data-pf-down]');
+    if (mv) {
+      const k = portfolios.findIndex(p => p.id === mv.closest('[data-pf]').dataset.pf), j = k + (mv.matches('[data-pf-up]') ? -1 : 1);
+      if (k < 0 || j < 0 || j >= portfolios.length) return;
+      [portfolios[k], portfolios[j]] = [portfolios[j], portfolios[k]];
+      savePortfolios(); renderPortfolioManager(); renderPortfolioSelect();
+    }
   });
   $('#pf-add').addEventListener('submit', e => {
     e.preventDefault();

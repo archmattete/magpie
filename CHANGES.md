@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-17 · MAGPIE · v107 — portfolio manager: ▲▼ per riordinare i portfolio, il primo è il principale (riceve gli oggetti dei portfolio eliminati) (app.js, index.html, style.css, sw.js)
 - 2026-12-17 · Libri, giochi, film e musica · v106 — videogiochi: più dettagli IGDB, scelta dell'uscita (piattaforma/regione), "Change cover"; funzione Supabase lookup da rideployare (app.js, lookup.js, supabase/functions/lookup/index.ts)
 - 2026-12-17 · MAGPIE · CLAUDE.md — aggiornamenti in silenzio tramite questo file; messaggi solo alle chat toccate
 - 2026-12-17 · MAGPIE · CLAUDE.md — aggiornamenti mostrati all'utente in una sola riga

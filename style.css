@@ -200,6 +200,10 @@ h3 { font-size: .8rem; margin: 6px 0 0; text-transform: uppercase; letter-spacin
 .profit { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: .9rem; }
 .pf-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .pf-row input { flex: 1; }
+.pf-move { display: flex; flex-direction: column; gap: 2px; }
+.pf-move .icon-btn { width: 30px; height: 20px; padding: 0; font-size: .7rem; line-height: 1; }
+.pf-move .icon-btn:disabled { opacity: .25; }
+.pf-n small { display: block; font-size: .7rem; color: var(--accent); }
 .pf-n { font-size: .8rem; color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 480px) {
