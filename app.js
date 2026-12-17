@@ -1064,7 +1064,7 @@ function renderPortfolioManager() {
   $('#pf-list').innerHTML = portfolios.map((p, k) => {
     const n = items.filter(i => pf(i) === p.id).length;
     return `<div class="pf-row" data-pf="${esc(p.id)}">
-      ${last ? `<span class="pf-move"><button type="button" class="icon-btn" data-pf-up aria-label="Move up"${k ? '' : ' disabled'}>▲</button><button type="button" class="icon-btn" data-pf-down aria-label="Move down"${k < last ? '' : ' disabled'}>▼</button></span>` : ''}
+      ${last ? '<span class="pf-drag" data-pf-drag aria-label="Drag to reorder" title="Drag to reorder">⠿</span>' : ''}
       <input value="${esc(p.name)}" aria-label="Portfolio name">
       <span class="pf-n">${n} items${k === 0 && last ? '<small>main</small>' : ''}</span>
       ${portfolios.length > 1 ? '<button type="button" class="icon-btn" data-pf-del aria-label="Delete">🗑️</button>' : ''}
@@ -1679,15 +1679,43 @@ function bindEvents() {
   });
   $('#pf-list').addEventListener('click', e => {
     if (e.target.closest('[data-pf-del]')) deletePortfolio(e.target.closest('[data-pf]').dataset.pf);
-    // ▲▼: il primo portfolio è il principale (accoglie gli oggetti dei portfolio cancellati)
-    const mv = e.target.closest('[data-pf-up], [data-pf-down]');
-    if (mv) {
-      const k = portfolios.findIndex(p => p.id === mv.closest('[data-pf]').dataset.pf), j = k + (mv.matches('[data-pf-up]') ? -1 : 1);
-      if (k < 0 || j < 0 || j >= portfolios.length) return;
-      [portfolios[k], portfolios[j]] = [portfolios[j], portfolios[k]];
-      savePortfolios(); renderPortfolioManager(); renderPortfolioSelect();
-    }
   });
+  // Trascina ⠿ per riordinare: il primo portfolio è il principale (accoglie gli oggetti dei portfolio cancellati)
+  let pfDrag = null;
+  $('#pf-list').addEventListener('pointerdown', e => {
+    const h = e.target.closest('[data-pf-drag]');
+    if (!h) return;
+    e.preventDefault();
+    h.setPointerCapture(e.pointerId);
+    const row = h.closest('[data-pf]');
+    row.classList.add('dragging');
+    pfDrag = { row, y: e.clientY };
+  });
+  $('#pf-list').addEventListener('pointermove', e => {
+    if (!pfDrag) return;
+    const { row } = pfDrag, list = row.parentNode;
+    let dy = e.clientY - pfDrag.y;
+    const prev = row.previousElementSibling, next = row.nextElementSibling;
+    if (prev && dy < (prev.offsetTop - row.offsetTop) / 2) {
+      const step = row.offsetTop - prev.offsetTop;
+      list.insertBefore(row, prev); pfDrag.y -= step; dy += step;
+    } else if (next && dy > (next.offsetTop - row.offsetTop) / 2) {
+      const step = next.offsetTop - row.offsetTop;
+      list.insertBefore(next, row); pfDrag.y += step; dy -= step;
+    }
+    row.style.transform = `translateY(${dy}px)`;
+  });
+  const pfDrop = () => {
+    if (!pfDrag) return;
+    const { row } = pfDrag; pfDrag = null;
+    row.style.transform = ''; row.classList.remove('dragging');
+    const order = [...$('#pf-list').children].map(r => r.dataset.pf);
+    if (order.join() === portfolios.map(p => p.id).join()) return;
+    portfolios = order.map(id => portfolios.find(p => p.id === id));
+    savePortfolios(); renderPortfolioManager(); renderPortfolioSelect();
+  };
+  $('#pf-list').addEventListener('pointerup', pfDrop);
+  $('#pf-list').addEventListener('pointercancel', pfDrop);
   $('#pf-add').addEventListener('submit', e => {
     e.preventDefault();
     const input = $('#pf-new');
