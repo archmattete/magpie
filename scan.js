@@ -16,11 +16,14 @@ const Scan = (() => {
   let S = null;                   // stato della scansione in corso
 
   /* ---------- Immagini ---------- */
-  async function loadBitmap(src) {
+  async function loadBitmap(src, ms = 0, cache = 'default') {
     if (src instanceof Blob) return createImageBitmap(src, { imageOrientation: 'from-image' });
-    const r = await fetch(src, { mode: 'cors' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return createImageBitmap(await r.blob());
+    const ac = ms ? new AbortController() : null, t = ac && setTimeout(() => ac.abort(), ms);   // un'immagine che non arriva non deve bloccare tutto
+    try {
+      const r = await fetch(src, { mode: 'cors', cache, signal: ac?.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await createImageBitmap(await r.blob());
+    } finally { clearTimeout(t); }
   }
   function toCanvas(bmp, maxSide) {
     const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
@@ -103,25 +106,73 @@ const Scan = (() => {
   }
   const dot = (R, row, f) => { let t = 0; const b = row * DIM; for (let i = 0; i < DIM; i++) t += R[b + i] * f[i]; return t; };
 
-  // Impronte di tutte le carte del set (una volta per sessione)
+  // proxy pubblico che aggiunge il permesso CORS (solo per le immagini delle carte, quando il server originale non lo dà)
+  const proxy = u => u && 'https://wsrv.nl/?url=' + encodeURIComponent(u);
+
+  /* Impronte delle carte salvate sul telefono (IndexedDB a parte, non sincronizzato):
+     la preparazione del set si fa una volta sola e, se si interrompe, riparte da dove era arrivata. */
+  let fpDb = null;
+  function fpStore(mode) {
+    fpDb ||= new Promise((ok, ko) => {
+      const q = indexedDB.open('magpie-scan', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('fp');
+      q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error);
+    }).catch(() => null);
+    return fpDb.then(db => db && db.transaction('fp', mode).objectStore('fp'));
+  }
+  async function fpLoad(prefix) {
+    const st = await fpStore('readonly').catch(() => null);
+    if (!st) return new Map();
+    return new Promise(ok => {
+      const out = new Map(), q = st.openCursor(IDBKeyRange.bound(prefix, prefix + '\uffff'));
+      q.onsuccess = () => { const c = q.result; if (!c) return ok(out); out.set(c.key.slice(prefix.length), c.value); c.continue(); };
+      q.onerror = () => ok(out);
+    });
+  }
+  const fpSave = (key, val) => fpStore('readwrite').then(st => st?.put(val, key)).catch(() => {});
+
+  // Impronte di tutte le carte del set
   async function setRefs(s, onProgress) {
     const id = `${s.g}:${s.key}`;
     if (refCache.has(id)) return refCache.get(id);
     const box = INNER[s.g];
     const cards = s.cards.filter(c => c.img);
     const raws = new Array(cards.length);
-    let done = 0;
+    const saved = await fpLoad(id + ':');
+    let done = 0, blocked = 0;
+    cards.forEach((c, i) => { const v = saved.get(c.k); if (v && v.u === c.img && v.raw?.length === DIM) { raws[i] = Float32Array.from(v.raw); done++; } });
+    onProgress?.(done, cards.length);
     const cv = document.createElement('canvas'); cv.width = 146; cv.height = 204;
     const ctx = cv.getContext('2d', { willReadFrequently: true });
-    const queue = cards.map((c, i) => [c, i]);
+    const queue = cards.map((c, i) => [c, i]).filter(([, i]) => !raws[i]);
+    let got = 0, viaProxy = localStorage.getItem('scanProxy:' + id) === '1', stop = false;   // set già noto per passare dal proxy
     async function worker() {
-      while (queue.length) {
+      while (queue.length && !stop) {
         const [c, i] = queue.shift();
-        try {
-          const bmp = await loadBitmap(c.img).catch(() => new Promise(r => setTimeout(r, 600)).then(() => loadBitmap(c.img)));   // un secondo tentativo
-          ctx.drawImage(bmp, 0, 0, 146, 204);
+        const old = saved.get(c.k), failedBefore = old?.u === c.img && old.fail && Date.now() - old.fail < 7 * 864e5;
+        // un'immagine che non era arrivata l'altra volta ha un solo tentativo breve, per non far aspettare
+        const direct = failedBefore ? [[c.img, 6000]] : [[c.img, 10000], [c.img, 12000, 'reload']];   // 'reload': senza la copia già nel browser
+        const proxied = [[proxy(c.img), 12000], ...(failedBefore ? [] : [[c.big && c.big !== c.img && proxy(c.big), 15000]])];
+        let bmp = null, cors = false;
+        for (const [src, ms, cache] of viaProxy ? proxied : direct) {
+          if (!src) continue;
+          try { bmp = await loadBitmap(src, ms, cache); break; }
+          catch (e) { if (e?.name === 'TypeError') { cors = true; break; } await new Promise(r => setTimeout(r, 300)); }   // TypeError = il server non dà il permesso di leggere i pixel
+        }
+        if (!bmp && cors) {   // server senza permesso (es. le immagini TCGplayer dei set giapponesi): si passa dal proxy; se è il proxy a non rispondere, si riprova diretto
+          const alt = viaProxy ? direct.slice(0, 1) : proxied;
+          for (const [src, ms] of alt) { if (!src) continue; try { bmp = await loadBitmap(src, ms); if (!viaProxy) { viaProxy = true; localStorage.setItem('scanProxy:' + id, '1'); } break; } catch {} }
+        }
+        if (bmp) {
+          got++;
+          ctx.clearRect(0, 0, 146, 204); ctx.drawImage(bmp, 0, 0, 146, 204); bmp.close?.();
           raws[i] = rawBox(ctx.getImageData(0, 0, 146, 204), 146, 204, ...box);
-        } catch { raws[i] = null; }
+          fpSave(`${id}:${c.k}`, { u: c.img, raw: Uint8Array.from(raws[i], v => Math.round(v)) });
+        } else {
+          if (cors) blocked++;
+          fpSave(`${id}:${c.k}`, { u: c.img, fail: Date.now() });
+          if (!got && blocked >= 8) stop = true;   // nessuna immagine leggibile: inutile continuare
+        }
         onProgress?.(++done, cards.length);
       }
     }
@@ -131,7 +182,7 @@ const Scan = (() => {
     for (const [, r] of ok) for (let i = 0; i < DIM; i++) mu[i] += r[i] / ok.length;
     const R = new Float32Array(ok.length * DIM);
     ok.forEach(([, r], n) => R.set(normalize(r, mu), n * DIM));
-    const out = { keys: ok.map(x => x[0].k), R, mu, missing: cards.length - ok.length };
+    const out = { keys: ok.map(x => x[0].k), R, mu, missing: cards.length - ok.length, blocked };
     if (!out.missing) refCache.set(id, out);   // se qualche immagine non è arrivata, si riprova alla prossima scansione
     return out;
   }
@@ -238,6 +289,7 @@ const Scan = (() => {
     if (S.step === 'busy') { b.innerHTML = `<div class="scan-busy"><div class="spin"></div><p>${esc(S.msg || 'Working…')}</p></div>`; return; }
     if (S.step === 'corners') {
       b.innerHTML = `<div class="scan-photo" id="scan-photo"></div>
+        ${S.err ? `<div class="scan-tip scan-err">⚠️ ${esc(S.err)}</div>` : ''}
         <p class="hint">Drag the 4 dots onto the corners of the page: the dashed grid must fall on the pockets.</p>
         <div class="scan-actions"><button class="btn" id="scan-rot">⟲ Rotate</button><button class="btn primary" id="scan-go">Find cards →</button></div>`;
       drawCorners();
@@ -293,6 +345,7 @@ const Scan = (() => {
       const bmp = await loadBitmap(file);
       S.photo = toCanvas(bmp, 1600);
       S.corners = defaultCorners(S.photo);
+      S.err = null;
       S.step = 'corners';
     } catch { toast('Could not open this photo'); S.step = 'setup'; }
     render();
@@ -308,9 +361,10 @@ const Scan = (() => {
     let refs;
     try {
       refs = await setRefs(S.s, (d, n) => { const p = el().querySelector('.scan-busy p'); if (p) p.textContent = `Preparing the set (first time only)… ${d}/${n}`; });
-    } catch { toast('Could not download the set images: check the connection'); S.step = 'corners'; render(); return; }
-    if (!refs.keys.length) { toast('Could not download the set images: check the connection'); S.step = 'corners'; render(); return; }
-    if (refs.missing) toast(`${refs.missing} card images of this set could not be downloaded: those cards cannot be recognised this time`, 5000);
+    } catch { S.err = 'Could not download the set images: check the connection and try again.'; S.step = 'corners'; render(); return; }
+    if (!refs.keys.length) { S.err = refs.blocked ? 'The card pictures of this set cannot be read by the scanner right now. Try again later, or add the cards by hand.' : 'Could not download the set images: check the connection and try again.'; S.step = 'corners'; render(); return; }
+    S.err = null;
+    S.missing = refs.missing;
     S.msg = 'Looking for the cards…'; render();
     await new Promise(r => setTimeout(r, 30));
     const per = cols * rows, order = S.order();
@@ -358,7 +412,7 @@ const Scan = (() => {
     const label = c => c.status === 'empty' ? '⬚ empty' : c.status === 'skip' ? '— skipped' : c.status === 'check' ? `⚠️ ${c.note || 'check'}` : isNew(c) ? `➕ new${c.note === 'moved' ? ' ↔' : ''}` : `✅ #${esc(c.pick.cn)}${c.note === 'moved' ? ' ↔' : ''}`;
     const cls = c => c.status === 'check' ? 'w' : c.status === 'empty' || c.status === 'skip' ? 'e' : isNew(c) ? 'n' : '';
     const nNew = S.cells.filter(c => c.status === 'ok' && isNew(c)).length;
-    b.innerHTML = `${S.shift ? `<div class="scan-tip">↔ This page is ${Math.abs(S.shift)} pocket${Math.abs(S.shift) > 1 ? 's' : ''} ${S.shift > 0 ? 'ahead of' : 'behind'} the set order: cards were checked with that offset.</div>` : ''}
+    b.innerHTML = `${S.missing ? `<div class="scan-tip">⚠️ ${S.missing} card picture${S.missing > 1 ? 's' : ''} of this set could not be downloaded: ${S.missing > 1 ? 'those cards' : 'that card'} cannot be recognised this time.</div>` : ''}${S.shift ? `<div class="scan-tip">↔ This page is ${Math.abs(S.shift)} pocket${Math.abs(S.shift) > 1 ? 's' : ''} ${S.shift > 0 ? 'ahead of' : 'behind'} the set order: cards were checked with that offset.</div>` : ''}
       <div class="scan-sum"><span class="g">✅ ${S.cells.filter(c => c.status === 'ok' && !isNew(c)).length} in place</span>${n('check') ? `<span class="w">⚠️ ${n('check')} to check</span>` : ''}${nNew ? `<span class="n">➕ ${nNew} new</span>` : ''}${n('empty') ? `<span>⬚ ${n('empty')} empty</span>` : ''}${S.cells.some(c => c.note === 'moved') ? `<span>↔ ${S.cells.filter(c => c.note === 'moved').length} out of set order</span>` : ''}</div>
       <div class="scan-grid" style="grid-template-columns:repeat(${cols},1fr)">${S.cells.map((c, i) => `
         <button class="scan-t ${cls(c)}" data-cell="${i}" data-score="${c.best?.toFixed(3) ?? ''}">
