@@ -11,8 +11,9 @@ const Wish = (() => {
   let sub = localStorage.getItem('wishSub') || 'buy';      // sezione aperta: 'buy' | 'wait'
   let selecting = false, selWish = false;     // selWish: la selezione è partita nella wishlist
   const sel = new Set();
-  let wishSet = localStorage.getItem('wishSet') || '';     // filtro per set nella wishlist ('' = tutti)
-  const setOf = i => i.fields?.set || '';
+  let wishSet = (localStorage.getItem('wishSet') || '').toLowerCase();     // filtro per set nella wishlist ('' = tutti)
+  // Stesso set scritto in modi diversi ("M6a: 30th CELEBRATION" / "M6a: 30th Celebration"): una sola etichetta
+  const setOf = i => (i.fields?.set || '').trim().toLowerCase();
 
   const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
   const eur = n => moneyText(n);
@@ -132,11 +133,17 @@ const Wish = (() => {
   // Etichette dei set della sezione aperta (le più numerose prima)
   function setChips(list) {
     const n = new Map();
-    for (const i of list) { const k = setOf(i); if (k) n.set(k, (n.get(k) || 0) + 1); }
+    const names = new Map();   // per ogni set, la grafia più usata
+    for (const i of list) {
+      const k = setOf(i); if (!k) continue;
+      n.set(k, (n.get(k) || 0) + 1);
+      const v = names.get(k) || {}, w = i.fields.set.trim(); v[w] = (v[w] || 0) + 1; names.set(k, v);
+    }
+    const label = k => Object.entries(names.get(k)).sort((a, b) => b[1] - a[1])[0][0];
     if (n.size < 2) return '';
     const on = n.has(wishSet) ? wishSet : '';
     const chip = (k, label) => `<button type="button" class="fchip${on === k ? ' on' : ''}" data-wset="${esc(k)}">${label}</button>`;
-    return `<div class="fchips wsets">${chip('', `All sets · ${list.length}`)}${[...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, c]) => chip(k, `${esc(k)} · ${c}`)).join('')}</div>`;
+    return `<div class="fchips wsets">${chip('', `All sets · ${list.length}`)}${[...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, c]) => chip(k, `${esc(label(k))} · ${c}`)).join('')}</div>`;
   }
   function renderBar(scope) {
     const box = $('#wishsub');
