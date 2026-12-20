@@ -613,7 +613,8 @@ body.selecting .fab { display: none; }
 .wish-dock { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 7; max-width: 600px; margin: 0 auto;
   background: var(--card2); border: 1px solid var(--line); border-radius: 18px; padding: 10px; box-shadow: 0 -10px 40px rgba(0,0,0,.5); }
 .dock-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.dock-top b { flex: 1; } .dock-top .money { color: var(--muted); }
+.dock-top b { flex: 1; white-space: nowrap; } .dock-top .money { color: var(--muted); white-space: nowrap; }
+.dock-top [data-dk="all"] { white-space: nowrap; }
 .dock-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .dock-btns .btn { font-size: .8rem; padding: 9px 6px; }
 .dock-btns .btn.primary { grid-column: 1 / -1; }

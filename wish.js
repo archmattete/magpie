@@ -187,6 +187,9 @@ const Wish = (() => {
   const selectable = () => currentTab !== 'gifts' && !wantView();
   function startSelect() { selecting = true; selWish = inView(); sel.clear(); document.body.classList.add('selecting'); render(); }
   function stopSelect() { selecting = false; sel.clear(); document.body.classList.remove('selecting'); $('#wish-dock').hidden = true; }
+  // Tutti gli oggetti visibili nella lista sono già selezionati?
+  const shown = () => [...document.querySelectorAll('#list .item')].map(e => e.dataset.id);
+  const allPicked = () => { const ids = shown(); return ids.length > 0 && ids.every(id => sel.has(id)); };
   function renderDock() {
     const d = $('#wish-dock');
     d.hidden = !selecting;
@@ -194,7 +197,7 @@ const Wish = (() => {
     const list = items.filter(i => sel.has(i.id));
     const tot = list.reduce((s, i) => s + (num(i.value) || 0) * (Number(i.quantity) || 1), 0);
     d.innerHTML = `
-      <div class="dock-top"><button class="icon-btn" data-dk="close" aria-label="Cancel">✕</button><b>${sel.size} selected</b><span class="money">${eur(tot)}</span><button class="btn sm" data-dk="all">All</button></div>
+      <div class="dock-top"><button class="icon-btn" data-dk="close" aria-label="Cancel">✕</button><b>${sel.size} selected</b><span class="money">${eur(tot)}</span><button class="btn sm" data-dk="all">${allPicked() ? '☐ Deselect all' : '☑ Select all'}</button></div>
       ${selWish ? `<div class="dock-btns two">
         <button class="btn" data-dk="buy" ${sel.size ? '' : 'disabled'}>🛒 Move to To buy</button>
         <button class="btn" data-dk="wait" ${sel.size ? '' : 'disabled'}>⏳ Move to Waiting</button>
@@ -214,8 +217,8 @@ const Wish = (() => {
   async function dock(act) {
     if (act === 'close') { stopSelect(); render(); return; }
     if (act === 'all') {
-      const ids = [...document.querySelectorAll('#list .item')].map(e => e.dataset.id);
-      if (ids.every(id => sel.has(id))) sel.clear(); else ids.forEach(id => sel.add(id));
+      const ids = shown();
+      if (allPicked()) sel.clear(); else ids.forEach(id => sel.add(id));
       decorate(); renderDock(); return;
     }
     if (!sel.size) return;
