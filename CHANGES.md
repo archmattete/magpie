@@ -2,7 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
-- 2026-12-19 · Set, binder e visore carte · ramo claude/scan-jp-fix — scansione binder: immagini illeggibili (TCGplayer, set JP) lette tramite proxy wsrv.nl, tempo massimo per immagine, impronte salvate sul telefono (IndexedDB 'magpie-scan') e ripresa da dove era arrivata, errori mostrati dentro la finestra della scansione (scan.js, style.css)
+- 2026-12-20 · Set, binder e visore carte · v111 — scansione binder: immagini illeggibili (TCGplayer, set JP) lette tramite proxy wsrv.nl, tempo massimo per immagine, impronte salvate sul telefono (IndexedDB 'magpie-scan') e ripresa da dove era arrivata, errori mostrati dentro la finestra della scansione (scan.js, style.css, sw.js)
 - 2026-12-17 · MAGPIE · v110 — la ricarica automatica dopo un aggiornamento del service worker salta splash e suono (sessionStorage 'quietStart' → classe 'no-splash' su <html>), niente più doppia splash (app.js, index.html, style.css, sw.js)
 - 2026-12-17 · Grafica, avvio e animazioni · v109 — suono della splash anticipato e agganciato al tempo dell'animazione del riflesso (parte a 0,38 s; il file si carica subito) (index.html, app.js, sw.js)
 - 2026-12-17 · MAGPIE · v108 — portfolio manager: le frecce ▲▼ sostituite dal trascinamento (maniglia ⠿, funziona al tocco e col mouse) (app.js, index.html, style.css, sw.js)
