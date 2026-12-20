@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-20 · MAGPIE · v112 — selezione multipla anche nella collezione (☑ Select nella barra sopra la lista) con «📁 Move to portfolio», anche nella wishlist; «☑ Select all / ☐ Deselect all»; etichette dei set nella wishlist (filtro salvato in localStorage 'wishSet') (wish.js, index.html, style.css, sw.js)
 - 2026-12-20 · Set, binder e visore carte · v111 — scansione binder: immagini illeggibili (TCGplayer, set JP) lette tramite proxy wsrv.nl, tempo massimo per immagine, impronte salvate sul telefono (IndexedDB 'magpie-scan') e ripresa da dove era arrivata, errori mostrati dentro la finestra della scansione (scan.js, style.css, sw.js)
 - 2026-12-17 · MAGPIE · v110 — la ricarica automatica dopo un aggiornamento del service worker salta splash e suono (sessionStorage 'quietStart' → classe 'no-splash' su <html>), niente più doppia splash (app.js, index.html, style.css, sw.js)
 - 2026-12-17 · Grafica, avvio e animazioni · v109 — suono della splash anticipato e agganciato al tempo dell'animazione del riflesso (parte a 0,38 s; il file si carica subito) (index.html, app.js, sw.js)
