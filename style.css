@@ -619,6 +619,17 @@ body.selecting .fab { display: none; }
 .dock-btns .btn.primary { grid-column: 1 / -1; }
 .dock-btns .btn:disabled { opacity: .45; }
 body.selecting main { padding-bottom: 170px; }
+.dock-btns.one { grid-template-columns: 1fr; }
+.dock-btns.two { grid-template-columns: 1fr 1fr; }
+.wsets { margin: -2px 0 12px; }
+.toolbar #btn-select { margin-left: auto; }
+.mpf-list { display: flex; flex-direction: column; gap: 8px; }
+.mpf { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.mpf b small { font-size: .7rem; color: var(--accent); font-weight: 600; margin-left: 4px; }
+.mpf span { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.mpf.on { opacity: .55; cursor: default; }
+.mpf:not(:disabled):active { border-color: var(--brand); }
 
 /* Box nella scheda */
 .item-alert, .item-where { display: flex; flex-direction: column; gap: 10px; border-radius: 14px; padding: 12px; }

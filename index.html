@@ -67,6 +67,7 @@
     <nav class="tabs games" id="games" hidden></nav>
     <div class="toolbar">
       <span id="count"></span>
+      <button class="btn sm" id="btn-select" hidden>☑ Select</button>
       <select id="sort" aria-label="Sort">
         <option value="game">By game</option>
         <option value="setAsc">Set number ↑</option>
@@ -86,6 +87,12 @@
   <button class="fab" id="btn-add" aria-label="Add">+</button>
   <button class="wish-cta" id="wish-cta" hidden></button>
   <div class="wish-dock" id="wish-dock" hidden></div>
+
+  <!-- Sposta gli oggetti selezionati in un portfolio -->
+  <dialog id="dlg-movepf" class="small">
+    <div class="dlg-head"><h2>Move to portfolio</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="dlg-body"><p class="hint" id="movepf-sub"></p><div id="movepf-body" class="mpf-list"></div></div>
+  </dialog>
 
   <!-- Item card -->
   <dialog id="dlg-item">

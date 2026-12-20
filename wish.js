@@ -9,8 +9,10 @@ const Wish = (() => {
   try { log = JSON.parse(localStorage.getItem('wishLog') || '{}'); } catch { }
   const saveLog = () => { try { localStorage.setItem('wishLog', JSON.stringify(log)); } catch { } };
   let sub = localStorage.getItem('wishSub') || 'buy';      // sezione aperta: 'buy' | 'wait'
-  let selecting = false;
+  let selecting = false, selWish = false;     // selWish: la selezione è partita nella wishlist
   const sel = new Set();
+  let wishSet = localStorage.getItem('wishSet') || '';     // filtro per set nella wishlist ('' = tutti)
+  const setOf = i => i.fields?.set || '';
 
   const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
   const eur = n => moneyText(n);
@@ -123,11 +125,24 @@ const Wish = (() => {
   const inView = () => wishView();
   function filter(list) {
     if (!inView()) return list;
-    return list.filter(i => (sub === 'buy') === toBuy(i));
+    list = list.filter(i => (sub === 'buy') === toBuy(i));
+    if (wishSet && list.some(i => setOf(i) === wishSet)) list = list.filter(i => setOf(i) === wishSet);
+    return list;
+  }
+  // Etichette dei set della sezione aperta (le più numerose prima)
+  function setChips(list) {
+    const n = new Map();
+    for (const i of list) { const k = setOf(i); if (k) n.set(k, (n.get(k) || 0) + 1); }
+    if (n.size < 2) return '';
+    const on = n.has(wishSet) ? wishSet : '';
+    const chip = (k, label) => `<button type="button" class="fchip${on === k ? ' on' : ''}" data-wset="${esc(k)}">${label}</button>`;
+    return `<div class="fchips wsets">${chip('', `All sets · ${list.length}`)}${[...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, c]) => chip(k, `${esc(k)} · ${c}`)).join('')}</div>`;
   }
   function renderBar(scope) {
     const box = $('#wishsub');
-    if (!inView()) { box.hidden = true; box.innerHTML = ''; $('#wish-cta').hidden = true; if (selecting) stopSelect(); return; }
+    if (selecting && (selWish !== inView() || !selectable())) stopSelect();
+    $('#btn-select').hidden = inView() || !selectable() || selecting;
+    if (!inView()) { box.hidden = true; box.innerHTML = ''; $('#wish-cta').hidden = true; renderDock(); return; }
     const all = scope.filter(isWish);
     const buy = all.filter(toBuy), wait = all.filter(i => !toBuy(i));
     const tot = buy.reduce((s, i) => s + (num(i.value) || 0) * (Number(i.quantity) || 1), 0);
@@ -139,17 +154,18 @@ const Wish = (() => {
         <button class="tab2 wait${sub === 'wait' ? ' on' : ''}" data-sub="wait"><b>⏳ Waiting · ${wait.length}</b><small>${al} with a price alert</small></button>
       </div>
       <div class="sub-row"><span class="hint">${sub === 'buy' ? 'At or under your price · ✋ added by you' : 'Set a price alert: the card moves to To buy when it gets there'}</span>
-        <button class="btn sm" id="wish-select">☑ Select</button></div>`;
+        <button class="btn sm" id="wish-select"${selecting ? ' hidden' : ''}>☑ Select</button></div>
+      ${setChips(sub === 'buy' ? buy : wait)}`;
     const cta = $('#wish-cta');
     cta.hidden = selecting || sub !== 'buy' || !buy.length;
     cta.textContent = `🛒 Send ${buy.length} ${buy.length === 1 ? 'card' : 'cards'} to CardTrader`;
     renderDock();
   }
   function decorate() {
-    if (!inView()) return;
-    for (const el of document.querySelectorAll('#list .item.wish')) {
+    if (!inView() && !selecting) return;
+    for (const el of document.querySelectorAll(selecting ? '#list .item' : '#list .item.wish')) {
       const i = items.find(x => x.id === el.dataset.id);
-      el.classList.toggle('buy', !!i && toBuy(i));
+      if (inView()) el.classList.toggle('buy', !!i && toBuy(i));
       el.classList.toggle('picked', sel.has(el.dataset.id));
       if (selecting && !el.querySelector('.tick')) el.querySelector('.thumb').insertAdjacentHTML('beforeend', '<span class="tick"></span>');
     }
@@ -167,7 +183,9 @@ const Wish = (() => {
   }
 
   /* ---------- Selezione multipla ---------- */
-  function startSelect() { selecting = true; sel.clear(); document.body.classList.add('selecting'); render(); }
+  // Si può selezionare nella lista normale (non nelle viste Regali / Da vedere)
+  const selectable = () => currentTab !== 'gifts' && !wantView();
+  function startSelect() { selecting = true; selWish = inView(); sel.clear(); document.body.classList.add('selecting'); render(); }
   function stopSelect() { selecting = false; sel.clear(); document.body.classList.remove('selecting'); $('#wish-dock').hidden = true; }
   function renderDock() {
     const d = $('#wish-dock');
@@ -177,12 +195,15 @@ const Wish = (() => {
     const tot = list.reduce((s, i) => s + (num(i.value) || 0) * (Number(i.quantity) || 1), 0);
     d.innerHTML = `
       <div class="dock-top"><button class="icon-btn" data-dk="close" aria-label="Cancel">✕</button><b>${sel.size} selected</b><span class="money">${eur(tot)}</span><button class="btn sm" data-dk="all">All</button></div>
-      <div class="dock-btns">
+      ${selWish ? `<div class="dock-btns two">
         <button class="btn" data-dk="buy" ${sel.size ? '' : 'disabled'}>🛒 Move to To buy</button>
-        <button class="btn" data-dk="alert" ${sel.size ? '' : 'disabled'}>🔔 Set price alert</button>
         <button class="btn" data-dk="wait" ${sel.size ? '' : 'disabled'}>⏳ Move to Waiting</button>
+        <button class="btn" data-dk="alert" ${sel.size ? '' : 'disabled'}>🔔 Set price alert</button>
+        <button class="btn" data-dk="pf" ${sel.size ? '' : 'disabled'}>📁 Move to portfolio</button>
         ${sub === 'buy' ? `<button class="btn primary" data-dk="send" ${sel.size ? '' : 'disabled'}>🛒 Send to CardTrader</button>` : ''}
-      </div>`;
+      </div>` : `<div class="dock-btns one">
+        <button class="btn primary" data-dk="pf" ${sel.size ? '' : 'disabled'}>📁 Move to portfolio</button>
+      </div>`}`;
   }
   async function bulk(fn) {
     const list = items.filter(i => sel.has(i.id)), now = Date.now();
@@ -199,6 +220,7 @@ const Wish = (() => {
     }
     if (!sel.size) return;
     if (act === 'send') { openSend(items.filter(i => sel.has(i.id))); return; }
+    if (act === 'pf') { openMovePf(); return; }
     if (act === 'buy' || act === 'wait') {
       const n = (await bulk(i => { i.buy = act === 'buy' ? 'yes' : 'no'; })).length;
       toast(`${n} ${n === 1 ? 'card' : 'cards'} moved to ${act === 'buy' ? 'To buy' : 'Waiting'}`);
@@ -218,6 +240,31 @@ const Wish = (() => {
       toast(`Price alert set on ${n} ${n === 1 ? 'card' : 'cards'}`);
       stopSelect(); render();
     }
+  }
+
+  /* ---------- Sposta in un portfolio ---------- */
+  function openMovePf() {
+    const list = items.filter(i => sel.has(i.id));
+    const body = $('#movepf-body');
+    $('#movepf-sub').textContent = `${list.length} ${list.length === 1 ? 'item' : 'items'} selected`;
+    if (portfolios.length < 2) {
+      body.innerHTML = `<p class="hint">You have only one portfolio. Create another one first, e.g. "To resell".</p>
+        <button type="button" class="btn primary" data-mpf-manage>📁 Manage portfolios</button>`;
+    } else {
+      body.innerHTML = portfolios.map((p, k) => {
+        const here = list.filter(i => pf(i) === p.id).length, all = here === list.length;
+        return `<button type="button" class="mpf${all ? ' on' : ''}" data-mpf="${esc(p.id)}"${all ? ' disabled' : ''}>
+          <b>${esc(p.name)}${k === 0 ? ' <small>main</small>' : ''}</b>
+          <span>${all ? '✓ already here' : here ? `${here} of ${list.length} already here` : `${items.filter(i => pf(i) === p.id).length} items`}</span></button>`;
+      }).join('');
+    }
+    $('#dlg-movepf').showModal();
+  }
+  async function movePf(id) {
+    const n = (await bulk(i => { i.portfolio = id; })).filter(Boolean).length;
+    $('#dlg-movepf').close();
+    toast(`${n} ${n === 1 ? 'item' : 'items'} moved to ${pfName(id)}`);
+    stopSelect(); render();
   }
 
   /* ---------- Invio a CardTrader ---------- */
@@ -340,7 +387,15 @@ const Wish = (() => {
     $('#wishsub').addEventListener('click', e => {
       const t = e.target.closest('[data-sub]');
       if (t) { sub = t.dataset.sub; localStorage.setItem('wishSub', sub); render(); return; }
-      if (e.target.id === 'wish-select') startSelect();
+      if (e.target.id === 'wish-select') { startSelect(); return; }
+      const w = e.target.closest('[data-wset]');
+      if (w) { wishSet = w.dataset.wset; localStorage.setItem('wishSet', wishSet); render(); }
+    });
+    $('#btn-select').addEventListener('click', startSelect);
+    $('#movepf-body').addEventListener('click', e => {
+      const b = e.target.closest('[data-mpf]');
+      if (b) { movePf(b.dataset.mpf); return; }
+      if (e.target.closest('[data-mpf-manage]')) { $('#dlg-movepf').close(); renderPortfolioManager(); $('#dlg-pf').showModal(); }
     });
     $('#wish-cta').addEventListener('click', sendToBuy);
     $('#wish-dock').addEventListener('click', e => { const b = e.target.closest('[data-dk]'); if (b) dock(b.dataset.dk); });
