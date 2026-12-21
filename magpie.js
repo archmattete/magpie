@@ -4,10 +4,10 @@
 // tramite una molla smorzata, così tra un'azione e l'altra non ci sono scatti.
 // Si spegne nel Menu → Notifications ("Idle magpie") e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
-  const IDLE_MS = 30000, K = 0.5;                      // px per unità del disegno
+  const IDLE_MS = 30000, K = 0.25;                      // px per unità del disegno
   const VB = { x: 14, y: 30 }, FOOT = { x: 100, y: 149 };
   const FX = (FOOT.x - VB.x) * K, FY = (FOOT.y - VB.y) * K;
-  const WALK = 30;                                      // px al secondo, passo tranquillo
+  const WALK = 22;                                      // px al secondo, passo tranquillo
   let svgText = null, el, sh, parts, raf = 0, timer = 0, on = false, leaving = false;
   let S, Q, act, cur, now, last, flapPh = 0, nextBlink = 0, blinkAt = -9;
 
@@ -32,10 +32,10 @@ const Magpie = (() => {
     const W = innerWidth, H = innerHeight;
     const vis = e => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
     const fr = vis(document.querySelector('.fab'));
-    const ground = { y: H - 34, a: 36, b: Math.min(W - 70, (fr ? fr.left : W) - 56) };
+    const ground = { y: H - 22, a: 24, b: Math.min(W - 40, (fr ? fr.left : W) - 30) };
     const perches = [];   // bordi su cui posarsi: la scheda del valore e la barra Collection/Wishlist, se si vedono
     for (const e of [document.getElementById('hero'), document.getElementById('wishseg')]) {
-      const r = vis(e); if (r && r.top > 70 && r.top < H * .7 && r.width > 200) perches.push({ y: r.top + 1, a: r.left + 50, b: r.right - 40 });
+      const r = vis(e); if (r && r.top > 70 && r.top < H * .7 && r.width > 200) perches.push({ y: r.top + 1, a: r.left + 30, b: r.right - 24 });
     }
     return { W, H, fr, ground, perches, all: [ground, ...perches] };
   }
@@ -43,7 +43,7 @@ const Magpie = (() => {
   // ---------- azioni: posa obiettivo al tempo locale t ----------
   const A = {
     // arriva planando da fuori schermo, con pochi battiti lenti e una frenata prima di posarsi
-    glideIn(x1, y1, fromRight = true) { const x0 = fromRight ? innerWidth + 140 : -140, y0 = y1 - 260, d = 2.2; return { d, pose(t, p) {
+    glideIn(x1, y1, fromRight = true) { const x0 = fromRight ? innerWidth + 60 : -60, y0 = y1 - 180, d = 2.2; return { d, pose(t, p) {
         const u = t / d, e = 1 - (1 - u) ** 2.4;            // rallenta arrivando
         p.x = x0 + (x1 - x0) * e; p.y = y0 + (y1 - y0) * (1 - (1 - u) ** 1.6) - 30 * Math.sin(Math.PI * u) * (1 - u); p.gy = y1;
         p.air = 1 - sm((u - .9) / .1); p.tuck = 1 - sm((u - .7) / .2);
@@ -60,9 +60,7 @@ const Magpie = (() => {
         p.headX = -3 * ramp * (Math.cos(2 * ph) * .5 + .5); p.head = 3 * Math.sin(2 * ph) * ramp; p.lean += 1.5 * Math.sin(ph) * ramp; },
       end() { S.x = x1; } }; },
     // si gira lentamente: la sagoma si stringe e si riapre dall'altra parte
-    turn() { return { d: .55, pose(t, p) { const u = t / .55;
-        p.flip = Math.cos(Math.PI * inOut(u)); p.lean = -4 * bell(u, 0, 1); p.bob = -2 * bell(u, .2, .8); },
-      end() { S.dir *= -1; } }; },
+    // (niente giri: il verso resta quello scelto all'entrata)
     // becca sul pavimento: si china sulle anche finché il becco tocca terra, colpetto, e risale più piano
     peck(n = 2) { const T = .95, d = T * n; return { d, pose(t, p) { const k = (t % T) / T;
         const down = k < .3 ? sm(k / .3) : k < .45 ? 1 : 1 - sm((k - .45) / .45);
@@ -73,16 +71,16 @@ const Magpie = (() => {
     // vola da una superficie all'altra: si accuccia, si alza con battiti lenti, plana e frena
     hopFly(x1, y1, wander = 0) { const x0 = S.x, y0 = S.y, dist = Math.hypot(x1 - x0, y1 - y0);
       const d = 1.5 + Math.min(1.4, dist / 420) + wander * 1.2;
-      const cx = wander ? rnd(60, innerWidth - 60) : (x0 + x1) / 2, cy = Math.min(y0, y1) - 60 - wander * rnd(60, 160);
+      const cx = (x0 + x1) / 2 + wander * (x1 - x0) * rnd(-.2, .2), cy = Math.min(y0, y1) - 36 - wander * rnd(30, 90);
       return { d, pose(t, p) {
         const c = .25; if (t < c) { p.crouch = sm(t / c); p.lean = -8 * sm(t / c); p.spread = sm((t - c * .5) / (c * .5)); p.flap = 1; return; }
         const u = (t - c) / (d - c), e = inOut(u), a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, cc = e * e;
         p.x = a * x0 + b * cx + cc * x1; p.y = a * y0 + b * cy + cc * y1; p.gy = y0 + (y1 - y0) * e;
-        const dx = 2 * (1 - e) * (cx - x0) + 2 * e * (x1 - cx); if (Math.abs(dx) > 20) p.dir = dx < 0 ? 1 : -1;   // guarda dove vola
         p.air = 1 - sm((u - .92) / .08); p.tuck = sm(u / .15) * (1 - sm((u - .78) / .17));
         p.spread = 1 - sm((u - .93) / .07); p.flap = 1 - .55 * bell(u, .3, .62) - sm((u - .66) / .12); p.flare = bell(u, .68, 1.02);
         p.lean = 6 * (1 - u) + 16 * p.flare; },
-      end() { S.x = x1; S.y = y1; S.dir = cur ? cur.dir : S.dir; } }; },
+      end() { S.x = x1; S.y = y1; } }; },
+    away() { const x1 = S.dir > 0 ? -60 : innerWidth + 60; return A.hopFly(x1, S.y - 220, 1); },
     // via! parte subito, si alza con battiti più rapidi e accelera fuori schermo
     flee(x1, y1) { const x0 = S.x, y0 = S.y, d = .9; return { d, pose(t, p) {
         const u = t / d, e = u * u * (1.6 - .6 * u); p.x = x0 + (x1 - x0) * e; p.y = y0 + (y1 - y0) * e; p.gy = y0;
@@ -91,37 +89,28 @@ const Magpie = (() => {
   const surfaceOf = (P) => P.all.find(q => Math.abs(S.y - q.y) < 4) || P.ground;
 
   // ---------- regia ----------
+  // Regia: la gazza sceglie un verso all'inizio e lo tiene sempre (niente giri di 180°, che appiattiscono il disegno):
+  // attraversa la schermata in quel verso, fa le sue cose lungo la strada e alla fine esce dall'altro lato.
   let mode = 'walk';
   function intro() {
     const P = places(), G = P.ground; Q = [];
-    if (mode === 'walk') {   // entra camminando da sinistra lungo il fondo
-      S = { x: -50, y: G.y, dir: -1 };
-      const x1 = G.a + (G.b - G.a) * .3, x2 = G.a + (G.b - G.a) * .75;
-      Q.push(() => A.walk(x1), () => A.rest(.6), () => A.peck(2), () => A.rest(.4), () => A.look(), () => A.walk(x2), () => A.rest(.5), () => A.wag(),
-        () => A.turn(), () => A.rest(.3), () => A.walk((x1 + x2) / 2), () => A.rest(.4), () => A.peck(1));
-    } else {                 // arriva in volo, svolazza e si posa in più punti
-      const first = P.perches[0] || G;
-      S = { x: 0, y: first.y, dir: 1 };
-      Q.push(() => A.glideIn(first.a + (first.b - first.a) * .6, first.y, true), () => A.rest(.5), () => A.peck(1), () => A.rest(.3));
-      const next = P.perches[1] || G;
-      Q.push(() => A.hopFly(next.a + (next.b - next.a) * .3, next.y, 1), () => A.rest(.5), () => A.look(), () => A.rest(.2),
-        () => A.hopFly(G.a + (G.b - G.a) * .5, G.y, 1), () => A.rest(.4), () => A.peck(2), () => A.wag());
+    const leftward = Math.random() < .5, dir = leftward ? 1 : -1;        // dir 1 = guarda a sinistra (disegno originale)
+    const at = (s, f) => leftward ? s.b - (s.b - s.a) * f : s.a + (s.b - s.a) * f;   // f = quanto è avanti nel percorso
+    const outX = leftward ? -50 : P.W + 50;
+    if (mode === 'walk') {
+      if (leftward) { S = { x: 0, y: G.y, dir }; Q.push(() => A.glideIn(at(G, .05), G.y, true)); }   // arriva in volo vicino al + e riparte a piedi
+      else { S = { x: -30, y: G.y, dir }; }
+      Q.push(() => A.walk(at(G, .22)), () => A.rest(.6), () => A.peck(2), () => A.rest(.5), () => A.look(), () => A.walk(at(G, .48)),
+        () => A.rest(.4), () => A.wag(), () => A.rest(.4), () => A.peck(1), () => A.walk(at(G, .72)), () => A.rest(.6), () => A.look(), () => A.peck(2), () => A.rest(.4));
+      Q.push(leftward ? () => A.walk(outX) : () => A.away());
+    } else {
+      const ps = [...P.perches].sort((a, b) => leftward ? b.a - a.a : a.a - b.a);
+      const stops = [[ps[0] || G, .25], [ps[1] || G, .5], [G, .75]];
+      S = { x: 0, y: stops[0][0].y, dir };
+      Q.push(() => A.glideIn(at(stops[0][0], stops[0][1]), stops[0][0].y, leftward), () => A.rest(.5), () => A.peck(1), () => A.rest(.4));
+      Q.push(() => A.hopFly(at(stops[1][0], stops[1][1]), stops[1][0].y, 1), () => A.rest(.5), () => A.look(), () => A.rest(.3));
+      Q.push(() => A.hopFly(at(stops[2][0], stops[2][1]), stops[2][0].y, 1), () => A.rest(.4), () => A.peck(2), () => A.wag(), () => A.rest(.4), () => A.away());
     }
-  }
-  function plan() {
-    const P = places(), s = surfaceOf(P), r = Math.random(), flyP = mode === 'fly' ? .45 : 0;
-    if (r < flyP) { const opts = P.all.filter(q => q !== s), o = opts.length ? opts[Math.floor(Math.random() * opts.length)] : s;
-      return [() => A.hopFly(rnd(o.a + 10, o.b - 10), o.y, Math.random() < .7 ? 1 : 0), () => A.rest(rnd(.4, .9))]; }
-    const q = Math.random();
-    if (q < .22) return [() => A.peck(Math.random() < .5 ? 1 : 2), () => A.rest(rnd(.6, 1.2))];
-    if (q < .32) return [() => A.wag(), () => A.rest(rnd(.8, 1.6))];
-    if (q < .42) return [() => A.look(), () => A.rest(rnd(.5, 1.2))];
-    if (q < .85) {   // passeggiata verso un punto a caso della superficie, girandosi se serve
-      let x1 = rnd(s.a, s.b); if (Math.abs(x1 - S.x) < 30) x1 = clamp(S.x + (S.x > (s.a + s.b) / 2 ? -70 : 70), s.a, s.b);
-      const want = x1 < S.x ? 1 : -1;
-      return [...(want !== S.dir ? [() => A.turn(), () => A.rest(.2)] : []), () => A.walk(x1), () => A.rest(rnd(.6, 1.4))];
-    }
-    return [() => A.rest(rnd(1.2, 2.5))];
   }
 
   // ---------- disegno ----------
@@ -129,7 +118,7 @@ const Magpie = (() => {
     now = ts / 1000; const dt = Math.min(.05, last ? now - last : 1 / 60); last = now;
     if (!act || now - act.t0 >= act.d) {
       if (act && act.end) act.end();
-      if (!Q.length) { if (leaving) return stop(); Q.push(...plan()); }
+      if (!Q.length) return stop();
       act = Q.shift()(); act.t0 = now;
     }
     const t = now - act.t0;
@@ -187,9 +176,9 @@ const Magpie = (() => {
   }
   function flee() {          // al primo tocco: parte subito dal punto in cui si trova, anche a metà di un passo o di un volo
     if (!on || leaving) return; leaving = true;
-    if (cur) { S.x = cur.x; S.y = cur.y; S.dir = cur.dir * Math.sign(cur.flip || 1); }
+    if (cur) { S.x = cur.x; S.y = cur.y; }
     const toLeft = S.dir > 0;
-    Q = [() => A.flee(toLeft ? -170 : innerWidth + 170, Math.max(-140, S.y - 300))]; act = null;
+    Q = [() => A.flee(toLeft ? -80 : innerWidth + 80, Math.max(-80, S.y - 200))]; act = null;
   }
   function stop() { cancelAnimationFrame(raf); el?.remove(); sh?.remove(); el = sh = null; on = false; leaving = false; arm(); }
   function arm(ms = IDLE_MS) { clearTimeout(timer); timer = setTimeout(() => show(), ms); }
