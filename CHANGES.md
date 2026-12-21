@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-21 · Grafica, avvio e animazioni · ramo claude/lowpoly-magpie — prova della gazza low poly (futuro mini-assistente): magpie-lowpoly.svg + tools/build_lowpoly_magpie.py; non ancora nell'app
 - 2026-12-20 · MAGPIE · v113 — etichette dei set nella wishlist senza distinzione di maiuscole: "M6a: 30th CELEBRATION" e "M6a: 30th Celebration" in un'unica etichetta (i nomi salvati nelle carte non cambiano) (wish.js, sw.js)
 - 2026-12-20 · MAGPIE · v112 — selezione multipla anche nella collezione (☑ Select nella barra sopra la lista) con «📁 Move to portfolio», anche nella wishlist; «☑ Select all / ☐ Deselect all»; etichette dei set nella wishlist (filtro salvato in localStorage 'wishSet') (wish.js, index.html, style.css, sw.js)
 - 2026-12-20 · Set, binder e visore carte · v111 — scansione binder: immagini illeggibili (TCGplayer, set JP) lette tramite proxy wsrv.nl, tempo massimo per immagine, impronte salvate sul telefono (IndexedDB 'magpie-scan') e ripresa da dove era arrivata, errori mostrati dentro la finestra della scansione (scan.js, style.css, sw.js)
