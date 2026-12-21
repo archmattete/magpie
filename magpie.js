@@ -141,9 +141,9 @@ const Magpie = (() => {
     parts.wing.style.display = showOpen ? 'none' : ''; parts.wingOpen.style.display = parts.wingFar.style.display = showOpen ? '' : 'none';
     if (showOpen) {
       const rot = 6 * (1 - beat) - 10 * flare;
-      parts.wingOpen.setAttribute('transform', `translate(106 86) rotate(${rot}) scale(${1.3 * (.75 + .25 * spread)} ${1.3 * fs})`);
+      parts.wingOpen.setAttribute('transform', `translate(106 86) rotate(${rot}) scale(${(.8 + .2 * spread)} ${fs})`);
       const fsFar = (1 - spread) * .12 + spread * (.15 + .85 * (flapWave(flapPh - .35) * p.flap + (1 - p.flap) * .45) * (1 - flare) + spread * .85 * flare);
-      parts.wingFar.setAttribute('transform', `translate(114 80) rotate(${rot + 8}) scale(${1.3 * (.75 + .25 * spread) * .9} ${1.3 * fsFar * .9})`);
+      parts.wingFar.setAttribute('transform', `translate(114 80) rotate(${rot + 8}) scale(${(.8 + .2 * spread) * .9} ${fsFar * .9})`);
     }
     el.style.transform = `translate(${p.x}px,${p.y + bob}px) scale(${p.dir * p.flip / Math.sqrt(sy)},${sy}) translate(${-FX}px,${-FY}px)`;
     parts.upper.setAttribute('transform', `rotate(${lean} 100 126)`);

@@ -43,43 +43,63 @@ const top = hero.top + 1, gemRest = { x: V.right - 6, y: top };
 const L1 = { x: V.right + 92, y: top }, H1 = V.right + 64, H2 = gemRest.x + 36;
 let gemS = { x: V.left + V.width * .8, y: V.top + V.height * .4, vx: 26, vy: -260, on: 0, held: 0 };
 const T = { pop: .9, glideA: 1.7, glideB: 4.0, hop1: 4.9, hop2: 5.6, peck: 6.4, grab: 6.72, proud: 7.3, go: 8.2, end: 11.5 };
+let curDt = 1 / 60, lastT = 0;
+const G = 1900;   // gravità (px/s²) per i saltelli: salita veloce, sospensione, caduta
+// saltello a piedi uniti con gravità vera: caricamento, stacco, volo parabolico
+function hop(t, t0, xa, xb, h) {
+  const c = .16, v0 = Math.sqrt(2 * G * h), d = 2 * v0 / G;
+  if (t < t0 || t > t0 + c + d) return null;
+  if (t < t0 + c) { const u = (t - t0) / c; return { x: xa, y: top, crouch: .9 * sm(u), lean: -9 * sm(u), head: 5 * sm(u) }; }
+  const s = t - t0 - c, u = s / d;
+  return { x: xa + (xb - xa) * (u * .85 + .15 * sm(u)), y: top - (v0 * s - G * s * s / 2), air: 1, lean: -12 + 22 * u, legA: -16 + 34 * u, legB: -12 + 30 * u, tuck: .5 * Math.sin(Math.PI * u), spread: .35 * bell(u, 0, .7), flap: 1, head: -6 * (1 - u) };
+}
 function birdPose(t) {
-  const p = { x: L1.x, y: top, gy: top, air: 0, lean: 0, spread: 0, flap: 0, flare: 0, tuck: 0, crouch: 0, head: 0, headX: 0, tailBob: 0, legA: 0, legB: 0, vis: 1 };
+  const p = { x: L1.x, y: top, gy: top, air: 0, lean: 0, spread: 0, flap: 0, flare: 0, tuck: 0, crouch: 0, head: 0, tailUp: 0, tailBob: 0, legA: 0, legB: 0, vis: 1 };
   if (t < T.glideA) { p.vis = 0; return p; }
-  if (t < T.glideB) {   // arriva planando da destra, grandi battiti, frenata con le ali alte
-    const u = (t - T.glideA) / (T.glideB - T.glideA), e = 1 - (1 - u) ** 2.2;
-    const x0 = W + 60, y0 = top - 190; p.x = x0 + (L1.x - x0) * e; p.y = y0 + (top - y0) * (1 - (1 - u) ** 1.7) - 26 * Math.sin(Math.PI * u) * (1 - u);
-    p.air = 1 - sm((u - .92) / .08); p.tuck = 1 - sm((u - .72) / .2); p.spread = 1 - sm((u - .9) / .1);
-    p.flap = u < .5 ? 1 : 1 - sm((u - .5) / .15); p.flare = bell(u, .68, 1.03); p.lean = 6 * (1 - u) + 16 * p.flare; return p;
+  if (t < T.glideB) {   // arriva da destra a ondate: raffiche di battiti (sale) e planate ad ali aperte (scende), poi frena con le ali alte
+    const u = (t - T.glideA) / (T.glideB - T.glideA), e = 1 - (1 - u) ** 1.8;
+    const x0 = W + 70, y0 = top - 200; p.x = x0 + (L1.x - x0) * e;
+    const flapOn = u < .2 || (u > .36 && u < .52) || u > .74 ? 1 : 0;
+    p.flap = follow('flapOn', flapOn, curDt, 60, 1);
+    p.y = y0 + (top - y0) * sm(u * 1.04) - 14 * Math.sin(Math.PI * 2.6 * u) * (1 - u) ** 1.5;
+    p.air = 1 - sm((u - .93) / .07); p.tuck = 1 - sm((u - .68) / .22); p.spread = 1 - sm((u - .93) / .07);
+    p.flare = bell(u, .7, 1.04); p.lean = 4 * (1 - u) + 22 * p.flare; p.legA = p.legB = -28 * p.flare;   // zampe in avanti per l'atterraggio
+    p.tailUp = 22 * p.flare; return p;
   }
-  // a terra: guarda la gemma, si avvicina a saltelli
-  const hop = (t0, d, xa, xb, h) => { const c = .16; if (t < t0 || t > t0 + d + c) return null;
-    if (t < t0 + c) return { x: xa, y: top, crouch: sm((t - t0) / c), lean: -6 * sm((t - t0) / c) };
-    const u = (t - t0 - c) / d; return { x: xa + (xb - xa) * u, y: top - h * 4 * u * (1 - u), air: 1, lean: -10 * (1 - 2 * u), legA: 14, legB: 10, tuck: .3 * Math.sin(Math.PI * u), spread: .25 * Math.sin(Math.PI * u), flap: 1 }; };
+  // a terra: dopo l'atterraggio un piccolo assestamento delle ali e della coda
+  const since = t - T.glideB;
+  p.spread = .22 * bell(since, .3, .62); p.flap = 0; p.tailUp = 26 * bell(since, 0, .7);
   let x = L1.x; if (t > T.hop1) x = H1; if (t > T.hop2) x = H2;
   p.x = x;
-  const h1 = hop(T.hop1, .34, L1.x, H1, 16), h2 = hop(T.hop2, .32, H1, H2, 14);
-  Object.assign(p, h1 || h2 || {});
-  // curiosità: testa inclinata verso la gemma
-  p.head += 14 * bell(t, 4.15, 4.8) - 11 * bell(t, 6.0, 6.45) + 6 * bell(t, 5.25, 5.55);
-  // becca la gemma sul bordo
-  const k = clamp((t - T.peck) / .75), down = k < .38 ? sm(k / .38) : k < .5 ? 1 : 1 - sm((k - .5) / .5);
-  if (t > T.peck && t < T.peck + .75) { p.lean = -50 * down; p.head += -14 * down; p.headX = -3 * down; p.crouch = .25 * down; }
-  // fiera: testa alta, scodinzola, piccola scrollata
-  if (t > T.proud && t < T.go) { p.head += 10 * bell(t, T.proud, T.proud + .7); p.tailBob = 12 * Math.sin((t - T.proud) * 2 * Math.PI * 1.8) * bell(t, T.proud, T.go); p.lean += 4 * bell(t, T.proud + .2, T.proud + .8); }
-  // via in volo, verso sinistra e in alto
-  if (t >= T.go) { const c = .28;
-    if (t < T.go + c) { p.crouch = sm((t - T.go) / c); p.lean = -10 * sm((t - T.go) / c); p.spread = sm((t - T.go - c * .4) / (c * .6)); p.flap = 1; }
-    else { const u = (t - T.go - c) / 2.4, e = u * u * (1.5 - .5 * u); const xb = -80, yb = top - 230, cx = (H2 + xb) / 2 + 40, cy = top - 150;
-      const a = (1 - e) ** 2, b = 2 * (1 - e) * e, cc = e * e; p.x = a * H2 + b * cx + cc * xb; p.y = a * top + b * cy + cc * yb; p.gy = top;
-      p.air = 1; p.spread = 1; p.flap = 1; p.tuck = sm(u / .12); p.lean = 8; }
+  const h = hop(t, T.hop1, L1.x, H1, 18) || hop(t, T.hop2, H1, H2, 15);
+  if (h) Object.assign(p, h);
+  for (const t0 of [T.hop1, T.hop2]) p.tailUp += 24 * bell(t, t0 + .38, t0 + .95);   // coda su all'atterraggio, per l'equilibrio
+  // curiosità: testa inclinata verso la gemma, poi un'occhiata di nuovo
+  p.head += 16 * bell(t, 4.2, 4.85) - 9 * bell(t, 6.0, 6.4) + 8 * bell(t, 5.3, 5.62);
+  // beccata: la testa si tira un attimo indietro, poi parte prima del corpo, il corpo la segue
+  const pk = t - T.peck;
+  if (pk > -.2 && pk < .9) {
+    const back = bell(pk, -.2, .06), down = pk < 0 ? 0 : pk < .24 ? sm(pk / .24) : pk < .36 ? 1 : 1 - sm((pk - .36) / .5);
+    p.lean += 4 * back - 52 * down; p.head += 10 * back - 16 * down; p.crouch = .3 * down; p.tailUp += 18 * down;
+  }
+  // fiera: scrolla la testa all'indietro col bottino, coda che pompa su e giù
+  if (t > T.proud - .3 && t < T.go) { p.head += 20 * bell(t, T.proud - .3, T.proud + .35) - 4 * bell(t, T.proud + .35, T.proud + .7);
+    p.tailBob = -10 * Math.max(0, Math.sin((t - T.proud) * 2 * Math.PI * 1.6)) * bell(t, T.proud, T.go); p.lean += 5 * bell(t, T.proud + .1, T.proud + .9); }
+  // via: si accuccia, scatta in alto con un grande battito, poi vola via a ondate
+  if (t >= T.go) { const c = .3, k = t - T.go;
+    if (k < c) { p.crouch = sm(k / c); p.lean = -14 * sm(k / c); p.tailUp = 14 * sm(k / c); p.spread = sm((k - c * .5) / (c * .5)); p.flap = 1; }
+    else { const s = k - c, u = s / 2.6, e = u * u * (1.7 - .7 * u); const xb = -90, yb = top - 250, cx = (H2 + xb) / 2 + 70, cy = top - 170;
+      const a = (1 - e) ** 2, b = 2 * (1 - e) * e, cc = e * e;
+      const lift = 34 * (1 - Math.exp(-s * 9)) * Math.exp(-s * 1.2);   // spinta iniziale verso l'alto
+      p.x = a * H2 + b * cx + cc * xb; p.y = a * top + b * cy + cc * yb - lift; p.gy = top;
+      p.air = 1; p.spread = 1; p.flap = s < 1.1 || s > 1.55 ? 1 : .15; p.tuck = sm(s / .15); p.lean = 10 - 16 * Math.exp(-s * 5); p.legA = p.legB = 30 * sm(s / .2); }
   }
   return p;
 }
 
-let flapPh = 0, prev = null, lastT = 0, landed = { a: 0, b: 0, c: 0 }, grabbed = false;
+let flapPh = 0, grabbed = false, pv = null, wasAir = 0;
 window.renderAt = (t) => {
-  const dt = Math.max(1 / 240, t - lastT); lastT = t;
+  const dt = curDt = Math.max(1 / 240, t - lastT); lastT = t;
   // --- gemma: esce dal valore, rimbalza sul bordo della scheda, poi la prende la gazza ---
   if (t >= T.pop && !gemS.held) {
     gemS.on = 1; gemS.vy += 900 * dt; gemS.x += gemS.vx * dt; gemS.y += gemS.vy * dt;
@@ -89,35 +109,46 @@ window.renderAt = (t) => {
   }
   // --- gazza ---
   const p = birdPose(t);
-  if (!landed.a && t >= T.glideB) { landed.a = 1; kick('sy', -2.2); kick('tail', 160); kick('lean', 40); }
-  if (!landed.b && t >= T.hop1 + .5) { landed.b = 1; kick('sy', -1.4); kick('tail', 110); }
-  if (!landed.c && t >= T.hop2 + .48) { landed.c = 1; kick('sy', -1.2); kick('tail', 100); }
-  const sy = follow('sy', 1 - .14 * p.crouch + Math.sin(t * 2.4) * .012, dt, 120, .45);
-  const lean = follow('lean', p.lean, dt, 70, .6);
-  const head = follow('head', p.head, dt, 120, .6), headX = follow('headX', p.headX, dt, 160, .8);
-  const tail = follow('tail', (p.air ? -6 : 0) + p.tailBob - .3 * (lean - p.lean) + 2 * Math.sin(t * 1.3), dt, 40, .3);
-  const spread = follow('spread', p.spread, dt, 90, .9), flare = follow('flare', p.flare, dt, 90, .9), tuck = follow('tuck', p.tuck, dt, 80, .9);
-  const legA = follow('legA', p.legA, dt, 200, .7), legB = follow('legB', p.legB, dt, 200, .7);
-  flapPh += dt * 2 * Math.PI * 3.3 * (.35 + .65 * p.flap);
-  const beat = flapWave(flapPh), wave = p.flap * beat + (1 - p.flap) * .45;
+  // battito: discesa veloce e potente, risalita più lenta; il corpo sale a ogni colpo d'ala
+  flapPh += dt * 2 * Math.PI * 3.1 * (.3 + .7 * p.flap);
+  const beat = flapWave(flapPh);
+  const bob = p.air * p.flap * 3.2 * Math.cos(flapPh + .6);
+  const py = p.y + bob;
+  // inerzia: velocità e accelerazione del corpo spingono testa e coda in ritardo (sovrapposizione)
+  const v = pv ? { x: (p.x - pv.x) / dt, y: (py - pv.y) / dt } : { x: 0, y: 0 };
+  const dv = pv && p.vis ? { x: clamp(v.x - pv.vx, -260, 260), y: clamp(v.y - pv.vy, -320, 320) } : { x: 0, y: 0 };
+  if (wasAir > .5 && p.air < .5 && pv) kick('sy', -Math.min(2.4, Math.max(.6, pv.vy * .007)));   // schiacciata all'atterraggio
+  wasAir = p.air; pv = { x: p.x, y: py, vx: v.x, vy: v.y };
+  kick('hx', -dv.x / K * .1); kick('hy', -dv.y / K * .1); kick('tail', dv.y * .5 - dv.x * .12); kick('lean', -dv.x * .08);
+  const stretch = p.air * clamp(Math.abs(v.y) / 2400, 0, .14);
+  const sy = follow('sy', 1 - .15 * p.crouch + stretch + Math.sin(t * 2.2) * .012, dt, 110, .38);
+  const lean = follow('lean', p.lean, dt, 55, .5);
+  const head = follow('head', p.head, dt, 90, .45);
+  const hx = follow('hx', 0, dt, 100, .42), hy = follow('hy', 0, dt, 100, .42);
+  const tail = follow('tail', (p.air ? -4 : 0) - p.tailUp + p.tailBob - .35 * (lean - p.lean) + 2.5 * Math.sin(t * 1.3), dt, 32, .28);
+  const spread = follow('spread', p.spread, dt, 70, .8), flare = follow('flare', p.flare, dt, 70, .85), tuck = follow('tuck', p.tuck, dt, 60, .8);
+  const legA = follow('legA', p.legA, dt, 140, .55), legB = follow('legB', p.legB, dt, 120, .55);
+  const wave = p.flap * beat + (1 - p.flap) * .3;
   const fs = (1 - spread) * .12 + spread * (.15 + .85 * (wave * (1 - flare) + flare));
   const open = spread > .04;
   parts.wing.style.display = open ? 'none' : ''; parts.wingOpen.style.display = parts.wingFar.style.display = open ? '' : 'none';
-  if (open) { const rot = 6 * (1 - beat) - 10 * flare, sc = 1.3 * (.75 + .25 * spread);
-    parts.wingOpen.setAttribute('transform', `translate(106 86) rotate(${rot}) scale(${sc} ${1.3 * fs})`);
-    const fsf = (1 - spread) * .12 + spread * (.15 + .85 * ((flapWave(flapPh - .35) * p.flap + (1 - p.flap) * .45) * (1 - flare) + flare));
-    parts.wingFar.setAttribute('transform', `translate(114 80) rotate(${rot + 8}) scale(${sc * .9} ${1.17 * fsf})`); }
+  if (open) {   // in risalita la mano si piega all'indietro, in discesa si distende
+    const sweep = p.flap * 9 * (1 - beat) * .5, rot = 4 + sweep - 12 * flare, sc = .8 + .2 * spread;
+    parts.wingOpen.setAttribute('transform', `translate(106 86) rotate(${rot}) scale(${sc} ${fs})`);
+    const bf = flapWave(flapPh - .35), fsf = (1 - spread) * .12 + spread * (.15 + .85 * ((bf * p.flap + (1 - p.flap) * .3) * (1 - flare) + flare));
+    parts.wingFar.setAttribute('transform', `translate(114 80) rotate(${rot + 7}) scale(${sc * .9} ${fsf * .9})`); }
   el.style.opacity = p.vis;
-  el.style.transform = `translate(${p.x}px,${p.y}px) scale(${1 / Math.sqrt(sy)},${sy}) translate(${-FX}px,${-FY}px)`;
+  el.style.transform = `translate(${p.x}px,${py}px) scale(${1 / Math.sqrt(sy)},${sy}) translate(${-FX}px,${-FY}px)`;
   parts.upper.setAttribute('transform', `rotate(${lean} 100 126)`);
-  parts.head.setAttribute('transform', `translate(${headX} 0) rotate(${head - .55 * lean * (p.air ? .3 : 1) * (t > T.peck && t < T.peck + .75 ? 0 : 1)} 80 68)`);   // testa stabilizzata
+  const pecking = t > T.peck - .2 && t < T.peck + .9 ? 1 - bell(t, T.peck - .2, T.peck + .9) : 1;
+  parts.head.setAttribute('transform', `translate(${hx} ${hy}) rotate(${head - .55 * lean * (p.air ? .3 : 1) * pecking} 80 68)`);   // testa stabilizzata, ma libera durante la beccata
   parts.tail.setAttribute('transform', `rotate(${tail} 134 108)`);
   parts.legA.setAttribute('transform', `rotate(${legA} 96 126)`); parts.legB.setAttribute('transform', `rotate(${legB} 106 128)`);
   parts.legs.setAttribute('transform', `translate(0 ${-8 * tuck}) translate(100 126) scale(1 ${1 - .45 * tuck}) translate(-100 -126)`);
   const blink = bell(t, 4.5, 4.62) + bell(t, 7.6, 7.72);
   parts.eye.setAttribute('transform', `translate(0 53) scale(1 ${1 - .9 * blink}) translate(0 -53)`);
-  const hgt = Math.max(0, (p.gy ?? top) - p.y), so = p.vis * (1 - Math.min(.8, hgt / 120));
-  sh.style.transform = `translate(${p.x - 3}px,${top + 1}px) scale(${so},${so})`; sh.style.opacity = so;
+  const hgt = Math.max(0, (p.gy ?? top) - py), so = p.vis * (1 - Math.min(.8, hgt / 120));
+  sh.style.transform = `translate(${p.x - 3}px,${top + 1}px) scale(${so * (1.1 - .1 * sy)},${so})`; sh.style.opacity = so;
   // --- presa della gemma: segue la punta del becco ---
   if (t >= T.grab) { gemS.held = 1; const r = parts.tip.getBoundingClientRect(); gemS.x = r.left - 2; gemS.y = r.top + 2;
     if (!grabbed) { grabbed = true; for (let i = 0; i < 10; i++) spark(gemS.x, gemS.y, rnd(4, 9), rnd(-80, 80), rnd(-90, 30), rnd(.4, .8)); }
