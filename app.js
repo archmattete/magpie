@@ -1056,6 +1056,12 @@ function renderMenuHome() {
   $('#ms-notify').innerHTML = (u && perm === 'granted' ? `${on}On on this device` : perm === 'denied' ? `${off}Blocked in the browser` : `${off}Off on this device`) + ' · ' + sound;
   $('#ms-prices').textContent = `Daily update ${autoPricesOn() ? 'on' : 'off'} · card images · CardTrader`;
   $('#ms-pf').textContent = portfolios.map(p => p.name).join(' · ');
+  // Play: i giochi con i loro strumenti (per ora Magic → deck builder)
+  const dk = typeof Decks !== 'undefined' ? Decks.all() : [];
+  const lastDk = [...dk].sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))[0];
+  const dkTxt = dk.length ? `${dk.length} ${dk.length === 1 ? 'deck' : 'decks'}${lastDk ? ' · last: ' + lastDk.name : ''}` : 'no decks yet';
+  $('#ms-play').textContent = `Magic: The Gathering · ${dk.length ? dk.length + (dk.length === 1 ? ' deck' : ' decks') : 'deck builder'}`;
+  $('#ms-mtg').textContent = `Deck builder · ${dkTxt}`;
 }
 
 /* Gestione portfolio */
@@ -1756,6 +1762,7 @@ function bindEvents() {
 
   $('#btn-menu').addEventListener('click', () => { menuGo('home'); renderStats(); $('#dlg-menu').showModal(); renderSpace(); Backup.refresh(); });
   $('#dlg-menu').addEventListener('click', e => { const b = e.target.closest('[data-mgo]'); if (b) menuGo(b.dataset.mgo); });
+  $('#menu-mtg').addEventListener('click', () => { $('#dlg-menu').close(); Decks.open(); });
   $('#menu-pf').addEventListener('click', () => { renderPortfolioManager(); $('#dlg-pf').showModal(); });
   $('#dlg-pf').addEventListener('close', () => { if ($('#dlg-menu').open) renderMenuHome(); });
   caches.keys().then(k => { const v = k.map(n => n.match(/^magpie-v(\d+)$/)).find(Boolean); if (v) $('#menu-ver').textContent = `MAGPIE · version ${v[1]}`; }).catch(() => {});

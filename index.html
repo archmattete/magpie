@@ -218,6 +218,9 @@
       <section class="mpage" data-mpage="home">
         <button type="button" class="mh-sum" data-mgo="stats" id="mh-sum"></button>
         <div class="mgrp">
+          <button type="button" class="mrow" data-mgo="play"><span class="ic c-orange">🎲</span><span class="tx"><b>Play</b><small id="ms-play">Deck builder</small></span><span class="go">›</span></button>
+        </div>
+        <div class="mgrp">
           <button type="button" class="mrow" data-mgo="account"><span class="ic c-blue">☁️</span><span class="tx"><b>Account & backup</b><small id="ms-account"></small></span><span class="go">›</span></button>
           <button type="button" class="mrow" data-mgo="notify"><span class="ic c-yellow">🔔</span><span class="tx"><b>Notifications & sound</b><small id="ms-notify"></small></span><span class="go">›</span></button>
           <button type="button" class="mrow" data-mgo="prices"><span class="ic c-green">💶</span><span class="tx"><b>Prices & card data</b><small id="ms-prices"></small></span><span class="go">›</span></button>
@@ -236,6 +239,15 @@
         <button type="button" class="mback" data-mgo="home">‹ Menu</button>
         <h3 class="mtitle" id="stats-title">📊 Summary</h3>
         <div id="stats"></div>
+      </section>
+
+      <section class="mpage" data-mpage="play" hidden>
+        <button type="button" class="mback" data-mgo="home">‹ Menu</button>
+        <h3 class="mtitle">🎲 Play</h3>
+        <div class="mgrp">
+          <button type="button" class="mrow" id="menu-mtg"><span class="ic c-violet">🔮</span><span class="tx"><b>Magic: The Gathering</b><small id="ms-mtg">Deck builder</small></span><span class="go">›</span></button>
+        </div>
+        <p class="hint">Build decks with the cards you own: commanders and combos from EDHREC and Commander Spellbook.</p>
       </section>
 
       <section class="mpage" data-mpage="account" hidden>
