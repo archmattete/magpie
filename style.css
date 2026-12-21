@@ -1012,8 +1012,8 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .sync-err { color: #ff7a86; }
 
 /* 🐦 gazza in idle (magpie.js): sopra tutto ma non riceve mai i tocchi */
-.mp-bird { position: fixed; left: 0; top: 0; width: 152px; z-index: 90; pointer-events: none; transform-origin: 0 0; will-change: transform;
+.mp-bird { position: fixed; left: 0; top: 0; width: 103px; z-index: 90; pointer-events: none; transform-origin: 0 0; will-change: transform;
   filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)) drop-shadow(0 0 14px rgba(42,127,166,.16)); }
 .mp-bird svg { width: 100%; height: auto; display: block; overflow: visible; }
-.mp-shadow { position: fixed; left: 0; top: 0; width: 90px; height: 16px; margin: -8px 0 0 -45px; border-radius: 50%; z-index: 89; pointer-events: none;
+.mp-shadow { position: fixed; left: 0; top: 0; width: 60px; height: 11px; margin: -5.5px 0 0 -30px; border-radius: 50%; z-index: 89; pointer-events: none;
   background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent); }

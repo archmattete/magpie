@@ -4,10 +4,10 @@
 // tramite una molla smorzata, così tra un'azione e l'altra non ci sono scatti.
 // Si spegne nel Menu → Notifications ("Idle magpie") e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
-  const IDLE_MS = 30000, K = 0.74;                      // px per unità del disegno
+  const IDLE_MS = 30000, K = 0.5;                      // px per unità del disegno
   const VB = { x: 14, y: 30 }, FOOT = { x: 100, y: 149 };
   const FX = (FOOT.x - VB.x) * K, FY = (FOOT.y - VB.y) * K;
-  const WALK = 46;                                      // px al secondo, passo tranquillo
+  const WALK = 30;                                      // px al secondo, passo tranquillo
   let svgText = null, el, sh, parts, raf = 0, timer = 0, on = false, leaving = false;
   let S, Q, act, cur, now, last, flapPh = 0, nextBlink = 0, blinkAt = -9;
 
@@ -32,10 +32,12 @@ const Magpie = (() => {
     const W = innerWidth, H = innerHeight;
     const vis = e => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
     const fr = vis(document.querySelector('.fab'));
-    const ground = { y: H - 58, a: 70, b: Math.min(W - 110, (fr ? fr.left : W) - 110) };
-    const hr = vis(document.getElementById('hero'));
-    const perch = hr && hr.top > 70 && hr.top < H * .6 && hr.width > 200 ? { y: hr.top + 2, a: hr.left + 80, b: hr.right - 60 } : null;
-    return { W, H, fr, ground, perch };
+    const ground = { y: H - 34, a: 36, b: Math.min(W - 70, (fr ? fr.left : W) - 56) };
+    const perches = [];   // bordi su cui posarsi: la scheda del valore e la barra Collection/Wishlist, se si vedono
+    for (const e of [document.getElementById('hero'), document.getElementById('wishseg')]) {
+      const r = vis(e); if (r && r.top > 70 && r.top < H * .7 && r.width > 200) perches.push({ y: r.top + 1, a: r.left + 50, b: r.right - 40 });
+    }
+    return { W, H, fr, ground, perches, all: [ground, ...perches] };
   }
 
   // ---------- azioni: posa obiettivo al tempo locale t ----------
@@ -69,41 +71,57 @@ const Magpie = (() => {
     wag() { return { d: 1.3, pose(t, p) { p.tailBob = 11 * Math.sin(t * 2 * Math.PI * 1.6) * bell(t, 0, 1.3); } }; },
     rest(d) { return { d, pose() {} }; },
     // vola da una superficie all'altra: si accuccia, si alza con battiti lenti, plana e frena
-    hopFly(x1, y1) { const x0 = S.x, y0 = S.y, d = 1.7, up = Math.min(y0, y1) - 70; return { d, pose(t, p) {
-        const c = .25; if (t < c) { p.crouch = sm(t / c); p.lean = -6 * sm(t / c); return; }
-        const u = (t - c) / (d - c), e = inOut(u);
-        p.x = x0 + (x1 - x0) * e; const a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, cc = e * e; p.y = a * y0 + b * up + cc * y1; p.gy = y0 + (y1 - y0) * e;
+    hopFly(x1, y1, wander = 0) { const x0 = S.x, y0 = S.y, dist = Math.hypot(x1 - x0, y1 - y0);
+      const d = 1.5 + Math.min(1.4, dist / 420) + wander * 1.2;
+      const cx = wander ? rnd(60, innerWidth - 60) : (x0 + x1) / 2, cy = Math.min(y0, y1) - 60 - wander * rnd(60, 160);
+      return { d, pose(t, p) {
+        const c = .25; if (t < c) { p.crouch = sm(t / c); p.lean = -8 * sm(t / c); p.spread = sm((t - c * .5) / (c * .5)); p.flap = 1; return; }
+        const u = (t - c) / (d - c), e = inOut(u), a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, cc = e * e;
+        p.x = a * x0 + b * cx + cc * x1; p.y = a * y0 + b * cy + cc * y1; p.gy = y0 + (y1 - y0) * e;
+        const dx = 2 * (1 - e) * (cx - x0) + 2 * e * (x1 - cx); if (Math.abs(dx) > 20) p.dir = dx < 0 ? 1 : -1;   // guarda dove vola
         p.air = 1 - sm((u - .92) / .08); p.tuck = sm(u / .15) * (1 - sm((u - .78) / .17));
-        p.spread = 1 - sm((u - .93) / .07); p.flap = 1 - sm((u - .6) / .15); p.flare = bell(u, .68, 1.02);
+        p.spread = 1 - sm((u - .93) / .07); p.flap = 1 - .55 * bell(u, .3, .62) - sm((u - .66) / .12); p.flare = bell(u, .68, 1.02);
         p.lean = 6 * (1 - u) + 16 * p.flare; },
-      end() { S.x = x1; S.y = y1; } }; },
+      end() { S.x = x1; S.y = y1; S.dir = cur ? cur.dir : S.dir; } }; },
     // via! parte subito, si alza con battiti più rapidi e accelera fuori schermo
     flee(x1, y1) { const x0 = S.x, y0 = S.y, d = .9; return { d, pose(t, p) {
         const u = t / d, e = u * u * (1.6 - .6 * u); p.x = x0 + (x1 - x0) * e; p.y = y0 + (y1 - y0) * e; p.gy = y0;
         p.air = sm(u / .1); p.tuck = sm(u / .2); p.spread = sm(u / .12); p.flap = 1; p.fast = 1; p.lean = 10 * sm(u / .3); } }; },
   };
-  const surfaceOf = (P) => P.perch && Math.abs(S.y - P.perch.y) < 4 ? P.perch : P.ground;
+  const surfaceOf = (P) => P.all.find(q => Math.abs(S.y - q.y) < 4) || P.ground;
 
   // ---------- regia ----------
+  let mode = 'walk';
   function intro() {
-    const P = places(); Q = [];
-    S = { x: 0, y: P.ground.y, dir: 1 };
-    Q.push(() => A.glideIn(P.ground.b - 10, P.ground.y, true), () => A.rest(.4), () => A.look(), () => A.wag(), () => A.walk(P.ground.b - 110), () => A.rest(.7), () => A.peck(1), () => A.rest(.5));
-    if (P.perch) Q.push(() => A.hopFly(P.perch.a + 40, P.perch.y), () => A.rest(.6), () => A.walk(P.perch.a + 100), () => A.rest(.4), () => A.peck(2));
+    const P = places(), G = P.ground; Q = [];
+    if (mode === 'walk') {   // entra camminando da sinistra lungo il fondo
+      S = { x: -50, y: G.y, dir: -1 };
+      const x1 = G.a + (G.b - G.a) * .3, x2 = G.a + (G.b - G.a) * .75;
+      Q.push(() => A.walk(x1), () => A.rest(.6), () => A.peck(2), () => A.rest(.4), () => A.look(), () => A.walk(x2), () => A.rest(.5), () => A.wag(),
+        () => A.turn(), () => A.rest(.3), () => A.walk((x1 + x2) / 2), () => A.rest(.4), () => A.peck(1));
+    } else {                 // arriva in volo, svolazza e si posa in più punti
+      const first = P.perches[0] || G;
+      S = { x: 0, y: first.y, dir: 1 };
+      Q.push(() => A.glideIn(first.a + (first.b - first.a) * .6, first.y, true), () => A.rest(.5), () => A.peck(1), () => A.rest(.3));
+      const next = P.perches[1] || G;
+      Q.push(() => A.hopFly(next.a + (next.b - next.a) * .3, next.y, 1), () => A.rest(.5), () => A.look(), () => A.rest(.2),
+        () => A.hopFly(G.a + (G.b - G.a) * .5, G.y, 1), () => A.rest(.4), () => A.peck(2), () => A.wag());
+    }
   }
   function plan() {
-    const P = places(), s = surfaceOf(P), r = Math.random();
-    if (r < .2) return [() => A.peck(Math.random() < .5 ? 1 : 2), () => A.rest(rnd(.6, 1.2))];
-    if (r < .3) return [() => A.wag(), () => A.rest(rnd(.8, 1.6))];
-    if (r < .4) return [() => A.look(), () => A.rest(rnd(.5, 1.2))];
-    if (r < .7) {   // passeggiata verso un punto a caso della superficie, girandosi se serve
-      let x1 = rnd(s.a, s.b); if (Math.abs(x1 - S.x) < 40) x1 = clamp(S.x + (S.x > (s.a + s.b) / 2 ? -90 : 90), s.a, s.b);
+    const P = places(), s = surfaceOf(P), r = Math.random(), flyP = mode === 'fly' ? .45 : 0;
+    if (r < flyP) { const opts = P.all.filter(q => q !== s), o = opts.length ? opts[Math.floor(Math.random() * opts.length)] : s;
+      return [() => A.hopFly(rnd(o.a + 10, o.b - 10), o.y, Math.random() < .7 ? 1 : 0), () => A.rest(rnd(.4, .9))]; }
+    const q = Math.random();
+    if (q < .22) return [() => A.peck(Math.random() < .5 ? 1 : 2), () => A.rest(rnd(.6, 1.2))];
+    if (q < .32) return [() => A.wag(), () => A.rest(rnd(.8, 1.6))];
+    if (q < .42) return [() => A.look(), () => A.rest(rnd(.5, 1.2))];
+    if (q < .85) {   // passeggiata verso un punto a caso della superficie, girandosi se serve
+      let x1 = rnd(s.a, s.b); if (Math.abs(x1 - S.x) < 30) x1 = clamp(S.x + (S.x > (s.a + s.b) / 2 ? -70 : 70), s.a, s.b);
       const want = x1 < S.x ? 1 : -1;
       return [...(want !== S.dir ? [() => A.turn(), () => A.rest(.2)] : []), () => A.walk(x1), () => A.rest(rnd(.6, 1.4))];
     }
-    if (r < .8) { const o = s === P.ground ? P.perch : P.ground; if (o) { const x1 = rnd(o.a + 20, o.b - 20), want = x1 < S.x ? 1 : -1;
-      return [...(want !== S.dir ? [() => A.turn()] : []), () => A.hopFly(x1, o.y), () => A.rest(.8)]; } }
-    return [() => A.rest(rnd(1.5, 3))];
+    return [() => A.rest(rnd(1.2, 2.5))];
   }
 
   // ---------- disegno ----------
@@ -156,10 +174,11 @@ const Magpie = (() => {
     return enabled() && svgText && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')
       && !document.getElementById('splash') && !document.body.classList.contains('selecting');
   }
-  function show() {
+  function show(m) {
     if (on) return; if (!canShow()) return arm(5000);
+    mode = m || (Math.random() < .5 ? 'walk' : 'fly');
     on = true; leaving = false; act = null; last = 0; for (const k in springs) delete springs[k];
-    el = document.createElement('div'); el.className = 'mp-bird'; el.innerHTML = svgText; el.setAttribute('aria-hidden', 'true');
+    el = document.createElement('div'); el.className = 'mp-bird'; el.style.width = 206 * K + 'px'; el.innerHTML = svgText; el.setAttribute('aria-hidden', 'true');
     sh = document.createElement('div'); sh.className = 'mp-shadow';
     document.body.append(sh, el);
     const q = id => el.querySelector('#' + id);
@@ -173,7 +192,7 @@ const Magpie = (() => {
     Q = [() => A.flee(toLeft ? -170 : innerWidth + 170, Math.max(-140, S.y - 300))]; act = null;
   }
   function stop() { cancelAnimationFrame(raf); el?.remove(); sh?.remove(); el = sh = null; on = false; leaving = false; arm(); }
-  function arm(ms = IDLE_MS) { clearTimeout(timer); timer = setTimeout(show, ms); }
+  function arm(ms = IDLE_MS) { clearTimeout(timer); timer = setTimeout(() => show(), ms); }
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
     if (on) flee();
