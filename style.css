@@ -1019,4 +1019,21 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .mpx-shine { color: transparent !important; -webkit-background-clip: text; background-clip: text; background-size: 260% 100%;
   background-image: linear-gradient(100deg, #ffcf5a 0%, #fff6d0 30%, #ffffff 42%, #9ad7ff 50%, #ffffff 58%, #fff6d0 70%, #ffcf5a 100%); }
 .mpx-gift { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform-origin: 50% 100%; }
+.mpx-gift.tap { pointer-events: auto; cursor: pointer; }
+/* il nido della gazza (Menu → Play) */
+.nest-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.nest-bird { width: 74px; height: 82px; image-rendering: pixelated; flex: none; }
+.nest-sum { flex: 1; min-width: 0; } .nest-sum b { font-size: 1.02rem; } .nest-sum small { display: block; color: var(--muted); margin-top: 2px; }
+.nest-bar { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
+.nest-bar i { display: block; height: 100%; background: linear-gradient(90deg, #2a7fa6, #4caf7a); }
+.nest-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nest-cell { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 100px; }
+.nest-cell .slot { height: 48px; display: flex; align-items: center; justify-content: center; }
+.nest-cell canvas { image-rendering: pixelated; filter: drop-shadow(0 0 6px rgba(255,214,110,.45)); }
+.nest-cell.off canvas { filter: brightness(0) opacity(.35); }
+.nest-cell span { font-size: .72rem; text-align: center; line-height: 1.15; } .nest-cell.off span { color: var(--muted); }
+.nest-cell em { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: .7rem; font-weight: 700; color: #ffd77a; }
+.nest-cell.new { border-color: #ffd77a; box-shadow: 0 0 0 1px #ffd77a55, 0 0 18px #ffd77a33; }
+.nest-cell.new::after { content: 'NEW'; position: absolute; top: 6px; left: 8px; font-size: .6rem; font-weight: 800; color: #0b0b0e; background: #ffd77a; border-radius: 5px; padding: 1px 4px; }
+.nest-done { text-align: center; color: #ffd77a; font-weight: 700; margin: 0; }
 .mpx-carry { position: absolute; left: 0; top: 0; text-align: center; transform-origin: 50% 20%; }

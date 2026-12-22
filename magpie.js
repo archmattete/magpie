@@ -153,9 +153,9 @@ const Magpie = (() => {
     const GY = snap(innerHeight - 18), wide = innerWidth > 700;
     const S = []; let t = 0, x = -sc(40);
     const add = (d, pose, dir, dx = 0, hy = 0) => { S.push({ t, d, pose, x, dir, dx, hy }); t += d; x += dx; };
-    // passo furtivo: alza la zampa, si blocca a metà passo, la posa piano; poi una pausa
+    // passo furtivo: passi lunghi e lenti, senza fermarsi: alza la zampa, la allunga, la posa piano
     const sneak = (to) => { let i = 0; while (x < to) { const w = i++ % 2 ? 'walk2' : 'walk1';
-      add(.15, w, 1, sc(6)); add(.15, w, 1); add(.2, 'stand', 1, sc(5)); if (i % 6 === 0) { add(.45, 'stand', 1); add(2 * F, 'blink', 1); add(.35, 'stand', 1); } } };
+      add(.18, w, 1, sc(8)); add(.14, w, 1, sc(3)); add(.18, 'stand', 1, sc(5)); } };
     // fuga a saltelli rapidi, passa dietro il + ed esce dal bordo destro
     const dash = () => { while (x < innerWidth + sc(75)) { add(F, 'crouch', 1); add(2 * F, 'hop', 1, sc(40), sc(9)); } };
     sneak(Math.min(innerWidth * .3, sc(125)));              // entra piano piano da sinistra, come per non farsi vedere
@@ -206,7 +206,8 @@ const Magpie = (() => {
   function gift() {
     const fab = document.querySelector('.fab'), fr = fab && fab.getBoundingClientRect().width > 0 ? fab.getBoundingClientRect() : null;
     const GY = snap(innerHeight - 18);
-    const G = giftSprite(Object.keys(GIFTS)[Math.floor(rnd(0, Object.keys(GIFTS).length))]); wrap.appendChild(G.c);
+    const kind = Object.keys(GIFTS)[Math.floor(rnd(0, Object.keys(GIFTS).length))], G = giftSprite(kind); wrap.appendChild(G.c);
+    G.c.addEventListener('click', () => openNest());   // toccando il dono posato si apre il nido
     const gsh = document.createElement('div'); gsh.className = 'mpx-sh'; gsh.style.height = PX + 'px'; gsh.style.width = G.w - 2 * PX + 'px'; gsh.style.display = 'none'; wrap.appendChild(gsh);
     // atterra a terra a sinistra del +, salta sopra il tasto e ci posa il dono (senza il +: lo posa a terra)
     const SPOT = fr ? { x: snap(fr.left + sc(12)), y: snap(fr.top) } : { x: snap(innerWidth - sc(156)), y: GY };
@@ -257,7 +258,7 @@ const Magpie = (() => {
         const tip = TIP[b.pose] || TIP.stand, bx = cur.x + (cur.dir > 0 ? -1 : 1) * tip[0] * PX, by = cur.y + tip[1] * PX;
         G.c.style.display = ''; G.c.style.transform = `translate(${snap(bx - G.w / 2)}px,${snap(by - PX)}px)`;
         G.c.style.filter = glow(.3);
-        if (b.pose === 'peck' && t >= T.drop + .1) { dropped = true; dx0 = bx - G.w / 2; dy0 = by - PX + G.h; gx = snap(fr ? fr.left + fr.width / 2 - G.w / 2 : dx0); if (!s2) { s2 = true; sound('treasure'); } }
+        if (b.pose === 'peck' && t >= T.drop + .1) { dropped = true; dx0 = bx - G.w / 2; dy0 = by - PX + G.h; gx = snap(fr ? fr.left + fr.width / 2 - G.w / 2 : dx0); if (!s2) { s2 = true; sound('treasure'); } nestAdd(kind); G.c.classList.add('tap'); }
         return true;
       }
       const sinceDrop = t - T.drop - .1, k = clamp(sinceDrop / .22);                 // cade dal becco al centro del tasto e rimbalza
@@ -282,6 +283,43 @@ const Magpie = (() => {
       flee(t) { if (!dropped) goneAt = -1; else goneAt = Math.min(goneAt, t + 1.2); },   // ancora nel becco: se lo porta via
       after(t, dt) { return giftTick(t, dt, null); },
     };
+  }
+
+  // ---------- il nido: la collezione dei regali della gazza (Menu → Play → Magpie's nest) ----------
+  const NEST_KEY = 'magpie:nest';
+  const NAMES = { glass: 'Clear sea glass', green: 'Green sea glass', cobalt: 'Cobalt sea glass', shard: 'Glass shard', marble: 'Marble', cap: 'Crown cap',
+    coin: 'Coin', button: 'Button', key: 'Little key', foil: 'Foil ball', pearl: 'Pearl', ring: 'Ring' };
+  const nest = () => { try { return Object.assign({ c: {}, n: 0, last: null, seen: 0 }, JSON.parse(localStorage.getItem(NEST_KEY) || '{}')); } catch { return { c: {}, n: 0, last: null, seen: 0 }; } };
+  function nestAdd(k) { const N = nest(); N.c[k] = (N.c[k] || 0) + 1; N.n++; N.last = { k, at: Date.now() }; localStorage.setItem(NEST_KEY, JSON.stringify(N)); }
+  function nestSummary() { const N = nest(), got = Object.keys(GIFTS).filter(k => N.c[k]).length, tot = Object.keys(GIFTS).length;
+    return N.n ? `${got} of ${tot} treasures · ${N.n} ${N.n === 1 ? 'gift' : 'gifts'} so far` : 'No gifts yet · leave MAGPIE idle or tap the logo'; }
+  function paint(c, k, z) { const g = GIFTS[k], h = g.map.length, w = g.map[0].length; c.width = w; c.height = h; const x = c.getContext('2d');
+    g.map.forEach((row, j) => [...row].forEach((ch, i) => { if (g.pal[ch]) { x.fillStyle = g.pal[ch]; x.fillRect(i, j, 1, 1); } })); c.style.width = w * z + 'px'; c.style.height = h * z + 'px'; }
+  function when(t) { const d = new Date(t), today = new Date(); const days = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 864e5);
+    return days === 0 ? 'today' : days === 1 ? 'yesterday' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+  function renderNest() {
+    const box = document.getElementById('nest'); if (!box) return;
+    const N = nest(), keys = Object.keys(GIFTS), got = keys.filter(k => N.c[k]).length;
+    const fresh = N.last && N.last.at > (N.seen || 0) ? N.last.k : null;
+    box.innerHTML = `<div class="nest-head"><canvas class="nest-bird" width="${FW}" height="${FH}"></canvas><div class="nest-sum"><b>${got} of ${keys.length} treasures</b>
+      <small>${N.n ? `${N.n} ${N.n === 1 ? 'gift' : 'gifts'} so far · last: ${NAMES[N.last.k].toLowerCase()}, ${when(N.last.at)}` : 'No gifts yet'}</small>
+      <div class="nest-bar"><i style="width:${Math.round(got / keys.length * 100)}%"></i></div></div></div>
+      <div class="nest-grid">${keys.map(k => `<div class="nest-cell${N.c[k] ? '' : ' off'}${k === fresh ? ' new' : ''}"><div class="slot"><canvas data-k="${k}"></canvas></div>
+        <span>${N.c[k] ? NAMES[k] : '???'}</span>${N.c[k] > 1 ? `<em>×${N.c[k]}</em>` : ''}</div>`).join('')}</div>
+      ${got === keys.length ? '<p class="nest-done">✨ Nest complete! The magpie keeps bringing gifts.</p>' : ''}`;
+    box.querySelectorAll('canvas[data-k]').forEach(c => paint(c, c.dataset.k, 5));
+    const nb = box.querySelector('.nest-bird'), im = new Image();
+    im.onload = () => nb.getContext('2d').drawImage(im, POSES.indexOf('front') * FW, 0, FW, FH, 0, 0, FW, FH); im.src = 'magpie-sprites.png';
+    N.seen = Date.now(); localStorage.setItem(NEST_KEY, JSON.stringify(N));
+  }
+  function menuPage(page) {   // chiamata dal menu quando cambia pagina
+    const sm = document.getElementById('ms-nest'); if (sm) sm.textContent = nestSummary();
+    if (page === 'nest') renderNest();
+  }
+  function openNest() {
+    const d = document.getElementById('dlg-menu'); if (!d) return;
+    if (!d.open) document.getElementById('btn-menu')?.click();
+    if (typeof menuGo === 'function') menuGo('nest');
   }
 
   // ---------- fuga al primo tocco: decolla da dove si trova ----------
@@ -346,6 +384,6 @@ const Magpie = (() => {
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm();
   }
-  return { init, play, flee, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
+  return { init, play, flee, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
 })();
 Magpie.init();

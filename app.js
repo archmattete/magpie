@@ -1042,6 +1042,7 @@ function menuGo(page) {
   document.querySelectorAll('#dlg-menu .mpage').forEach(s => { s.hidden = s.dataset.mpage !== page; });
   $('#dlg-menu .dlg-body').scrollTop = 0;
   if (page === 'home') renderMenuHome();
+  if (typeof Magpie !== 'undefined') Magpie.menuPage(page);   // riga e pagina del nido della gazza
 }
 function renderMenuHome() {
   const on = '<span class="ok">●</span> ', off = '<span class="off">●</span> ';
