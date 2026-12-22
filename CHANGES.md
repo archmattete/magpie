@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-22 · Grafica, avvio e animazioni · v125 — gazza: sesta scena «bagnetto»: si posa in un punto a caso dello schermo e lì nasce una pozzanghera di cerchi concentrici che si allargano; sguazza tra gocce azzurre, esce, si scrolla le piume e vola via; spark() ora accetta colore e gravità (magpie.js, sw.js)
 - 2026-12-22 · Grafica, avvio e animazioni · v124 — gazza: quinta scena «specchio»: si posa davanti al logo, si gira di schiena a tre quarti (157°) e lo guarda muovendo la testa, sbatte due volte le ali, compare un «!» con il suono star, poi si gira e vola via; nuove pose bk146/bk157/bk169/bkflapA/bkflapB in magpie-sprites.png (22 pose), generate da tools/magpie-pixel/add-back.py (magpie.js, magpie-sprites.png, sw.js)
 - 2026-12-22 · Grafica, avvio e animazioni · v123 — gazza: quarta scena «pisolino» (più rara): si posa sul pulsante Collection, si accuccia e dorme con piccole «z» a pixel, poi si sveglia e vola via; se la tocchi mentre dorme si sveglia di soprassalto con un «!» e scappa; nuova posa «sleep» in magpie-sprites.png (17 pose); la piuma ora cade la prima volta dopo 90 s e poi a intervalli a caso (di solito 2-6 minuti, a volte fino a 15) (magpie.js, magpie-sprites.png, style.css, sw.js)
 - 2026-12-22 · MAGPIE · CLAUDE.md — mai send_message alla chat principale (rifiuta i messaggi delle altre chat): le richieste completate si chiudono con la sola riga in CHANGES.md
