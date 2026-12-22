@@ -409,12 +409,12 @@ const Magpie = (() => {
     const v0 = (H + size) / rnd(20, 24), x0 = mid + rnd(-.15, .15) * W;
     const X = t => x0 + A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(w * t + p), 0) - A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(p), 0) * Math.exp(-t / 3);
     let t = 0, y = -size, last = performance.now(), phi = rnd(0, 1), ang = 0, px = X(0), x = px, fr = 0;
-    // se provi a toccarla scivola via; al terzo tentativo la prendi ed esplode
+    // se provi a toccarla scivola via; al quarto tentativo la prendi ed esplode
     let ox = 0, ovx = 0, ovy = 0, extraSpin = 0, tries = 0, gone = false;
     f.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (gone) return;
-      if (++tries >= 3) { gone = true; burst(x, y + size / 2, Math.round(ang / 3) * 3, K, fr); f.remove(); return; }
+      if (++tries >= 4) { gone = true; burst(x, y + size / 2, Math.round(ang / 3) * 3, K, fr); f.remove(); return; }
       const away = x >= e.clientX ? 1 : -1, room = away > 0 ? W - size * .6 - x : x - size * .6;
       ovx = away * Math.min(room * 2.2, rnd(240, 320) * (K / 2)) + rnd(-20, 20);   // uno sbuffo d'aria la spinge via
       ovy = -rnd(70, 110);                                                         // e la solleva un poco
