@@ -388,15 +388,15 @@ const Magpie = (() => {
     const K = innerWidth > 900 ? 3 : 2, size = 25 * K;                 // 25×25 pixel d'arte (magpie-feather.png)
     const f = document.createElement('div'); f.className = 'mpx-feather'; f.setAttribute('aria-hidden', 'true');
     f.style.width = f.style.height = size + 'px'; f.style.transform = `translate(-999px,-999px)`; document.body.appendChild(f);
-    const H = innerHeight, x0 = innerWidth * (.2 + Math.random() * .6), A = Math.min(70, innerWidth * .1);
-    const P = rnd(2.4, 3.0), om = 2 * Math.PI / P, ph0 = rnd(0, 6.28);  // un'oscillazione ogni ~2,7 s
-    const dur = rnd(10, 12), v0 = (H + size) / (dur * .675), fadeY = H - size * 1.6;
+    const H = innerHeight, x0 = innerWidth * (.5 + rnd(-.06, .06)), A = Math.min(innerWidth * .36, 300);   // ondeggia ampia, quasi da bordo a bordo
+    const P = rnd(4.4, 5.0), om = 2 * Math.PI / P, ph0 = rnd(0, 6.28);  // moto calmo: un'oscillazione ogni ~4,7 s
+    const dur = rnd(14, 16), v0 = (H + size) / (dur * .675), fadeY = H - size * 1.6;
     let y = -size, last = performance.now(), t = 0, fade = 0;
     function tick(now) {
       const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
       const ph = ph0 + om * t, c = Math.cos(ph);
       y += v0 * (.35 + .65 * c * c) * dt;                                // scende piano agli estremi dell'oscillazione, più svelta nel mezzo
-      const x = x0 + A * Math.sin(ph), ang = Math.round(26 * c / 3) * 3;   // si inclina nel verso in cui scivola
+      const x = x0 + A * Math.sin(ph), ang = Math.round(22 * c / 3) * 3;   // si inclina nel verso in cui scivola
       if (y > fadeY) fade = Math.min(1, fade + dt / 1.2);
       f.style.opacity = Math.round((1 - fade) * 5) / 5;                     // svanisce a scatti, come i pixel
       f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${ang}deg)`;
