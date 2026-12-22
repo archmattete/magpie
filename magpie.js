@@ -2,7 +2,8 @@
 // · "ladra di cifre": una cifra del valore della collezione luccica, la gazza si posa sulla scheda, salta sul numero,
 //   stacca la cifra col becco e vola via; poi la cifra torna al suo posto;
 // · "passeggiata": cammina sul fondo dello schermo, becchetta, si gira verso di te inclinando la testa,
-//   poi passa dietro il + ed esce dal bordo destro (sugli schermi larghi copre la distanza a saltelli).
+//   poi passa dietro il + ed esce dal bordo destro (sugli schermi larghi copre la distanza a saltelli);
+// · "regalo": arriva con un oggetto luccicante nel becco, lo posa accanto al +, ti guarda e se ne va.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
 // al secondo e a scatti di un pixel d'arte, come uno sprite. Si spegne nel Menu → Notifications ("Idle magpie")
@@ -32,6 +33,7 @@ const Magpie = (() => {
     el = document.createElement('div'); el.className = 'mpx-bird';
     el.style.width = FW * PX + 'px'; el.style.height = FH * PX + 'px'; el.style.backgroundSize = `${FW * POSES.length * PX}px ${FH * PX}px`;
     sh = document.createElement('div'); sh.className = 'mpx-sh'; sh.style.height = 2 * PX + 'px';
+    el.style.display = sh.style.display = 'none';   // nascosta finché la scena non la disegna
     wrap.append(sh, el); document.body.appendChild(wrap); lastPose = '';
   }
   // dir: -1 guarda a sinistra (com'è disegnata), 1 a destra (specchiata), 0 di fronte; k: scala (0 = nascosta)
@@ -179,6 +181,98 @@ const Magpie = (() => {
     };
   }
 
+  // ---------- scena 3: il regalo ----------
+  // le gazze (come i corvi) a volte portano piccoli "doni": arriva in volo con un oggetto luccicante nel becco,
+  // lo posa accanto al +, lo sistema col becco, ti guarda e se ne va; il dono brilla ancora un po', poi svanisce in scintille
+  const GIFTS = {
+    coin: { pal: { K: '#7a4a10', Y: '#ffcf5a', O: '#d9902a', W: '#fff6d0' }, map: ['..KKK..', '.KYYYK.', 'KYWYYOK', 'KYYWYOK', 'KYYYYOK', '.KOOOK.', '..KKK..'] },
+    ring: { pal: { L: '#e6f6ff', B: '#5ab8ff', D: '#2a6fb0', Y: '#ffcf5a', O: '#c9832a' }, map: ['..LBB..', '..BBD..', '.YYDYY.', 'Y.....O', 'Y.....O', '.Y...O.', '..OOO..'] },
+    gem: { pal: { L: '#e9d8ff', W: '#ffffff', B: '#b07aff', D: '#6a3cc0' }, map: ['.LWLBB.', 'LWLBBBD', '.LBBBD.', '..BBD..', '...D...'] },
+  };
+  function giftSprite(kind) {
+    const g = GIFTS[kind], h = g.map.length, w = g.map[0].length, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    g.map.forEach((row, j) => [...row].forEach((ch, i) => { if (g.pal[ch]) { x.fillStyle = g.pal[ch]; x.fillRect(i, j, 1, 1); } }));
+    c.className = 'mpx-gift'; c.style.width = w * PX + 'px'; c.style.height = h * PX + 'px';
+    return { c, w: w * PX, h: h * PX };
+  }
+  function gift() {
+    const fab = document.querySelector('.fab'), fr = fab && fab.getBoundingClientRect().width > 0 ? fab.getBoundingClientRect() : null;
+    const GY = snap(innerHeight - 18);
+    const G = giftSprite(Object.keys(GIFTS)[Math.floor(rnd(0, 3))]); wrap.appendChild(G.c);
+    const gsh = document.createElement('div'); gsh.className = 'mpx-sh'; gsh.style.height = PX + 'px'; gsh.style.width = G.w - 2 * PX + 'px'; gsh.style.display = 'none'; wrap.appendChild(gsh);
+    const SPOT = { x: snap((fr ? fr.left : innerWidth - sc(60)) - sc(96)), y: GY }, H0 = { x: SPOT.x - sc(24), y: GY };   // atterra, poi un saltello verso il +
+    const FROM = { x: Math.max(-sc(50), H0.x - sc(520)), y: Math.max(sc(60), GY - sc(430)) };   // entra dal bordo sinistro, in alto
+    const TIP = { stand: [-12.33, -13.33], peck: [-13.67, .67], crouch: [-12.33, -12.33], blink: [-12.33, -13.33], tail: [-12.33, -13.33], hop: [-12.33, -13.33] };
+    const T = { inA: .5, land: 2.6, hop: 3.45, drop: 4.2, nudge: 5.35, back: 6.0, turn: 6.6, look: 7.0, away: 9.6, gone: 11.6, end: 12.6 };
+    let dropped = false, gx = 0, nudged = false, s1 = false, s2 = false, goneAt = T.gone, puffed = false;
+    const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .14) return null;
+      if (tb < t1 + c) return { pose: 'crouch', x: a.x, y: a.y, dir };
+      if (tb < t1 + c + dur) { const u = (tb - t1 - c) / dur; return { pose: 'hop', x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - hgt * 4 * u * (1 - u), dir, air: 1 }; }
+      return { pose: 'crouch', x: b.x, y: b.y, dir }; };
+    const BACK = { x: SPOT.x - sc(15), y: GY };
+    function bird(tb) {
+      if (tb < T.inA) return null;
+      if (tb < T.land) {   // arriva planando dall'alto a sinistra, con battiti lenti e una frenata
+        const u = (tb - T.inA) / (T.land - T.inA), e = 1 - (1 - u) ** 2, n = Math.round(tb * 15);
+        return { pose: u > .35 && u < .6 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, H0.x, e), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.6) - sc(18) * Math.sin(Math.PI * 2 * u) * (1 - u), dir: 1, air: 1 };
+      }
+      if (tb < T.land + .13) return { pose: 'crouch', ...H0, dir: 1 };
+      const h = hop(tb, T.hop, H0, SPOT, sc(12), .3, 1) || hop(tb, T.back, SPOT, BACK, sc(8), .24, 1) || hop(tb, T.turn, BACK, BACK, sc(8), .2, 1); if (h) return h;
+      if (tb < T.hop) return { pose: tb > 3.0 && tb < 3.13 ? 'blink' : 'stand', ...H0, dir: 1 };
+      if (tb < T.drop) return { pose: tb > 3.95 && tb < 4.08 ? 'tail' : 'stand', ...SPOT, dir: 1 };
+      if (tb < T.drop + .33) return { pose: 'peck', ...SPOT, dir: 1 };                      // posa il dono
+      if (tb < T.nudge) return { pose: tb > 4.75 && tb < 4.88 ? 'blink' : tb > 5.05 && tb < 5.18 ? 'tail' : 'stand', ...SPOT, dir: 1 };
+      if (tb < T.nudge + .2) return { pose: 'peck', ...SPOT, dir: 1 };                      // lo sistema col becco
+      if (tb < T.back) return { pose: 'stand', ...SPOT, dir: 1 };
+      if (tb < T.turn) return { pose: 'stand', ...BACK, dir: 1 };
+      if (tb < T.away) {   // ti guarda, inclina la testa come per dire "è per te"
+        const s = tb - T.look;
+        const pose = s < .35 ? 'front' : s < .95 ? 'ftiltR' : s < 1.1 ? 'front' : s < 1.6 ? 'ftiltL' : s < 1.73 ? 'fblink' : s < 2.0 ? 'front' : s < 2.2 ? 'ftiltR2' : 'front';
+        return { pose, ...BACK, dir: 0 };
+      }
+      if (tb < T.away + .13) return { pose: 'crouch', ...BACK, dir: -1 };
+      const u = (tb - T.away - .13) / 1.6, n = Math.round(tb * 15); if (u > 1) return null;   // vola via in alto a sinistra
+      return { pose: FLAP[n % 4], x: lerp(BACK.x, BACK.x - sc(380), u ** 1.25), y: GY - sc(420) * u ** 1.1 - sc(20) * Math.sin(Math.PI * u), dir: -1, air: 1 };
+    }
+    const glow = a => `drop-shadow(0 0 ${2 + 4 * a}px rgba(255,214,110,${.45 + .4 * a})) drop-shadow(0 0 ${8 + 8 * a}px rgba(154,215,255,${.2 + .3 * a}))`;
+    function giftTick(t, dt, b) {   // il dono: nel becco, poi a terra; luccica e alla fine svanisce in scintille
+      const step = Math.floor(t * 15) !== Math.floor((t - dt) * 15);
+      if (t >= goneAt) {
+        if (!puffed) { puffed = true; for (let i = 0; i < 14; i++) spark(gx + G.w / 2, GY - G.h / 2, rnd(.35, .8), rnd(-80, 80), rnd(-110, 20)); }
+        G.c.style.display = gsh.style.display = 'none'; return t < goneAt + .9;
+      }
+      if (!dropped) {
+        if (!b) { G.c.style.display = 'none'; return true; }
+        const tip = TIP[b.pose] || TIP.stand, bx = cur.x + (cur.dir > 0 ? -1 : 1) * tip[0] * PX, by = cur.y + tip[1] * PX;
+        G.c.style.display = ''; G.c.style.transform = `translate(${snap(bx - G.w / 2)}px,${snap(by - PX)}px)`;
+        G.c.style.filter = glow(.3);
+        if (b.pose === 'peck' && t >= T.drop + .1) { dropped = true; gx = snap(bx - G.w / 2); if (!s2) { s2 = true; sound('treasure'); } }
+        return true;
+      }
+      const sinceDrop = t - T.drop - .1, bounce = sinceDrop < .3 ? Math.abs(Math.sin(Math.PI * sinceDrop / .3)) * sc(6) * (1 - sinceDrop / .3) : 0;
+      if (!nudged && t >= T.nudge + .07) { nudged = true; gx += PX; for (let i = 0; i < 4; i++) spark(gx + G.w / 2, GY - G.h / 2, rnd(.2, .4), rnd(-50, 50), rnd(-60, -10)); }
+      const wob = nudged && t < T.nudge + .4 ? (Math.floor(t * 15) % 2 ? 6 : -6) : 0;
+      G.c.style.display = gsh.style.display = '';
+      G.c.style.transform = `translate(${gx}px,${snap(GY - G.h - bounce)}px) rotate(${wob}deg)`;
+      gsh.style.transform = `translate(${gx + PX}px,${GY - PX}px)`;
+      const a = .5 + .5 * Math.sin(t * 5); G.c.style.filter = glow(a);
+      if (step && rnd() < .35) spark(snap(gx + rnd(0, G.w)), snap(GY - rnd(0, G.h + sc(6))), rnd(.2, .45));
+      return true;
+    }
+    return {
+      z: 90,
+      render(t, tb, dt) {
+        if (!s1 && t > T.inA + .1) { s1 = true; sound('soft'); }
+        const b = bird(tb);
+        if (b) draw(b.pose, b.x, b.y, b.dir, b.air ? GY : null); else draw(null);
+        return giftTick(t, dt, b) || !!b;
+      },
+      flee(t) { if (!dropped) goneAt = -1; else goneAt = Math.min(goneAt, t + 1.2); },   // ancora nel becco: se lo porta via
+      after(t, dt) { return giftTick(t, dt, null); },
+    };
+  }
+
   // ---------- fuga al primo tocco: decolla da dove si trova ----------
   function fleeTick(tb) {
     if (leaving.t < 0) { draw(null); return false; }
@@ -193,7 +287,7 @@ const Magpie = (() => {
   function tick(now) {
     const t = (now - t0) / 1000, dt = Math.max(0, t - lastT); lastT = t;
     const tb = Math.floor(t * 15 + 1e-6) / 15;
-    const alive = leaving ? fleeTick(tb) : scene.render(t, tb, dt);
+    const alive = leaving ? (s => fleeTick(tb) || s)(scene.after ? scene.after(t, dt) : false) : scene.render(t, tb, dt);
     sparkTick(dt);
     if (!alive && !sparks.length) return stop();
     if (!alive) draw(null);
@@ -205,20 +299,20 @@ const Magpie = (() => {
   }
   function play(name) {
     if (on || !canShow()) return false;
-    const can = { steal: !!valueEl(), stroll: true };
+    const can = { steal: !!valueEl(), stroll: true, gift: true };
     if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
       const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
     PX = innerWidth > 900 ? 4 : 3;                     // un po' più grande sugli schermi larghi
     lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
-    const make = name === 'steal' ? steal : stroll;
+    const make = { steal, stroll, gift }[name];
     mount(90); scene = make(); wrap.style.zIndex = scene.z;
     t0 = performance.now(); raf = requestAnimationFrame(tick);
     return true;
   }
   function flee() {
     if (!on || leaving) return;
-    scene.flee?.();
     const t = (performance.now() - t0) / 1000, tb = Math.floor(t * 15) / 15;
+    scene.flee?.(t);
     const dir = cur.dir !== 0 ? cur.dir : (cur.x > innerWidth / 2 ? 1 : -1);
     leaving = { t: tb, x: cur.x, y: cur.y, gy: cur.gy, dir };
     if (el.style.display === 'none') leaving.t = -9;   // non si vede ancora: niente fuga da mostrare
