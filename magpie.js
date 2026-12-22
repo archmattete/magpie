@@ -1,8 +1,8 @@
 // 🐦 Gazza a pixel: dopo 30 s senza toccare lo schermo (o toccando il logo in alto a sinistra) parte una scenetta a caso:
 // · "ladra di cifre": una cifra del valore della collezione luccica, la gazza si posa sulla scheda, salta sul numero,
 //   stacca la cifra col becco e vola via; poi la cifra torna al suo posto;
-// · "passeggiata": cammina sul fondo dello schermo, becchetta, si gira verso di te inclinando la testa,
-//   poi passa dietro il + ed esce dal bordo destro (sugli schermi larghi copre la distanza a saltelli);
+// · "passeggiata": entra furtiva sul fondo dello schermo, a passi lenti, si gira verso di te inclinando la testa,
+//   poi scappa a saltelli rapidi dietro il + ed esce dal bordo destro;
 // · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
@@ -151,23 +151,21 @@ const Magpie = (() => {
   function stroll() {
     const fab = document.querySelector('.fab'), fr = fab && fab.getBoundingClientRect().width > 0 ? fab.getBoundingClientRect() : null;
     const GY = snap(innerHeight - 18), wide = innerWidth > 700;
-    const S = []; let t = 0, x = -sc(70);
+    const S = []; let t = 0, x = -sc(40);
     const add = (d, pose, dir, dx = 0, hy = 0) => { S.push({ t, d, pose, x, dir, dx, hy }); t += d; x += dx; };
-    const walk = (steps, dir) => { for (let i = 0; i < steps; i++) { add(2 * F, i % 2 ? 'walk2' : 'walk1', dir, sc(9) * dir); add(F, 'stand', dir, sc(4) * dir); } };
-    const hopRun = (to, dir) => { while ((to - x) * dir > sc(30)) { add(F, 'crouch', dir); add(3 * F, 'hop', dir, sc(45) * dir, sc(11)); } };   // le gazze corrono a saltelli
-    walk(wide ? 5 : 8, 1);                                  // entra da sinistra, a passetti
-    if (wide) { hopRun(innerWidth * .38, 1); add(.25, 'stand', 1); }
-    add(.2, 'stand', 1); add(3 * F, 'peck', 1); add(2 * F, 'stand', 1); add(3 * F, 'peck', 1); add(.25, 'stand', 1);   // becchetta per terra
-    walk(4, 1);
-    add(.3, 'stand', 1); add(2 * F, 'blink', 1); add(.25, 'stand', 1);
+    // passo furtivo: alza la zampa, si blocca a metà passo, la posa piano; poi una pausa
+    const sneak = (to) => { let i = 0; while (x < to) { const w = i++ % 2 ? 'walk2' : 'walk1';
+      add(.15, w, 1, sc(6)); add(.15, w, 1); add(.2, 'stand', 1, sc(5)); if (i % 6 === 0) { add(.45, 'stand', 1); add(2 * F, 'blink', 1); add(.35, 'stand', 1); } } };
+    // fuga a saltelli rapidi, passa dietro il + ed esce dal bordo destro
+    const dash = () => { while (x < innerWidth + sc(75)) { add(F, 'crouch', 1); add(2 * F, 'hop', 1, sc(40), sc(9)); } };
+    sneak(Math.min(innerWidth * .3, sc(125)));              // entra piano piano da sinistra, come per non farsi vedere
+    add(.35, 'stand', 1); add(2 * F, 'blink', 1); add(.3, 'stand', 1);
     add(2 * F, 'crouch', 1); add(3 * F, 'hop', 1, 0, sc(8));                  // saltello e si gira verso di te
     add(.45, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
-    add(.6, 'ftiltR', 0); add(.2, 'front', 0); add(.7, 'ftiltL', 0); add(.15, 'front', 0);   // inclina la testa di qua e di là
-    add(.2, 'ftiltR2', 0); add(2 * F, 'front', 0); add(.25, 'ftiltR2', 0); add(.35, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
-    add(3 * F, 'hop', 1, 0, sc(8)); add(2 * F, 'crouch', 1);                  // si rigira verso destra e prosegue
-    add(.2, 'tail', 1); add(.15, 'stand', 1); add(.2, 'tail', 1);
-    if (wide) { walk(3, 1); hopRun((fr ? fr.left : innerWidth) - sc(110), 1); add(.2, 'stand', 1); }
-    walk(Math.ceil((innerWidth + sc(75) - x) / sc(13)), 1);                   // passa dietro il + ed esce dal bordo destro
+    add(.6, 'ftiltR', 0); add(.2, 'front', 0); add(.7, 'ftiltL', 0); add(.15, 'front', 0);   // inclina la testa di qua e di là: scoperta!
+    add(.2, 'ftiltR2', 0); add(2 * F, 'front', 0); add(.25, 'ftiltR2', 0); add(.3, 'front', 0);
+    add(2 * F, 'hop', 1, 0, sc(8)); add(F, 'crouch', 1);                       // si rigira di scatto
+    dash();
     const END = t;
     return {
       z: fab ? Math.max(1, (+getComputedStyle(fab).zIndex || 6) - 1) : 5,      // sotto il +, così ci passa dietro
