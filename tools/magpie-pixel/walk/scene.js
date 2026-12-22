@@ -7,11 +7,14 @@ const st = document.createElement('style'); st.textContent = `
 .px-bird{position:fixed;left:0;top:0;z-index:90;pointer-events:none;image-rendering:pixelated;width:${37*PX}px;height:${41*PX}px;transform-origin:0 0}
 .px-sh{position:fixed;left:0;top:0;height:${PX*2}px;z-index:89;pointer-events:none;background:rgba(0,0,0,.5)}`;
 document.head.appendChild(st);
-const el = document.createElement('img'); el.className = 'px-bird'; document.body.appendChild(el);
-const sh = document.createElement('div'); sh.className = 'px-sh'; document.body.appendChild(sh);
-const GY = snap(innerHeight - 18);
+const wrap = document.createElement('div'); document.body.appendChild(wrap);
+const el = document.createElement('img'); el.className = 'px-bird'; wrap.appendChild(el);
+const sh = document.createElement('div'); sh.className = 'px-sh'; wrap.appendChild(sh);
+el.style.position = sh.style.position = 'absolute';
 const fab = [...document.querySelectorAll('button,a,div')].find(e => e.textContent.trim() === '+' && getComputedStyle(e).position === 'fixed');
-const FAB = fab.getBoundingClientRect();                 // il bordo inferiore dello schermo
+const FAB = fab.getBoundingClientRect();
+const GY = snap(FAB.bottom - 27);                 // poco sopra il fondo: la punta della coda passa coperta dal +
+wrap.style.cssText = `position:fixed;inset:0;z-index:${(+getComputedStyle(fab).zIndex || 6) - 1};pointer-events:none;clip-path:inset(0 ${innerWidth - (FAB.left + FAB.width / 2)}px 0 0)`;                 // il bordo inferiore dello schermo
 // copione a fotogrammi (15 al secondo): [inizio, posa, x, verso (1 = guarda a destra, -1 = a sinistra, 0 = di fronte), salto]
 const S = []; let t = 0, x = -70;
 let y = 0;
@@ -27,12 +30,8 @@ add(.6, 'ftiltR', 0); add(.2, 'front', 0); add(.7, 'ftiltL', 0); add(.15, 'front
 add(.2, 'ftiltR2', 0); add(2 * F, 'front', 0); add(.25, 'ftiltR2', 0); add(.35, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
 add(3 * F, 'hop', 1, 0, 8); add(2 * F, 'crouch', 1);                      // si rigira verso destra e prosegue
 add(.2, 'tail', 1); add(.15, 'stand', 1); add(.2, 'tail', 1);
-walk(Math.round((FAB.left - 52 - x) / 13), 1);
-add(.25, 'stand', 1); add(2 * F, 'blink', 1); add(.2, 'stand', 1);
-add(3 * F, 'crouch', 1);
-const jx = FAB.left + FAB.width / 2 - x, jy = FAB.top + FAB.height / 2 + 6 - GY;
-const JUMP = t; add(.47, 'hop', 1, jx, 34, jy, 1);                          // salta dentro il +, rimpicciolendo
-const IN = t; t += 1.1;
+walk(Math.ceil((FAB.left + FAB.width / 2 + 70 - x) / 13), 1);                              // continua a camminare e passa dietro il +
+const IN = 1e9; t += .4;
 const END = t + .3;
 let lastPose = '';
 window.renderAt = (tt) => {
