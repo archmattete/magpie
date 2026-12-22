@@ -397,22 +397,36 @@ const Magpie = (() => {
     const f = document.createElement('div'); f.className = 'mpx-feather'; f.setAttribute('aria-hidden', 'true');
     f.style.width = f.style.height = size + 'px'; f.style.transform = `translate(-999px,-999px)`; document.body.appendChild(f);
     featherPixels(() => {});
-    const H = innerHeight, Amax = Math.min(innerWidth * .36, 300), mid = innerWidth / 2;
-    const v0 = (H + size) / (rnd(14, 16) * .64);
-    // dondolio irregolare: ogni mezza oscillazione ha la sua ampiezza, durata e centro
-    let from = mid + rnd(-.3, .3) * Amax, dir = Math.random() < .5 ? -1 : 1, to = 0, segT = 0, segD = 1;
-    const nextSeg = () => { const c = mid + rnd(-.18, .18) * Amax; to = c + dir * Amax * rnd(.45, 1); dir = -dir; segD = rnd(1.8, 2.9) * (Math.abs(to - from) / Amax * .45 + .55); segT = 0; };
+    const H = innerHeight, W = innerWidth, Amax = Math.min(W * .36, 300), mid = W / 2;
+    const v0 = (H + size) / (rnd(14, 17) * .5);
+    // il moto è una sequenza di tratti a caso: arcate lunghe, piccoli dondolii rapidi (come presa da una corrente) e folate di lato
+    let x = mid + rnd(-.25, .25) * Amax, y = -size, last = performance.now(), ang = 0, px0 = x;
+    let seg = null, prevKind = '', dir = Math.random() < .5 ? -1 : 1;
+    const towardCenter = () => (x < mid - Amax * .5 ? 1 : x > mid + Amax * .5 ? -1 : 0);
+    function nextSeg() {
+      const r = Math.random(), kind = prevKind !== 'arc' && r < .5 ? 'arc' : r < .3 ? 'arc' : r < .72 ? 'flutter' : 'gust';
+      prevKind = kind; const x0 = x, tc = towardCenter();
+      if (kind === 'arc') { dir = tc || -dir; const c = mid + rnd(-.2, .2) * Amax, to = Math.max(size, Math.min(W - size, c + dir * Amax * rnd(.5, 1)));
+        seg = { kind, x0, to, d: rnd(2.2, 3.3) * (Math.abs(to - x0) / Amax * .4 + .6), t: 0 }; }
+      else if (kind === 'flutter') { const n = Math.floor(rnd(2, 5)), p = rnd(.55, .9);
+        seg = { kind, x0, n, p, a: rnd(8, 20) * K / 2, drift: (tc || (Math.random() < .5 ? -1 : 1)) * rnd(8, 30), d: n * p, t: 0 }; }
+      else { const g = tc || (Math.random() < .5 ? -1 : 1);
+        seg = { kind, x0, to: Math.max(size, Math.min(W - size, x0 + g * rnd(60, 150))), d: rnd(1.1, 1.7), t: 0 }; }
+    }
     nextSeg();
-    let y = -size, last = performance.now(), x = from, ang = 0;
     function tick(now) {
-      const dt = Math.min(.05, (now - last) / 1000); last = now; segT += dt;
-      if (segT >= segD) { from = to; nextSeg(); }
-      const u = segT / segD, e = (1 - Math.cos(Math.PI * u)) / 2, sp = Math.sin(Math.PI * u);
-      x = from + (to - from) * e;
-      y += v0 * (.3 + .7 * sp * sp) * dt;                                  // scende piano agli estremi, più svelta nel mezzo
-      ang = Math.round(Math.max(-24, Math.min(24, (to - from) / Amax * 24 * sp)) / 3) * 3;   // si inclina nel verso in cui scivola
-      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${ang}deg)`;
-      if (y + size * .85 >= H) { burst(x, y + size / 2, ang, K); f.remove(); return; }   // tocca il fondo: esplode in pixel
+      const dt = Math.min(.05, (now - last) / 1000); last = now; seg.t += dt;
+      if (seg.t >= seg.d) nextSeg();
+      const u = Math.min(1, seg.t / seg.d); let fall, wob = 0;
+      if (seg.kind === 'arc') { const e = (1 - Math.cos(Math.PI * u)) / 2, sp = Math.sin(Math.PI * u); x = seg.x0 + (seg.to - seg.x0) * e; fall = .3 + .7 * sp * sp; }
+      else if (seg.kind === 'flutter') { const w = 2 * Math.PI * seg.t / seg.p; x = seg.x0 + seg.drift * seg.t + seg.a * Math.sin(w); fall = .5 + .15 * Math.cos(2 * w); wob = 10 * Math.cos(w); }
+      else { const e = 1 - (1 - u) ** 3; x = seg.x0 + (seg.to - seg.x0) * e; fall = u < .35 ? -.15 : .2 + .5 * u; wob = 6 * Math.sin(u * 14); }   // folata: si solleva un attimo e scivola di lato
+      y += v0 * fall * dt;
+      const vx = (x - px0) / Math.max(dt, 1e-3); px0 = x;
+      const target = Math.max(-28, Math.min(28, vx * .22)) + wob;
+      ang += (target - ang) * Math.min(1, dt * 7);                           // l'inclinazione segue il moto, con un po' di ritardo
+      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${Math.round(ang / 3) * 3}deg)`;
+      if (y + size * .85 >= H) { burst(x, y + size / 2, Math.round(ang / 3) * 3, K); f.remove(); return; }   // tocca il fondo: esplode in pixel
       if (!document.body.contains(f)) { featherOn = false; return; }
       requestAnimationFrame(tick);
     }
