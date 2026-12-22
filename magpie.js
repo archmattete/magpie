@@ -156,15 +156,16 @@ const Magpie = (() => {
     // passo furtivo: passi lunghi e lenti, senza fermarsi: alza la zampa, la allunga, la posa piano
     const sneak = (to) => { let i = 0; while (x < to) { const w = i++ % 2 ? 'walk2' : 'walk1';
       add(.18, w, 1, sc(8)); add(.14, w, 1, sc(3)); add(.18, 'stand', 1, sc(5)); } };
-    // fuga a saltelli rapidi, passa dietro il + ed esce dal bordo destro
-    const dash = () => { while (x < innerWidth + sc(75)) { add(F, 'crouch', 1); add(2 * F, 'hop', 1, sc(40), sc(9)); } };
-    sneak(Math.min(innerWidth * .3, sc(125)));              // entra piano piano da sinistra, come per non farsi vedere
+    // fuga: tre balzi, passa dietro il + ed esce dal bordo destro
+    const dash = () => { const d = (innerWidth + sc(80) - x) / 3;
+      for (let i = 0; i < 3; i++) { add(i ? F : 2 * F, 'crouch', 1); add(6 * F, 'hop', 1, d, Math.min(d * .3, sc(45))); } };
+    sneak(innerWidth * .5);                                  // entra piano piano da sinistra fino a metà schermo, come per non farsi vedere
     add(.35, 'stand', 1); add(2 * F, 'blink', 1); add(.3, 'stand', 1);
     add(2 * F, 'crouch', 1); add(3 * F, 'hop', 1, 0, sc(8));                  // saltello e si gira verso di te
     add(.45, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
     add(.6, 'ftiltR', 0); add(.2, 'front', 0); add(.7, 'ftiltL', 0); add(.15, 'front', 0);   // inclina la testa di qua e di là: scoperta!
     add(.2, 'ftiltR2', 0); add(2 * F, 'front', 0); add(.25, 'ftiltR2', 0); add(.3, 'front', 0);
-    add(2 * F, 'hop', 1, 0, sc(8)); add(F, 'crouch', 1);                       // si rigira di scatto
+    add(2 * F, 'hop', 1, 0, sc(8));                                           // si rigira di scatto
     dash();
     const END = t;
     return {
