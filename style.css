@@ -1019,6 +1019,7 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .mpx-bird { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: url(magpie-sprites.png) no-repeat; image-rendering: pixelated; will-change: transform; }
 .mpx-sh { position: absolute; left: 0; top: 0; background: rgba(0,0,0,.45); }
 .mpx-sp { position: absolute; left: 0; top: 0; }
+.mpx-z { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
 .mpx-shine { color: transparent !important; -webkit-background-clip: text; background-clip: text; background-size: 260% 100%;
   background-image: linear-gradient(100deg, #ffcf5a 0%, #fff6d0 30%, #ffffff 42%, #9ad7ff 50%, #ffffff 58%, #fff6d0 70%, #ffcf5a 100%); }
 .mpx-gift { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform-origin: 50% 100%; }

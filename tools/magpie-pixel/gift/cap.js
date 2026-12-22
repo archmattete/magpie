@@ -19,7 +19,7 @@ const N=Math.round(DUR*30);
 const TAPS=(process.env.TAPS||'').split(',').filter(Boolean).map(Number);
 for(let i=0;i<N;i++){
   if(TAPS.some(t=>Math.round(t*30)===i)){
-    const r=await p.evaluate(()=>{const e=document.querySelector('.mpx-feather');if(!e)return null;const b=e.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2};});
+    const r=await p.evaluate(()=>{const e=document.querySelector('.mpx-feather');if(!e)return{x:206,y:640};const b=e.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2};});
     if(r){ // il dito "manca" di poco la piuma, come un tocco vero; un cerchio mostra dove si tocca
       await p.evaluate(({x,y})=>{const d=document.createElement('div');d.style.cssText=`position:fixed;left:${x-22}px;top:${y-22}px;width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.8);background:rgba(255,255,255,.15);z-index:9999;pointer-events:none`;document.body.appendChild(d);let k=0;const q=()=>{k++;d.style.opacity=1-k/10;if(k<10)requestAnimationFrame(q);else d.remove();};requestAnimationFrame(q);},{x:r.x-6,y:r.y+4});
       await p.mouse.click(r.x-6,r.y+4);
