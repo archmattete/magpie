@@ -5,7 +5,7 @@
 //   poi scappa a saltelli rapidi dietro il + ed esce dal bordo destro;
 // · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va;
 // · "specchio": si posa davanti al logo, si gira di schiena a tre quarti e lo guarda muovendo la testa; poi sbatte le ali, un "!" e vola via;
-// · "bagnetto": il pulsante colorato (Collection) fa da pozzanghera: ci salta dentro, sguazza tra spruzzi del suo colore, esce e si scrolla le piume;
+// · "bagnetto": si posa in un punto a caso e lì nasce una pozzanghera di cerchi concentrici; sguazza tra gli spruzzi, esce e si scrolla le piume;
 // · "pisolino" (più rara): si posa sul pulsante Collection, si accuccia e si addormenta con piccole "z"; se la tocchi si sveglia di soprassalto.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
@@ -314,32 +314,26 @@ const Magpie = (() => {
   }
 
   // ---------- scena 6: il bagnetto ----------
-  // il pulsante colorato (Collection o Wishlist, quello attivo) fa da pozzanghera: la gazza si posa sul bordo, ci salta dentro
-  // e ci sguazza mezza immersa, tra cerchi sull'acqua e spruzzi del colore del pulsante; poi esce, si gira verso di te,
-  // si scrolla tutte le piume e vola via
-  function bathSpot() {
-    const b = document.querySelector('#wishseg .on'); if (!b) return null;
-    const r = b.getBoundingClientRect(); return r.width > 80 && r.top > 80 && r.bottom < innerHeight - 80 ? b : null;
-  }
+  // si posa in un punto a caso dello schermo e lì nasce una pozzanghera, fatta solo di cerchi concentrici che si allargano
+  // propagandosi; ci sguazza tra gli spruzzi, poi salta fuori, si gira verso di te, si scrolla tutte le piume e vola via
+  function bathSpot() { return innerWidth > 280 && innerHeight > 400; }
   function bath() {
-    const btn = bathSpot(), r = btn.getBoundingClientRect(), GY = snap(r.top + 1);
-    const cols = (getComputedStyle(btn).backgroundImage.match(/rgba?\([^)]+\)/g) || ['#2676a0', '#4f9a60']);
-    const water = [...cols, '#e8f6ff'];                                           // gocce: i colori del pulsante e qualche riflesso chiaro
-    const WY = GY + sc(16), CLIP = GY + PX;                                       // in acqua: piedi più giù, il corpo sotto il bordo non si vede
-    const SPOT = { x: snap(r.left + r.width * .62), y: WY }, A = { x: snap(r.left + r.width * .3), y: GY }, B = { x: snap(Math.min(innerWidth - sc(30), r.right + sc(4))), y: GY };
-    const FROM = { x: -sc(60), y: GY - sc(260) };
-    const T = { land: 2.0, look: 2.6, inP: 2.75, bath: 3.2, out: 5.9, front: 6.4, shake: 6.7, calm: 7.9, up: 8.7, gone: 10.4 };
+    const GY = snap(innerHeight * rnd(.38, .78)), water = ['#9ad7ff', '#e8f6ff', '#5aa7e0'];
+    const SPOT = { x: snap(innerWidth * rnd(.25, .7)), y: GY }, WY = GY, CLIP = 1e9;
+    const side = SPOT.x > innerWidth * .55 ? -1 : 1, B = { x: snap(SPOT.x + side * sc(58)), y: GY }, A = SPOT, left = Math.random() < .5;   // esce verso il lato con più spazio
+    const FROM = { x: left ? -sc(60) : innerWidth + sc(60), y: GY - sc(260) };
+    const T = { land: 2.0, inP: 2.0, bath: 2.5, out: 6.0, front: 6.5, shake: 6.8, calm: 8.0, up: 8.8, gone: 10.5 };
     const drops = (x, y, n, sx = 1, up = 1) => { for (let i = 0; i < n; i++) spark(x + rnd(-sc(10), sc(10)), y, rnd(.35, .7), rnd(-90, 90) * sx, -rnd(60, 170) * up, water[Math.floor(rnd(0, water.length))], 520); };
     const rings = [];
     const ring = x => { const c = document.createElement('canvas'); c.className = 'mpx-z'; wrap.prepend(c); rings.push({ c, x, age: 0 }); };
     function ringTick(dt) {   // cerchi sull'acqua: ellissi a pixel che si allargano e svaniscono, dentro il pulsante
       for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.age += dt;
-        if (q.age > .9) { q.c.remove(); rings.splice(i, 1); continue; }
-        const w = Math.round(6 + q.age * 22), h = Math.max(2, Math.round(w / 5)); q.c.width = w; q.c.height = h;
-        const g = q.c.getContext('2d'); g.fillStyle = 'rgba(232,246,255,.85)';
+        if (q.age > 1.4) { q.c.remove(); rings.splice(i, 1); continue; }
+        const w = Math.round(8 + q.age * 64), h = Math.max(3, Math.round(w / 4)); q.c.width = w; q.c.height = h;   // si allarga propagandosi
+        const g = q.c.getContext('2d'); g.fillStyle = 'rgba(154,215,255,.9)';
         for (let a = 0; a < 64; a++) { const t = a / 64 * 2 * Math.PI; g.fillRect(Math.round((w - 1) / 2 + (w - 1) / 2 * Math.cos(t)), Math.round((h - 1) / 2 + (h - 1) / 2 * Math.sin(t)), 1, 1); }
-        q.c.style.width = w * PX + 'px'; q.c.style.height = h * PX + 'px'; q.c.style.opacity = Math.ceil((1 - q.age / .9) * 3) / 3;
-        q.c.style.transform = `translate(${snap(q.x - w * PX / 2)}px,${snap(GY + sc(10) - h * PX / 2)}px)`; }
+        q.c.style.width = w * PX + 'px'; q.c.style.height = h * PX + 'px'; q.c.style.opacity = Math.ceil((1 - q.age / 1.4) * 4) / 4;
+        q.c.style.transform = `translate(${snap(q.x - w * PX / 2)}px,${snap(GY - PX - h * PX / 2)}px)`; }
     }
     let done = {}, lastRing = 0; const once = (k, f) => { if (!done[k]) { done[k] = 1; f(); } };
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
@@ -350,18 +344,17 @@ const Magpie = (() => {
       if (tb < .3) return null;
       if (tb < T.land) {   // arriva planando da sinistra
         const u = (tb - .3) / (T.land - .3), n = Math.round(tb * 15);
-        return { pose: u > .45 && u < .7 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, A.x, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.5) - sc(14) * Math.sin(Math.PI * 2 * u) * (1 - u), dir: 1 };
+        return { pose: u > .45 && u < .7 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, A.x, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.5) - sc(14) * Math.sin(Math.PI * 2 * u) * (1 - u), dir: left ? 1 : -1 };
       }
-      if (tb < T.land + .13) return { pose: 'crouch', ...A, dir: 1 };
-      const h = hop(tb, T.inP, A, SPOT, sc(18), .3, 1) || hop(tb, T.out, SPOT, B, sc(22), .32, 1); if (h) return h;
-      if (tb < T.inP) return { pose: tb > 2.3 && tb < 2.43 ? 'blink' : 'stand', ...A, dir: 1 };   // guarda l'acqua
+      const h = hop(tb, T.out, SPOT, B, sc(22), .32, side); if (h) return h;
+      if (tb < T.bath) return { pose: 'crouch', ...SPOT, dir: left ? 1 : -1 };                        // si posa: nasce la pozzanghera
       if (tb < T.out) {   // sguazza: si immerge, sbatte le ali, si gira; spruzzi e cerchi a ogni tuffo
         const s = tb - T.bath, n = Math.floor(s * 7.5);
         const seq = ['crouch', 'peck', 'crouch', 'up', 'mid', 'down', 'crouch', 'tail'], pose = s < 0 ? 'crouch' : seq[n % seq.length];
-        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => { drops(SPOT.x, GY, 5); ring(SPOT.x + rnd(-sc(10), sc(10))); });
+        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => drops(SPOT.x, GY - sc(4), 5));
         return { pose, x: SPOT.x, y: WY + (pose === 'crouch' ? PX : 0), dir: Math.floor(s / 1.2) % 2 ? -1 : 1, wet: true };
       }
-      if (tb < T.front) return { pose: tb - T.out < .6 && Math.floor(tb * 15) % 3 === 0 ? 'tail' : 'stand', ...B, dir: 1 };
+      if (tb < T.front) return { pose: tb - T.out < .6 && Math.floor(tb * 15) % 3 === 0 ? 'tail' : 'stand', ...B, dir: side };
       if (tb < T.shake) return { pose: 'front', ...B, dir: 0 };
       if (tb < T.calm) {   // si scrolla tutta: gonfia le piume e scuote la testa di qua e di là
         const s = tb - T.shake, n = Math.floor(s * 15), wob = Math.floor(n / 2) % 2;
@@ -377,7 +370,8 @@ const Magpie = (() => {
     return {
       z: 90,
       render(tt, tb, dt) {
-        if (tb >= T.inP + .4) once('splash', () => { drops(SPOT.x, GY, 10); ring(SPOT.x); });
+        if (tb >= T.land) once('splash', () => { drops(SPOT.x, GY - sc(4), 10); ring(SPOT.x); });
+        if (tb >= T.land && tb < T.out && tt - lastRing > .45) { lastRing = tt; ring(SPOT.x + rnd(-sc(4), sc(4))); }   // la pozzanghera: cerchi concentrici continui
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.wet ? GY : GY, b.k || 1); else draw(null);
         // mezza immersa: nasconde la parte della gazza sotto il bordo del pulsante
