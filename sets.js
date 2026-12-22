@@ -387,7 +387,7 @@ const SetsView = (() => {
     const now = Date.now();
     return { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: c.name, quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
       portfolio: newPf(), condition: '',
-      fields: { game: gameLabel(s.g), product: 'Single card', set: s.ja ? `${s.id}: ${s.rawName}` : s.name, number: c.cn, language: s.ja ? 'JP' : 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
+      fields: { game: gameLabel(s.g), product: 'Single card', set: s.ja ? `${s.id}: ${s.rawName}` : s.name, number: c.cn, language: s.ja ? 'JP' : 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '', ...(s.ja && jpAllHolo(s.id) ? { finish: 'Foil / Holo' } : {}) },
       imageUrl: c.imgUrl, imageExact: true, value: c.cur === '€' && c.price != null ? c.price : null,
       ...(s.g === 'magic' ? { sref: { set: s.key, cn: c.cn, id: c.k } } : {}),
       ...(s.g === 'pokemon' ? { pref: { set: s.id, n: c.cn, ...(s.ja ? { lang: 'ja' } : {}) } } : {}) };
@@ -483,7 +483,8 @@ const SetsView = (() => {
         const now = Date.now(), put = new Map(), fresh = new Map();
         let added = 0, converted = 0, kept = 0;
         const foilish = f => /foil|holo|reverse/i.test(f || '') ? (/reverse/i.test(f) ? 'R' : 'F') : 'N';
-        for (const { card, lang, fp, finish } of list) {
+        for (const { card, lang, fp, finish: fin0 } of list) {
+          const finish = s.ja && jpAllHolo(s.id) ? 'Foil / Holo' : fin0;   // set giapponesi solo olografici (M6a)
           const fk = foilish(finish), key = card.k + ':' + fk;
           if (fresh.has(key)) { const it = fresh.get(key); it.quantity = (Number(it.quantity) || 1) + 1; continue; }   // stessa carta due volte nella pagina
           const own = (ownedIn(s, grp(), card) || []).find(i => foilish(i.fields?.finish) === fk);

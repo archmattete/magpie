@@ -552,6 +552,12 @@ async function priceMany(list) {
    percentuale del valore della carta. Un valore messo a mano segue sempre la variazione in percentuale. */
 const HIST_URL = 'https://raw.githubusercontent.com/archmattete/magpie/hist-data/';
 const isFoilItem = i => /foil|holo|reverse/i.test(i.fields?.finish || '');
+// Set giapponesi stampati solo in versione olografica: TCGplayer li vende solo "Holofoil",
+// mentre TCGdex segna molte carte come "normal" (es. M6a 30th Celebration: 101 su 176)
+const JP_ALL_HOLO = new Set(['m6a']);
+const jpAllHolo = setId => JP_ALL_HOLO.has(String(setId || '').toLowerCase());
+const jpAllHoloItem = i => i?.type === 'carte' && colorKey(i) === 'pokemon' &&
+  (i.pref?.lang === 'ja' ? jpAllHolo(i.pref.set) : [...JP_ALL_HOLO].some(id => new RegExp(`^${id}:`, 'i').test(i.fields?.set || '')));
 const histNum = s => (/^\d+$/.test(String(s)) ? String(Number(s)) : String(s || '').toUpperCase());
 const histNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function histRef(i, index) {

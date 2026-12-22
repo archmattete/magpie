@@ -1258,6 +1258,19 @@ async function migrateM6a(flag) {
   if (done.length || left.length) toast(`30th Celebration: ${done.length} card${done.length === 1 ? '' : 's'} moved to the Japanese set${left.length ? ` · not recognised (${left.length}): ${left.slice(0, 6).join(', ')}${left.length > 6 ? '…' : ''}` : ''}`, 9000);
   return done.length;
 }
+// Una volta: le carte dei set giapponesi solo olografici (M6a) salvate come "Normal" diventano "Foil / Holo"
+async function migrateJpHolo(flag) {
+  const list = items.filter(i => jpAllHoloItem(i) && !/foil|holo|reverse/i.test(i.fields?.finish || ''));
+  if (list.length) {
+    const now = Date.now();
+    list.forEach(i => { i.fields = { ...(i.fields || {}), finish: 'Foil / Holo' }; i.updatedAt = now; });
+    await DB.putMany(list); render();
+    priceMany(list).catch(() => {});   // il prezzo segue la finitura olografica
+    toast(`30th Celebration: ${list.length} card${list.length === 1 ? '' : 's'} set to Foil / Holo (the whole set is holo)`, 7000);
+  }
+  if (items.length) localStorage.setItem(flag, String(Date.now()));   // app appena installata: riprova quando arrivano le carte
+  return list.length;
+}
 async function applyBundledFixes() {
   // Una volta: prezzi di mercato anche per le carte della wishlist appena aggiunte
   if (!localStorage.getItem('wlprice:1')) { localStorage.removeItem('pricesAt'); localStorage.setItem('wlprice:1', '1'); }
@@ -1283,6 +1296,7 @@ async function applyBundledFixes() {
   // Una volta: le carte del 30° anniversario sono giapponesi (set M6a), non della stampa inglese
   // (la seconda passata riconosce anche le Classic Collection e le carte con lo stesso nome)
   if (!localStorage.getItem('migrate:m6a-2')) await migrateM6a('migrate:m6a-2').catch(() => {});
+  if (!localStorage.getItem('migrate:m6a-holo-1')) await migrateJpHolo('migrate:m6a-holo-1').catch(() => {});
   // Una volta: le carte Pokémon del portfolio "Personale" passano al portfolio Pokémon
   if (!localStorage.getItem('move:pkmn-1')) {
     const dest = portfolios.find(p => p.id !== 'personale' && norm(p.name).includes('pokemon'));
