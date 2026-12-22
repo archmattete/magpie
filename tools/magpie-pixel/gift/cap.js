@@ -12,7 +12,7 @@ await p.evaluate(([kind])=>{let VT=performance.now();const Q=[];window.__snd=[];
   window.playTreasure=(a,k)=>window.__snd.push([k,VT]);
   if(kind){const r=Math.random;Math.random=()=>0;setTimeout(()=>Math.random=r,0);}   // scelta del dono: 0 = moneta
   window.__t0=VT;},[KIND]);
-if(KIND){await p.evaluate(k=>{const r=Math.random;const v={coin:0,cap:.4,gem:.8}[k];let n=0;Math.random=()=>{n++;return n===1?v:r()};},KIND)}
+if(KIND){await p.evaluate(k=>{const r=Math.random;const K=['glass','green','cobalt','shard','marble','cap','coin','button','key','foil','pearl','ring'];const v=(K.indexOf(k)+.5)/K.length;let n=0;Math.random=()=>{n++;return n===1?v:r()};},KIND)}
 await p.evaluate(sc=>Magpie.play(sc),SCENE);
 fs.mkdirSync('f',{recursive:true});
 const N=Math.round(DUR*30);

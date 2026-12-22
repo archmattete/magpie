@@ -3,7 +3,7 @@
 //   stacca la cifra col becco e vola via; poi la cifra torna al suo posto;
 // · "passeggiata": cammina sul fondo dello schermo, becchetta, si gira verso di te inclinando la testa,
 //   poi passa dietro il + ed esce dal bordo destro (sugli schermi larghi copre la distanza a saltelli);
-// · "regalo": arriva con un oggetto luccicante nel becco (moneta, tappo a corona, gemma), lo posa sopra il +, ti guarda e se ne va.
+// · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
 // al secondo e a scatti di un pixel d'arte, come uno sprite. Si spegne nel Menu → Notifications ("Idle magpie")
@@ -184,10 +184,19 @@ const Magpie = (() => {
   // ---------- scena 3: il regalo ----------
   // le gazze (come i corvi) a volte portano piccoli "doni": arriva in volo con un oggetto luccicante nel becco,
   // lo posa sopra il tasto +, lo sistema col becco, ti guarda e se ne va; il dono brilla ancora un po', poi svanisce in scintille
-  const GIFTS = {
-    coin: { pal: { K: '#7a4a10', Y: '#ffcf5a', O: '#d9902a', W: '#fff6d0' }, map: ['..KKK..', '.KYYYK.', 'KYWYYOK', 'KYYWYOK', 'KYYYYOK', '.KOOOK.', '..KKK..'] },
-    cap: { pal: { K: '#2a070b', D: '#a3141e', R: '#e2262f', L: '#ff6b5e', W: '#ffffff', S: '#c41c26' }, map: ['....K.K.K....', '....KKKKK....', '..KKLLLRRKK..', '..KLWWSSRRK..', 'KKLWSRRRRSDKK', '.KLSRRRRRSDK.', 'KKLSRRRRRSDKK', '.KLSRRRRRSDK.', 'KKRRSRRRSDDKK', '..KRRSSSDDK..', '..KKDDDDDKK..', '....KKKKK....', '....K.K.K....'] },   // tappo a corona rosso, visto dall'alto
-    gem: { pal: { L: '#e9d8ff', W: '#ffffff', B: '#b07aff', D: '#6a3cc0' }, map: ['.LWLBB.', 'LWLBBBD', '.LBBBD.', '..BBD..', '...D...'] },
+  const GIFTS = {   // piccoli tesori: vetri di mare, scheggia, biglia, tappo, moneta, bottone, chiavetta, stagnola, perla, anellino
+    glass: { pal: { a: 'rgba(232,251,255,0.95)', b: 'rgba(216,244,255,0.4)', W: '#ffffff', c: 'rgba(168,216,234,0.75)' }, map: ['..aaaa..', '.aWbbba.', 'abWbbbba', 'abbbbbca', '.abbbca.', '..aaa...'] },
+    green: { pal: { a: 'rgba(63,154,98,0.9)', b: 'rgba(108,201,141,0.45)', W: 'rgba(234,255,239,0.95)', c: 'rgba(44,113,72,0.7)' }, map: ['..aaaa..', '.aWbbba.', 'abWbbbba', 'abbbbbca', '.abbbca.', '..aaa...'] },
+    cobalt: { pal: { a: 'rgba(47,95,196,0.9)', b: 'rgba(91,140,240,0.45)', W: 'rgba(230,239,255,0.95)', c: 'rgba(31,63,138,0.7)' }, map: ['..aaaa..', '.aWbbba.', 'abWbbbba', 'abbbbbca', '.abbbca.', '..aaa...'] },
+    shard: { pal: { a: 'rgba(232,251,255,0.95)', b: 'rgba(216,244,255,0.38)', W: '#ffffff', c: 'rgba(168,216,234,0.75)' }, map: ['...a...', '..aWa..', '..abWa.', '.abbba.', '.abbbca', 'abbbca.', 'aaaaa..'] },
+    marble: { pal: { a: 'rgba(207,230,240,0.9)', b: 'rgba(191,224,238,0.35)', W: 'rgba(255,255,255,0.95)', s: 'rgba(58,142,230,0.95)', o: 'rgba(255,138,58,0.95)' }, map: ['.aaaa.', 'aWbbsa', 'absosa', 'absoba', 'asobba', '.aaaa.'] },
+    cap: { pal: { K: '#2a070b', L: '#ff6b5e', R: '#e2262f', D: '#a3141e', W: '#ffffff' }, map: ['.K.K.K.', 'KKLLRKK', '.KWRRDK', 'KKRRRDK', '.KRRDDK', 'KKDDDKK', '.K.K.K.'] },
+    coin: { pal: { K: '#7a4a10', Y: '#ffcf5a', O: '#d9902a', W: '#fff6d0' }, map: ['.KKK.', 'KWYYK', 'KYYOK', 'KYOOK', '.KKK.'] },
+    button: { pal: { K: '#3a1f4a', P: '#c77dff', H: '#2a1236', L: '#e6c2ff' }, map: ['.KKK.', 'KLPPK', 'KHPHK', 'KPPPK', '.KKK.'] },
+    key: { pal: { K: '#6a4410', Y: '#f2c04a', W: '#fff2c0' }, map: ['.KKK.....', 'KYWYKKKKK', 'KY.YYYYYK', 'KYYYKKYYK', '.KKK..KK.'] },
+    foil: { pal: { K: '#3c414c', S: '#b8bec8', L: '#e8ecf2', D: '#6d7380', W: '#ffffff' }, map: ['.KKK.', 'KWLSK', 'KLDSK', 'KSLDK', '.KKK.'] },
+    pearl: { pal: { a: '#8a8090', b: '#f3ecf2', W: '#ffffff', c: '#cbbfd0' }, map: ['.aaa.', 'aWbba', 'abbca', 'abcca', '.aaa.'] },
+    ring: { pal: { B: '#5ab8ff', L: '#e6f6ff', Y: '#ffcf5a', O: '#c9832a' }, map: ['..L..', '.BLB.', 'Y.B.Y', 'Y...O', '.OOO.'] },
   };
   function giftSprite(kind) {
     const g = GIFTS[kind], h = g.map.length, w = g.map[0].length, c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -199,7 +208,7 @@ const Magpie = (() => {
   function gift() {
     const fab = document.querySelector('.fab'), fr = fab && fab.getBoundingClientRect().width > 0 ? fab.getBoundingClientRect() : null;
     const GY = snap(innerHeight - 18);
-    const G = giftSprite(Object.keys(GIFTS)[Math.floor(rnd(0, 3))]); wrap.appendChild(G.c);
+    const G = giftSprite(Object.keys(GIFTS)[Math.floor(rnd(0, Object.keys(GIFTS).length))]); wrap.appendChild(G.c);
     const gsh = document.createElement('div'); gsh.className = 'mpx-sh'; gsh.style.height = PX + 'px'; gsh.style.width = G.w - 2 * PX + 'px'; gsh.style.display = 'none'; wrap.appendChild(gsh);
     // atterra a terra a sinistra del +, salta sopra il tasto e ci posa il dono (senza il +: lo posa a terra)
     const SPOT = fr ? { x: snap(fr.left + sc(12)), y: snap(fr.top) } : { x: snap(innerWidth - sc(156)), y: GY };
