@@ -4,7 +4,7 @@
 // · "passeggiata": entra furtiva sul fondo dello schermo, a passi lenti, si gira verso di te inclinando la testa,
 //   poi scappa a saltelli rapidi dietro il + ed esce dal bordo destro;
 // · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va;
-// · "specchio": si posa davanti al logo, si gira di schiena a tre quarti e lo guarda muovendo la testa; poi salta indietro sorpresa e se ne va tutta fiera;
+// · "specchio": si posa davanti al logo, si gira di schiena a tre quarti e lo guarda muovendo la testa; poi sbatte le ali, un "!" e vola via;
 // · "pisolino" (più rara): si posa sul pulsante Collection, si accuccia e si addormenta con piccole "z"; se la tocchi si sveglia di soprassalto.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
@@ -12,7 +12,7 @@
 // e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
   const IDLE_MS = 30000, FW = 37, FH = 41;
-  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169'];
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB'];
   const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
   const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
   let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
@@ -253,8 +253,8 @@ const Magpie = (() => {
 
   // ---------- scena 5: lo specchio ----------
   // la gazza è uno dei pochi animali che si riconosce allo specchio: si posa proprio davanti al logo (che è una gazza), si gira
-  // di schiena a tre quarti e lo guarda; muove la testa di qua e di là, poi fa un balzo indietro sorpresa (con un "!"),
-  // si gira verso di te, si gonfia tutta fiera e se ne va
+  // di schiena a tre quarti e lo guarda; muove la testa di qua e di là, poi sbatte le ali
+  // guardando il logo, compare un "!" e vola via allontanandosi, sempre di schiena
   function logoEl() {
     const l = document.querySelector('header .logo'); if (!l) return null;
     const r = l.getBoundingClientRect(); return r.width && r.top >= 0 && r.top < 80 ? l : null;
@@ -262,9 +262,9 @@ const Magpie = (() => {
   function mirror() {
     const lr = logoEl().getBoundingClientRect();
     const GY = snap(lr.bottom + sc(20));
-    const P2 = { x: snap(lr.right + sc(6)), y: GY }, P1 = { x: snap(lr.right + sc(104)), y: GY }, P3 = { x: snap(lr.right + sc(130)), y: GY };
+    const P2 = { x: snap(lr.right + sc(6)), y: GY }, P1 = { x: snap(lr.right + sc(104)), y: GY };
     const FROM = { x: innerWidth + sc(60), y: GY - sc(60) };
-    const T = { land: 2.0, step: 2.9, look: 3.9, jump: 9.0, turn: 9.7, puff: 10.0, up: 11.8, gone: 13.4 };
+    const T = { land: 2.0, step: 2.9, look: 3.9, jump: 9.0, up: 10.1, gone: 12.0 };
     let bang = null;
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
       if (tb < t1 + c) return { pose: 'crouch', ...a, dir };
@@ -284,30 +284,26 @@ const Magpie = (() => {
         const u = (tb - T.step) / (T.look - T.step), w = Math.floor(u * 5);
         return { pose: w % 2 ? 'walk2' : 'walk1', x: lerp(P1.x, P2.x, sm(u)), y: GY, dir: -1 };
       }
-      const h = hop(tb, T.jump, P2, P3, sc(24), .4, -1); if (h) return h;
       if (tb < T.jump) { let s = tb - T.look, pose = 'bk157'; for (const [d, p] of LOOK) { if (s < d) { pose = p; break; } s -= d; } return { pose, ...P2, dir: -1 }; }
-      if (tb < T.turn) return { pose: 'stand', ...P3, dir: -1 };
-      if (tb < T.puff) return { pose: 'front', ...P3, dir: 0 };
-      if (tb < T.up) {   // si gonfia tutta fiera e ti guarda
-        const s = tb - T.puff, k = 1 + .14 * sm(s / .25) - .14 * sm((s - 1.4) / .3);
-        const pose = s < .5 ? 'front' : s < 1.0 ? 'ftiltR2' : s < 1.15 ? 'front' : s < 1.6 ? 'ftiltL' : 'front';
-        return { pose, ...P3, dir: 0, k: Math.round(k * 12) / 12 };
+      const WINGS = ['bkflapA', 'bkflapB', 'bkflapA', 'bk157'];
+      if (tb < T.up) {   // sbatte le ali sul posto, guardando il logo (si solleva appena a ogni battito)
+        const n = Math.floor((tb - T.jump) * 12), pose = WINGS[n % 4];
+        return { pose, x: P2.x, y: GY - (pose === 'bkflapB' ? sc(3) : 0), dir: -1 };
       }
-      if (tb < T.up + .13) return { pose: 'crouch', ...P3, dir: 1 };
-      const u = (tb - T.up - .13) / 1.5, n = Math.round(tb * 15); if (u > 1) return null;          // vola via a destra
-      return { pose: FLAP[n % 4], x: lerp(P3.x, P3.x + sc(420), u ** 1.2), y: GY + sc(30) * Math.sin(Math.PI * u) - sc(40) * u, dir: 1 };
+      const u = (tb - T.up) / (T.gone - T.up), n = Math.floor((tb - T.up) * 12); if (u > 1) return null;   // vola via, allontanandosi di schiena
+      return { pose: WINGS[n % 4] === 'bk157' ? 'bkflapA' : WINGS[n % 4], x: P2.x + sc(150) * u ** 1.3, y: GY - sc(40) * Math.sin(Math.PI * u * .8) - sc(20) * u, dir: -1, k: Math.max(.25, Math.round((1 - .75 * u) * 12) / 12), gy: GY };
     }
     return {
       z: 90,
       render(tt, tb) {
         const b = bird(tb);
-        if (b) draw(b.pose, b.x, b.y, b.dir, GY, b.k || 1); else draw(null);
-        if (tb >= T.jump && !bang) {   // "!" accanto alla testa
+        if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? GY, b.k || 1); else draw(null);
+        if (tb >= T.jump + .15 && !bang) {   // "!" accanto alla testa
           const c = bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
           const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
-          c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(P2.x + sc(30))}px,${snap(Math.max(sc(4), GY - sc(52)))}px)`; wrap.appendChild(c);
+          c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(P2.x - sc(22))}px,${snap(Math.max(sc(4), GY - sc(66)))}px)`; wrap.appendChild(c);
         }
-        if (bang && tb >= T.jump + .7) bang.style.display = 'none';
+        if (bang && tb >= T.up + .2) bang.style.display = 'none';
         return tb < T.gone;
       },
       cleanup() { bang?.remove(); },

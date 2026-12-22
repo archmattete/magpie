@@ -95,3 +95,33 @@ for n, k in enumerate((146, 157, 169)):
             if ch in RGB: c[14 + j, x] = RGB[ch] + (255,)
     sheet.paste(Image.fromarray(c), ((BASE + n) * FW, 0))
 sheet.save('magpie-sprites.png')
+
+# due pose in cui sbatte le ali, sempre girata a 157°: bkflapA = ali aperte di lato, bkflapB = ali alzate.
+# Le ali partono dalle spalle; vicino al corpo sono nere e blu, le punte bianche (le remiganti della gazza in volo).
+def wing(c, sx, sy, tx, ty, w):
+    L = max(abs(tx - sx), abs(ty - sy)) + 1
+    pts = {}
+    for k in range(L * 3):
+        u = k / (L * 3 - 1); x = sx + (tx - sx) * u; y = sy + (ty - sy) * u
+        half = w * (1 - .55 * u)
+        nx, ny = -(ty - sy), (tx - sx); n = (nx * nx + ny * ny) ** .5; nx /= n; ny /= n
+        for o in np.linspace(-half, half, 9):
+            px, py = int(round(x + nx * o)), int(round(y + ny * o))
+            col = 'i' if u > .72 else ('k' if (u > .35 and o > 0) or u > .55 else 'd')
+            if (px, py) not in pts or col == 'i': pts[(px, py)] = col
+    for (px, py), col in pts.items():
+        if 0 <= px < FW and 0 <= py < FH: c[py, px] = RGB[col] + (255,)
+    for (px, py) in pts:                                   # contorno
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (px + dx, py + dy)
+            if q not in pts and 0 <= q[0] < FW and 0 <= q[1] < FH and c[q[1], q[0], 3] == 0: c[q[1], q[0]] = RGB['0'] + (255,)
+base = np.array(sheet)[:, (BASE + 1) * FW:(BASE + 2) * FW].copy()
+def flap(wings):                                           # ali disegnate dietro: il corpo e la testa restano sopra
+    c = np.zeros_like(base)
+    for w in wings: wing(c, *w)
+    m = base[:, :, 3] > 0; c[m] = base[m]; return c
+A = flap([(13, 23, 2, 21, 2.2), (22, 23, 34, 21, 2.2)])
+B = flap([(13, 22, 5, 9, 2.2), (22, 22, 31, 9, 2.2)])
+sheet2 = Image.new('RGBA', ((BASE + 5) * FW, FH)); sheet2.paste(sheet, (0, 0))
+sheet2.paste(Image.fromarray(A), ((BASE + 3) * FW, 0)); sheet2.paste(Image.fromarray(B), ((BASE + 4) * FW, 0))
+sheet2.save('magpie-sprites.png')
