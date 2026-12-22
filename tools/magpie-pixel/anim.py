@@ -1,15 +1,18 @@
 from PIL import Image
-import pix, math, os
-S=3                                   # pixel d'arte → 3 pixel del video (1,5 px CSS)
+import math, os
+S=2                                   # pixel d'arte → 3 pixel del video (1,5 px CSS)
 bg=Image.open('../thief/fr/f0001.png').convert('RGB').crop((0,120,824,760))
 GROUND=342-120                        # bordo superiore della scheda del valore
-FEET=28                               # riga dei piedi nello sprite (in piedi)
+SPR={n:Image.open(f'px/{n}.png') for n in ['stand','blink','tail','crouch','hop','peck','up','mid','down']}
+SPR={k:v.resize((v.width*S,v.height*S),Image.NEAREST) for k,v in SPR.items()}
+FEET=round((149+60)*96/240)   # piedi del modello (y=149) nella griglia di 96 pixel
 cache={}
 def spr(key, fn):
     if key not in cache: cache[key]=pix.img(fn(),S)
     return cache[key]
-stand=lambda **k: spr(('s',)+tuple(sorted(k.items())), lambda: pix.standing(**k))
-fly=lambda f: spr(('f',f), lambda: pix.flying(f))
+def stand(blink=False, tail=0, crouch=0, peck=0, hop=False):
+    return SPR['blink' if blink else 'tail' if tail else 'crouch' if crouch else 'peck' if peck else 'hop' if hop else 'stand']
+fly=lambda f: SPR[{1:'up',.35:'mid',-.8:'down'}[f]]
 FLAP=[1,.35,-.8,.35]
 FPS=15; frames=[]
 def snap(v): return int(round(v/S))*S
@@ -52,7 +55,7 @@ T=7.8
 for i in range(int(T*FPS)):
     t=i/FPS; s,x,y,sh=at(t); fr=bg.copy()
     if sh>0:   # ombra a pixel
-        w=int(16*sh+6)*S; sx=snap(x+22*S-w/2); o=Image.new('RGBA',(w,S*2),(0,0,0,int(140*sh))); fr.paste(o,(sx,GROUND-S),o)
+        w=int(30*sh+10)*S; sx=snap(x+34*S-w/2); o=Image.new('RGBA',(w,S*2),(0,0,0,int(140*sh))); fr.paste(o,(sx,GROUND-S),o)
     fr.paste(s,(snap(x),snap(y)),s); frames.append(fr)
 os.makedirs('anim',exist_ok=True)
 for i,f in enumerate(frames): f.save(f'anim/a{i:04d}.png')
