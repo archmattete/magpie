@@ -254,7 +254,7 @@ const Magpie = (() => {
   // ---------- scena 5: lo specchio ----------
   // la gazza è uno dei pochi animali che si riconosce allo specchio: si posa proprio davanti al logo (che è una gazza), si gira
   // di schiena a tre quarti e lo guarda; muove la testa di qua e di là, poi sbatte le ali
-  // guardando il logo, compare un "!" (con il suono del tesoro), si gira e vola via
+  // guardando il logo, compare un "!" (con il suono "star"), si gira e vola via
   function logoEl() {
     const l = document.querySelector('header .logo'); if (!l) return null;
     const r = l.getBoundingClientRect(); return r.width && r.top >= 0 && r.top < 80 ? l : null;
@@ -300,7 +300,7 @@ const Magpie = (() => {
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? GY, b.k || 1); else draw(null);
         if (tb >= T.jump + .15 && !bang) {
-          sound('treasure');   // "!" accanto alla testa
+          sound('star');   // "!" accanto alla testa
           const c = bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
           const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
           c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(P2.x - sc(22))}px,${snap(Math.max(sc(4), GY - sc(66)))}px)`; wrap.appendChild(c);
