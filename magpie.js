@@ -277,7 +277,6 @@ const Magpie = (() => {
     return {
       z: 90,
       render(t, tb, dt) {
-        if (!s1 && t > T.inA + .1) { s1 = true; sound('soft'); }
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.air ? GY : null); else draw(null);
         return giftTick(t, dt, b) || !!b;
