@@ -397,35 +397,44 @@ const Magpie = (() => {
     const f = document.createElement('div'); f.className = 'mpx-feather'; f.setAttribute('aria-hidden', 'true');
     f.style.width = f.style.height = size + 'px'; f.style.transform = `translate(-999px,-999px)`; document.body.appendChild(f);
     featherPixels(() => {});
-    const H = innerHeight, W = innerWidth, Amax = Math.min(W * .36, 300), mid = W / 2;
-    const v0 = (H + size) / (rnd(14, 17) * .5);
-    // il moto è una sequenza di tratti a caso: arcate lunghe, piccoli dondolii rapidi (come presa da una corrente) e folate di lato
-    let x = mid + rnd(-.25, .25) * Amax, y = -size, last = performance.now(), ang = 0, px0 = x;
-    let seg = null, prevKind = '', dir = Math.random() < .5 ? -1 : 1;
-    const towardCenter = () => (x < mid - Amax * .5 ? 1 : x > mid + Amax * .5 ? -1 : 0);
-    function nextSeg() {
-      const r = Math.random(), kind = prevKind !== 'arc' && r < .5 ? 'arc' : r < .3 ? 'arc' : r < .72 ? 'flutter' : 'gust';
-      prevKind = kind; const x0 = x, tc = towardCenter();
-      if (kind === 'arc') { dir = tc || -dir; const c = mid + rnd(-.2, .2) * Amax, to = Math.max(size, Math.min(W - size, c + dir * Amax * rnd(.5, 1)));
-        seg = { kind, x0, to, d: rnd(2.2, 3.3) * (Math.abs(to - x0) / Amax * .4 + .6), t: 0 }; }
-      else if (kind === 'flutter') { const n = Math.floor(rnd(2, 5)), p = rnd(.55, .9);
-        seg = { kind, x0, n, p, a: rnd(8, 20) * K / 2, drift: (tc || (Math.random() < .5 ? -1 : 1)) * rnd(8, 30), d: n * p, t: 0 }; }
-      else { const g = tc || (Math.random() < .5 ? -1 : 1);
-        seg = { kind, x0, to: Math.max(size, Math.min(W - size, x0 + g * rnd(60, 150))), d: rnd(1.1, 1.7), t: 0 }; }
+    // moto da "foglia che cade" (studiato su un'animazione di riferimento): planate di lato che scendono e risalgono
+    // con la punta in alto alla fine, una pausa in cui la piuma si gira di taglio e riparte dall'altra parte;
+    // ogni tanto qualche capriola rapida in cui scende più svelta
+    const H = innerHeight, W = innerWidth, mid = W / 2, sY = H / 915, sX = Math.min(W, 700) / 412;
+    let x = mid + rnd(-.25, .25) * W, y = -size * .6, last = performance.now(), ang = 0, sx = 1, face = 1;
+    let dir = x > mid ? -1 : 1, seg = null;
+    function glide() {
+      const near = x < W * .22 ? 1 : x > W * .78 ? -1 : 0; dir = near || dir;
+      const room = dir > 0 ? W - size * .7 - x : x - size * .7;            // non esce dai bordi
+      seg = { k: 'glide', x0: x, y0: y, dir, dx: Math.max(20, Math.min(room, rnd(70, 165) * sX)), sink: rnd(45, 105) * sY, sw: rnd(28, 62) * sY, d: rnd(.85, 1.45), t: 0 };
     }
-    nextSeg();
+    function turn() {   // si gira di taglio e cambia verso
+      seg = Math.random() < .22 ? { k: 'tumble', x0: x, y0: y, n: Math.floor(rnd(2, 4)), d: rnd(.7, 1.05), drop: rnd(60, 120) * sY, drift: rnd(-25, 25) * sX, t: 0 }
+                                : { k: 'turn', x0: x, y0: y, d: rnd(.28, .5), drop: rnd(6, 18) * sY, t: 0 };
+      dir = -dir;
+    }
+    glide();
     function tick(now) {
       const dt = Math.min(.05, (now - last) / 1000); last = now; seg.t += dt;
-      if (seg.t >= seg.d) nextSeg();
-      const u = Math.min(1, seg.t / seg.d); let fall, wob = 0;
-      if (seg.kind === 'arc') { const e = (1 - Math.cos(Math.PI * u)) / 2, sp = Math.sin(Math.PI * u); x = seg.x0 + (seg.to - seg.x0) * e; fall = .3 + .7 * sp * sp; }
-      else if (seg.kind === 'flutter') { const w = 2 * Math.PI * seg.t / seg.p; x = seg.x0 + seg.drift * seg.t + seg.a * Math.sin(w); fall = .5 + .15 * Math.cos(2 * w); wob = 10 * Math.cos(w); }
-      else { const e = 1 - (1 - u) ** 3; x = seg.x0 + (seg.to - seg.x0) * e; fall = u < .35 ? -.15 : .2 + .5 * u; wob = 6 * Math.sin(u * 14); }   // folata: si solleva un attimo e scivola di lato
-      y += v0 * fall * dt;
-      const vx = (x - px0) / Math.max(dt, 1e-3); px0 = x;
-      const target = Math.max(-28, Math.min(28, vx * .22)) + wob;
-      ang += (target - ang) * Math.min(1, dt * 7);                           // l'inclinazione segue il moto, con un po' di ritardo
-      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${Math.round(ang / 3) * 3}deg)`;
+      const u = Math.min(1, seg.t / seg.d);
+      let tgt = 0;
+      if (seg.k === 'glide') {
+        x = seg.x0 + seg.dir * seg.dx * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));   // parte piano, scivola, frena
+        y = seg.y0 + seg.sink * u + seg.sw * Math.sin(Math.PI * u);                        // scende a metà, risale un po' alla fine
+        const vy = seg.sink + seg.sw * Math.PI * Math.cos(Math.PI * u), vx = seg.dx * (1 - Math.cos(2 * Math.PI * u)) + 1;
+        tgt = seg.dir * Math.max(-40, Math.min(40, Math.atan2(vy, vx) * 57)); face = seg.dir; sx = face;   // punta nel verso del moto
+        if (u >= 1) turn();
+      } else if (seg.k === 'turn') {
+        y = seg.y0 + seg.drop * u; sx = face * Math.cos(Math.PI * u); tgt = ang * .6;       // di taglio a metà giro
+        if (u >= 1) { face = -face; glide(); }
+      } else {
+        y = seg.y0 + seg.drop * u * u * .4 + seg.drop * .6 * u; x = seg.x0 + seg.drift * u;
+        sx = Math.cos(Math.PI * seg.n * u) * face; tgt = 25 * Math.sin(Math.PI * 2 * seg.n * u);
+        if (u >= 1) { if (seg.n % 2) face = -face; glide(); }
+      }
+      ang += (tgt - ang) * Math.min(1, dt * 9);
+      const q = Math.round(sx * 6) / 6 || .08;                                              // lo schiacciamento a gradini, come i pixel
+      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${Math.round(ang / 3) * 3}deg) scale(${q},1)`;
       if (y + size * .85 >= H) { burst(x, y + size / 2, Math.round(ang / 3) * 3, K); f.remove(); return; }   // tocca il fondo: esplode in pixel
       if (!document.body.contains(f)) { featherOn = false; return; }
       requestAnimationFrame(tick);
