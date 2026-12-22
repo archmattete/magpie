@@ -260,7 +260,7 @@ const Scan = (() => {
   function open(ctx) {
     const g = ctx.s.g;
     const last = JSON.parse(localStorage.getItem('scanPage:' + ctx.s.g + ':' + ctx.s.key) || '0');
-    S = { ...ctx, step: 'setup', finish: allHolo(ctx.s) ? 'F' : 'N', page: Math.min(last + 1, ctx.pages(LAYOUTS[ctx.layout || '3x3'][0] * LAYOUTS[ctx.layout || '3x3'][1])) || 1, layout: ctx.layout || '3x3', lang: localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
+    S = { ...ctx, step: 'setup', finish: allHolo(ctx.s) ? 'F' : 'N', page: Math.min(last + 1, ctx.pages(LAYOUTS[ctx.layout || '3x3'][0] * LAYOUTS[ctx.layout || '3x3'][1])) || 1, layout: ctx.layout || '3x3', lang: ctx.s.ja ? 'JP' : localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
     $('#dlg-scan').showModal();
     render();
   }
@@ -476,7 +476,7 @@ const Scan = (() => {
       if (t.closest('[data-pg]')) { const per = LAYOUTS[S.layout][0] * LAYOUTS[S.layout][1]; S.page = Math.max(1, Math.min(S.pages(per), S.page + Number(t.closest('[data-pg]').dataset.pg))); render(); return; }
       if (t.closest('[data-lay]')) { S.layout = t.closest('[data-lay]').dataset.lay; const per = LAYOUTS[S.layout][0] * LAYOUTS[S.layout][1]; S.page = Math.min(S.page, S.pages(per)); render(); return; }
       if (t.closest('[data-fin]')) { S.finish = t.closest('[data-fin]').dataset.fin; render(); return; }
-      if (t.closest('[data-lang]')) { S.lang = t.closest('[data-lang]').dataset.lang; localStorage.setItem('scanLang:' + S.s.g, S.lang); render(); return; }
+      if (t.closest('[data-lang]')) { S.lang = t.closest('[data-lang]').dataset.lang; if (!S.s.ja) localStorage.setItem('scanLang:' + S.s.g, S.lang); render(); return; }
       if (t.id === 'scan-rot') { S.photo = rotate(S.photo); S.corners = defaultCorners(S.photo); render(); return; }
       if (t.id === 'scan-go') { findCards(); return; }
       if (t.id === 'scan-retake') { S.step = 'setup'; render(); return; }
@@ -495,7 +495,7 @@ const Scan = (() => {
     d.addEventListener('input', e => { if (e.target.id === 'scan-q') $('#scan-cands').innerHTML = candList(S.cells[S.cur], e.target.value); });
     d.addEventListener('change', e => {
       if (e.target.id === 'scan-file' || e.target.id === 'scan-cam') { onPhoto(e.target.files[0]); e.target.value = ''; }
-      if (e.target.id === 'scan-lang-more' && e.target.value) { S.lang = e.target.value; localStorage.setItem('scanLang:' + S.s.g, S.lang); render(); }
+      if (e.target.id === 'scan-lang-more' && e.target.value) { S.lang = e.target.value; if (!S.s.ja) localStorage.setItem('scanLang:' + S.s.g, S.lang); render(); }
       if (e.target.id === 'scan-keep') S.keepRef = e.target.checked;
     });
     d.addEventListener('cancel', e => { if (!$('#scan-sheet-wrap').hidden) { e.preventDefault(); closeCell(); } });
