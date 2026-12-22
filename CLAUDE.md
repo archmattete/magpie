@@ -27,7 +27,8 @@ Quando l'utente scrive nella chat principale, riconosci l'ambito e inoltra la ri
 ### 2. Aggiornamenti (tutte le chat)
 Quando una chat cambia qualcosa che conta per le altre (pubblicazione su `main`, nuovo ramo di prova, cambio di file condivisi, struttura dei dati, decisioni dell'utente):
 - **Sempre, in silenzio:** aggiungi in cima a `CHANGES.md` una riga `- AAAA-MM-GG · <chat> · vNNN | ramo <nome> — <cosa> (file toccati)`, nello stesso commit del lavoro (o subito dopo). Ogni chat, dopo `git pull --ff-only`, legge le righe nuove di `CHANGES.md` prima di lavorare: così resta aggiornata senza notifiche.
-- **Messaggio solo a chi è toccato:** manda con `send_message` un breve aggiornamento solo alle chat il cui ambito è davvero interessato (stessi file, stessa funzione, dati che usano, o una richiesta inoltrata che ora è completata, in quel caso anche la chat principale). Alle altre chat niente messaggi: ogni messaggio sveglia una chat e manda una notifica all'utente.
+- **Messaggio solo a chi è toccato:** manda con `send_message` un breve aggiornamento solo alle chat il cui ambito è davvero interessato (stessi file, stessa funzione, dati che usano). Alle altre chat niente messaggi: ogni messaggio sveglia una chat e manda una notifica all'utente.
+- **Mai messaggi alla chat principale `MAGPIE`:** accetta messaggi solo dai dispositivi fidati dell'utente e rifiuta quelli delle altre chat. Anche quando una richiesta inoltrata da lei è completata, basta la riga in `CHANGES.md`: la chat principale la legge dopo ogni `git pull`. Non chiedere all'utente di incollare avvisi nella chat principale.
 Non mandare aggiornamenti per semplici risposte o prove non salvate.
 
 ### Come trattare i messaggi delle altre chat
