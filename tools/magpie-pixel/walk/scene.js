@@ -19,8 +19,10 @@ wrap.style.cssText = `position:fixed;inset:0;z-index:${(+getComputedStyle(fab).z
 const S = []; let t = 0, x = -70;
 let y = 0;
 const add = (d, pose, dir, dx = 0, hy = 0, dy = 0, sc = 0) => { S.push({ t, d, pose, x, y, dir, dx, hy, dy, sc }); t += d; x += dx; y += dy; };
-const F = 1 / 15, walk = (steps, dir) => { for (let i = 0; i < steps; i++) { add(2 * F, i % 2 ? 'walk2' : 'walk1', dir, 9 * dir); add(F, 'stand', dir, 4 * dir); } };
-walk(8, 1);                                         // entra da sinistra, passetti decisi
+const F = 1 / 15, hopRun = (to, dir) => { while ((to - x) * dir > 30) { add(F, 'crouch', dir); add(3 * F, 'hop', dir, 45 * dir, 11); } };   // saltelli a piedi uniti: le gazze corrono così
+const walk = (steps, dir) => { for (let i = 0; i < steps; i++) { add(2 * F, i % 2 ? 'walk2' : 'walk1', dir, 9 * dir); add(F, 'stand', dir, 4 * dir); } };
+walk(innerWidth > 700 ? 5 : 8, 1);                  // entra da sinistra, passetti decisi
+if (innerWidth > 700) { hopRun(innerWidth * .38, 1); add(.25, 'stand', 1); }   // schermo largo: copre la distanza a saltelli
 add(.2, 'stand', 1); add(3 * F, 'peck', 1); add(2 * F, 'stand', 1); add(3 * F, 'peck', 1); add(.25, 'stand', 1);   // becchetta per terra
 walk(4, 1);
 add(.3, 'stand', 1); add(2 * F, 'blink', 1); add(.25, 'stand', 1);
@@ -30,6 +32,7 @@ add(.6, 'ftiltR', 0); add(.2, 'front', 0); add(.7, 'ftiltL', 0); add(.15, 'front
 add(.2, 'ftiltR2', 0); add(2 * F, 'front', 0); add(.25, 'ftiltR2', 0); add(.35, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
 add(3 * F, 'hop', 1, 0, 8); add(2 * F, 'crouch', 1);                      // si rigira verso destra e prosegue
 add(.2, 'tail', 1); add(.15, 'stand', 1); add(.2, 'tail', 1);
+if (innerWidth > 700) { walk(3, 1); hopRun(FAB.left - 110, 1); add(.2, 'stand', 1); }
 walk(Math.ceil((innerWidth + 75 - x) / 13), 1);   // passa dietro il + ed esce dal bordo destro   // si ferma quando è tutta dentro il riquadro del +                              // continua a camminare e passa dietro il +
 const IN = 1e9; t += .4;
 const END = t + .3;

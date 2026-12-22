@@ -33,7 +33,8 @@ const sparks = [];
 function spark(x, y, life, vx = 0, vy = 0) { const d = document.createElement('div'); d.className = 'px-sp'; document.body.appendChild(d); sparks.push({ d, x, y, vx, vy, life, age: 0, c: ['#ffffff', '#ffe08a', '#9ad7ff', '#ff9adf'][Math.floor(rnd(0, 4))] }); }
 const T = { inA: 1.0, land: 2.8, hop1: 3.7, hop2: 4.35, peck: 5.9, grab: 6.02, go: 7.2, back: 10.0, end: 11.2 };
 const FLAP = ['up', 'mid', 'down', 'mid'];
-const LAND = { x: 236, y: EDGE }, H1 = { x: 182, y: EDGE }, PERCH = { x: snap(D.left + D.width / 2 + 41), y: TOPTXT };
+const PERCH = { x: snap(D.left + D.width / 2 + 41), y: TOPTXT }, LAND = { x: PERCH.x + 134, y: EDGE }, H1 = { x: PERCH.x + 80, y: EDGE };
+const FROM = PERCH.x + 368 > innerWidth ? { x: PERCH.x + 368, y: 30 } : { x: PERCH.x + 420, y: -130 };   // sul telefono da destra, sul PC dall'alto
 function hop(tb, t0, a, b, h, dur) {           // saltello con gravità: carica, parabola, atterra accucciata
   const c = .07; if (tb < t0 || tb >= t0 + c + dur + .14) return null;
   if (tb < t0 + c) return { pose: 'crouch', x: a.x, y: a.y };
@@ -45,7 +46,7 @@ function bird(tb) {
   if (tb < T.land) {                           // arriva in volo a ondate, frena con battiti rapidi
     const u = (tb - T.inA) / (T.land - T.inA), e = 1 - (1 - u) ** 2;
     const n = Math.round(tb * 15), glide = u > .38 && u < .55;
-    return { pose: glide ? 'mid' : FLAP[n % 4], x: lerp(470, LAND.x, e), y: lerp(30, LAND.y, 1 - (1 - u) ** 1.7) - 16 * Math.sin(Math.PI * 2 * u) * (1 - u), air: 1 };
+    return { pose: glide ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, LAND.x, e), y: lerp(FROM.y, LAND.y, 1 - (1 - u) ** 1.7) - 16 * Math.sin(Math.PI * 2 * u) * (1 - u), air: 1 };
   }
   if (tb < T.land + .13) return { pose: 'crouch', ...LAND };
   const h = hop(tb, T.hop1, LAND, H1, 15, .3) || hop(tb, T.hop2, H1, PERCH, 26, .42);
