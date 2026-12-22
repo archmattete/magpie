@@ -511,11 +511,48 @@ const Magpie = (() => {
       <div class="nest-bar"><i style="width:${Math.round(got / keys.length * 100)}%"></i></div></div></div>
       <div class="nest-grid">${keys.map(k => `<div class="nest-cell${N.c[k] ? '' : ' off'}${k === fresh ? ' new' : ''}"><div class="slot"><canvas data-k="${k}"></canvas></div>
         <span>${N.c[k] ? NAMES[k] : '???'}</span>${N.c[k] > 1 ? `<em>×${N.c[k]}</em>` : ''}</div>`).join('')}</div>
-      ${got === keys.length ? '<p class="nest-done">✨ Nest complete! The magpie keeps bringing gifts.</p>' : ''}`;
+      ${got === keys.length ? '<p class="nest-done">✨ Nest complete! Maggie keeps bringing gifts.</p>' : ''}`;
     box.querySelectorAll('canvas[data-k]').forEach(c => paint(c, c.dataset.k, 5));
-    const nb = box.querySelector('.nest-bird'), im = new Image();
-    im.onload = () => nb.getContext('2d').drawImage(im, POSES.indexOf('front') * FW, 0, FW, FH, 0, 0, FW, FH); im.src = 'magpie-sprites.png';
     N.seen = Date.now(); localStorage.setItem(NEST_KEY, JSON.stringify(N));
+    nestLive(box);
+  }
+  // nel nido Maggie è viva: il corpo resta fermo e si muove solo la testa (sbatte le palpebre, la inclina di qua e di là),
+  // e la gira verso il punto in cui tocchi lo schermo; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
+  const NB = { x: 8, y: 12, w: 22, h: 28 }, NZ = 4;                         // il ritaglio della posa di fronte, ingrandito 4 volte
+  let nestRaf = 0, nestTap = null;
+  function nestLive(box) {
+    cancelAnimationFrame(nestRaf);
+    const nb = box.querySelector('.nest-bird'); nb.width = NB.w; nb.height = NB.h; nb.style.width = NB.w * NZ + 'px'; nb.style.height = NB.h * NZ + 'px';
+    const g = nb.getContext('2d'), im = new Image(); let pose = '', hold = 0, cur = 'front', tw = 0, glint = null;
+    const show = p => { if (p === pose || !im.complete) return; pose = p; g.clearRect(0, 0, NB.w, NB.h); g.drawImage(im, POSES.indexOf(p) * FW + NB.x, NB.y, NB.w, NB.h, 0, 0, NB.w, NB.h); };
+    im.onload = () => show('front'); im.src = 'magpie-sprites.png';
+    if (nestTap) removeEventListener('pointerdown', nestTap, true);
+    nestTap = e => {   // gira la testa verso il dito
+      if (!nb.isConnected) return; const r = nb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2);
+      cur = Math.abs(dx) < r.width * .3 ? (e.clientY < r.top ? 'ftiltR2' : 'fblink') : dx < 0 ? 'ftiltL' : 'ftiltR'; hold = 1.3;
+    };
+    addEventListener('pointerdown', nestTap, true);
+    const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
+    let last = performance.now(), next = 1.2;
+    (function loop(now) {
+      if (!nb.isConnected || !nb.offsetParent) { removeEventListener('pointerdown', nestTap, true); nestTap = null; return; }   // pagina chiusa
+      const dt = Math.min(.1, (now - last) / 1000); last = now;
+      if (hold > 0) hold -= dt;
+      else if ((next -= dt) <= 0) {   // da sola: quasi sempre ti guarda, ogni tanto sbatte le palpebre o inclina la testa
+        const r = Math.random(); cur = r < .35 ? 'fblink' : r < .55 ? 'ftiltL' : r < .75 ? 'ftiltR' : r < .85 ? 'ftiltR2' : 'front';
+        hold = cur === 'fblink' ? .14 : rnd(.6, 1.3); next = rnd(1.2, 3.2) + hold;
+      }
+      show(hold > 0 ? cur : 'front');
+      // luccichio: ogni tanto un tesoro si illumina e gli spunta una stellina a pixel
+      if ((tw -= dt) <= 0) { const cs = cells(); tw = rnd(.9, 2.2);
+        if (cs.length) { const c = cs[Math.floor(rnd(0, cs.length))], st = document.createElement('i'); st.className = 'nest-tw';
+          st.style.left = rnd(10, 90) + '%'; st.style.top = rnd(5, 60) + '%'; c.parentElement.appendChild(st); setTimeout(() => st.remove(), 900);
+          glint = { c, t: 0 }; } }
+      if (glint) { glint.t += dt; const a = Math.max(0, Math.sin(Math.PI * Math.min(1, glint.t / .8)));
+        glint.c.style.filter = `drop-shadow(0 0 ${6 + 6 * a}px rgba(255,214,110,${.45 + .45 * a})) brightness(${1 + .35 * a})`;
+        if (glint.t > .8) { glint.c.style.filter = ''; glint = null; } }
+      nestRaf = requestAnimationFrame(loop);
+    })(last);
   }
   function menuPage(page) {   // chiamata dal menu quando cambia pagina
     const sm = document.getElementById('ms-nest'); if (sm) sm.textContent = nestSummary();
