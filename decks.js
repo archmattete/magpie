@@ -808,7 +808,7 @@ const Decks = (() => {
   function wishItem(c) {
     const now = Date.now();
     return { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: front(c.name), quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
-      portfolio: currentPortfolio !== 'tutti' ? currentPortfolio : 'personale', condition: '',
+      portfolio: newPf(), condition: '',
       fields: { game: 'Magic', product: 'Single card', set: c.set || '', number: c.cn || '', language: 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
       imageUrl: c.big, imageExact: true, value: c.eur, sref: { set: c.setc, cn: c.cn, id: c.id } };
   }

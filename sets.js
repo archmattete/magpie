@@ -386,7 +386,7 @@ const SetsView = (() => {
   function newWish(s, c) {
     const now = Date.now();
     return { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: c.name, quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
-      portfolio: currentPortfolio !== 'tutti' ? currentPortfolio : 'personale', condition: '',
+      portfolio: newPf(), condition: '',
       fields: { game: gameLabel(s.g), product: 'Single card', set: s.ja ? `${s.id}: ${s.rawName}` : s.name, number: c.cn, language: s.ja ? 'JP' : 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '' },
       imageUrl: c.imgUrl, imageExact: true, value: c.cur === '€' && c.price != null ? c.price : null,
       ...(s.g === 'magic' ? { sref: { set: s.key, cn: c.cn, id: c.k } } : {}),

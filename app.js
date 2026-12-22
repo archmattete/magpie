@@ -182,8 +182,11 @@ const savePortfolios = () => {
 };
 // Avvisa la sincronizzazione che qualcosa è cambiato (se è attiva)
 const syncSoon = () => { if (typeof Sync !== 'undefined') Sync.schedule(); };
-const pf = i => i.portfolio || 'personale';
-const pfName = id => portfolios.find(p => p.id === id)?.name || 'Personal';
+// Un oggetto senza portfolio, o con un portfolio che non esiste più, sta nel primo della lista (il principale)
+const pf = i => { const id = i.portfolio || 'personale'; return portfolios.some(p => p.id === id) ? id : portfolios[0].id; };
+const pfName = id => (portfolios.find(p => p.id === id) || portfolios[0]).name;
+// Portfolio per un oggetto nuovo: quello che stai guardando, altrimenti il principale
+const newPf = () => currentPortfolio !== 'tutti' ? currentPortfolio : portfolios[0].id;
 const inPortfolio = i => currentPortfolio === 'tutti' || pf(i) === currentPortfolio;
 
 function ensurePortfolio(name) {
@@ -1284,7 +1287,7 @@ async function applyBundledFixes() {
   if (!localStorage.getItem('move:pkmn-1')) {
     const dest = portfolios.find(p => p.id !== 'personale' && norm(p.name).includes('pokemon'));
     if (dest) {
-      const mv = items.filter(i => pf(i) === 'personale' && i.type === 'carte' && colorKey(i) === 'pokemon');
+      const mv = items.filter(i => (i.portfolio || 'personale') === 'personale' && i.type === 'carte' && colorKey(i) === 'pokemon');
       if (mv.length) {
         const now = Date.now();
         mv.forEach(i => { i.portfolio = dest.id; i.updatedAt = now; });

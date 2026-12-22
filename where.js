@@ -235,7 +235,7 @@ const Where = (() => {
     const kind = { booster_pack: 'Booster pack', booster_box: 'Booster box / display', bundle: 'Bundle / ETB', deck: 'Precon deck', multiple_decks: 'Precon deck', box_set: 'Collection box / tin' }[p.cat] || 'Other sealed';
     const now = Date.now();
     const it = { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: p.title, quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
-      portfolio: currentPortfolio !== 'tutti' ? currentPortfolio : 'personale', condition: '',
+      portfolio: newPf(), condition: '',
       fields: { game: p.game, product: kind, set: p.set, language: 'EN' }, imageUrl: p.img || undefined, imageExact: !!p.img, noAutoImage: !p.img || undefined, value: p.price ?? null };
     items.push(it); await DB.put(it);
     render();
