@@ -156,10 +156,12 @@ const Magpie = (() => {
     // passo furtivo: passi lunghi e lenti, senza fermarsi: alza la zampa, la allunga, la posa piano
     const sneak = (to) => { let i = 0; while (x < to) { const w = i++ % 2 ? 'walk2' : 'walk1';
       add(.18, w, 1, sc(8)); add(.14, w, 1, sc(3)); add(.18, 'stand', 1, sc(5)); } };
-    // fuga: tre balzi, passa dietro il + ed esce dal bordo destro
-    const dash = () => { const d = (innerWidth + sc(80) - x) / 3;
-      for (let i = 0; i < 3; i++) { add(i ? F : 2 * F, 'crouch', 1); add(6 * F, 'hop', 1, d, Math.min(d * .3, sc(45))); } };
-    sneak(innerWidth * .5);                                  // entra piano piano da sinistra fino a metà schermo, come per non farsi vedere
+    // fuga: tre balzi verso destra; l'ultimo scavalca il + ed esce proprio dal bordo dello schermo
+    const dash = () => { const L2 = (fr ? fr.left : innerWidth - sc(70)) - sc(40), d = (L2 - x) / 2;   // due balzi fino al +, il terzo lo scavalca
+      add(2 * F, 'crouch', 1); add(6 * F, 'hop', 1, d, Math.min(d * .3, sc(45)));
+      add(F, 'crouch', 1); add(6 * F, 'hop', 1, d, Math.min(d * .3, sc(45)));
+      add(F, 'crouch', 1); add(7 * F, 'hop', 1, innerWidth + sc(80) - x, sc(95)); };
+    sneak(innerWidth * .5 - sc(96));                         // entra piano piano da sinistra, come per non farsi vedere (si ferma un po' prima di metà schermo)
     add(.35, 'stand', 1); add(2 * F, 'blink', 1); add(.3, 'stand', 1);
     add(2 * F, 'crouch', 1); add(3 * F, 'hop', 1, 0, sc(8));                  // saltello e si gira verso di te
     add(.45, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
@@ -169,7 +171,7 @@ const Magpie = (() => {
     dash();
     const END = t;
     return {
-      z: fab ? Math.max(1, (+getComputedStyle(fab).zIndex || 6) - 1) : 5,      // sotto il +, così ci passa dietro
+      z: 90,                                                                    // sopra il +: con l'ultimo balzo lo scavalca
       render(tt, tb) {
         if (tb >= END) return false;
         let s = S[0]; for (const q of S) { if (q.t <= tb + 1e-6) s = q; else break; }
