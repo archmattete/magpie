@@ -3,7 +3,8 @@
 //   stacca la cifra col becco e vola via; poi la cifra torna al suo posto;
 // · "passeggiata": entra furtiva sul fondo dello schermo, a passi lenti, si gira verso di te inclinando la testa,
 //   poi scappa a saltelli rapidi dietro il + ed esce dal bordo destro;
-// · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va.
+// · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va;
+// · "nido": si posa sui filtri in alto, ne spinge via due col becco e si accomoda nel varco come in un nido, poi vola via.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
 // al secondo e a scatti di un pixel d'arte, come uno sprite. Si spegne nel Menu → Notifications ("Idle magpie")
@@ -182,6 +183,90 @@ const Magpie = (() => {
     };
   }
 
+  // ---------- scena 4: il nido tra i filtri ----------
+  // si posa sui filtri in alto (Books, Films…), ne becca due e li spinge un po' di lato per farsi spazio,
+  // poi si accomoda nel varco come in un nido, si sistema le piume e ti guarda; quando vola via i filtri tornano a posto.
+  // È solo visiva: non cambia il filtro scelto e non blocca i tocchi.
+  function chipPair() {
+    const bar = document.getElementById('tabs'); if (!bar) return null;
+    const br = bar.getBoundingClientRect(); if (!br.width || br.top < 40 || br.bottom > innerHeight * .5) return null;
+    const vis = [...bar.children].filter(c => { const r = c.getBoundingClientRect(); return r.width && r.left >= 4 && r.right <= innerWidth - 4; });
+    if (vis.length < 2) return null;
+    const i = Math.floor(rnd(0, vis.length - 1)), j = vis.length > 2 && i === 0 && Math.random() < .6 ? 1 : i;   // meglio non partire da "All"
+    return [vis[j], vis[j + 1]];
+  }
+  function chipnest() {
+    const [A, B] = chipPair(), ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+    const GY = snap(ra.top + 1), SEAT = snap(ra.top + sc(15));                       // in piedi sopra i filtri; seduta, un po' dentro il varco
+    const PA = { x: snap(ra.left + ra.width * .62), y: GY }, PB = { x: snap(rb.left + rb.width * .38), y: GY };
+    const MID = { x: snap((ra.right + rb.left) / 2), y: GY };
+    const FROM = { x: innerWidth + sc(60), y: -sc(40) };
+    const push = sc(14);                                                               // quanto sposta ogni filtro
+    const old = [A, B].map(c => [c.style.transform, c.style.transition]);
+    const nudge = (c, dx, d = .18) => { c.style.transition = `transform ${d}s steps(3)`; c.style.transform = dx ? `translateX(${dx}px)` : old[c === A ? 0 : 1][0]; };
+    const T = { land: 2.0, peckA: 2.7, hopB: 4.2, peckB: 4.75, hopM: 5.9, sit: 6.5, look: 8.0, up: 10.6, gone: 12.4 };
+    let did = {};
+    const once = (k, f) => { if (!did[k]) { did[k] = 1; f(); } };
+    const dust = (x, y, n = 5) => { for (let i = 0; i < n; i++) spark(x, y, rnd(.2, .45), rnd(-60, 60), rnd(-70, -10)); };
+    const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
+      if (tb < t1 + c) return { pose: 'crouch', ...a, dir };
+      if (tb < t1 + c + dur) { const u = (tb - t1 - c) / dur; return { pose: 'hop', x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - hgt * 4 * u * (1 - u), dir }; }
+      return { pose: 'crouch', ...b, dir }; };
+    function bird(tb) {
+      if (tb < .3) return null;
+      if (tb < T.land) {   // arriva planando dall'alto a destra e frena sopra il primo filtro
+        const u = (tb - .3) / (T.land - .3), n = Math.round(tb * 15);
+        return { pose: u > .4 && u < .7 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, PA.x, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.5) - sc(14) * Math.sin(Math.PI * 2 * u) * (1 - u), dir: -1 };
+      }
+      if (tb < T.land + .13) return { pose: 'crouch', ...PA, dir: -1 };
+      const h = hop(tb, T.hopB, PA, PB, sc(16), .32, 1) || hop(tb, T.hopM, PB, MID, sc(12), .26, -1); if (h) return h;
+      if (tb < T.peckA) return { pose: tb > 2.35 && tb < 2.48 ? 'blink' : 'stand', ...PA, dir: -1 };
+      if (tb < T.hopB) {   // becca il primo filtro due volte e lo spinge a sinistra
+        const s = tb - T.peckA, pk = (s < .2) || (s > .55 && s < .75);
+        if (s > .07) once('a1', () => { nudge(A, -push * .5); dust(PA.x - sc(30), GY + sc(4)); });
+        if (s > .62) once('a2', () => { nudge(A, -push); dust(PA.x - sc(30), GY + sc(4)); });
+        return { pose: pk ? 'peck' : s > 1.1 && s < 1.23 ? 'tail' : 'stand', ...PA, dir: -1 };
+      }
+      if (tb < T.peckB) return { pose: 'stand', ...PB, dir: 1 };
+      if (tb < T.hopM) {   // poi il secondo, verso destra
+        const s = tb - T.peckB, pk = (s < .2) || (s > .5 && s < .7);
+        if (s > .07) once('b1', () => { nudge(B, push * .5); dust(PB.x + sc(30), GY + sc(4)); });
+        if (s > .57) once('b2', () => { nudge(B, push); dust(PB.x + sc(30), GY + sc(4)); });
+        return { pose: pk ? 'peck' : s > .85 && s < .98 ? 'blink' : 'stand', ...PB, dir: 1 };
+      }
+      if (tb < T.sit) {   // si gira, guarda il varco e ci scende dentro a piccoli scatti
+        const u = (tb - T.hopM - .46) / (T.sit - T.hopM - .46);
+        return { pose: u < .5 ? 'stand' : 'crouch', x: MID.x, y: lerp(GY, SEAT, sm(u * 1.4)), dir: -1, gy: SEAT };
+      }
+      if (tb < T.look) {   // si accomoda: si gonfia e si sistema le piume con il becco
+        const s = tb - T.sit;
+        const pose = s < .3 ? 'crouch' : s < .5 ? 'tail' : s < .75 ? 'crouch' : s < 1.0 ? 'peck' : s < 1.15 ? 'crouch' : s < 1.35 ? 'peck' : 'crouch';
+        if (s > .35) once('fluff', () => dust(MID.x, SEAT - sc(30), 4));
+        return { pose, x: MID.x, y: SEAT + (s > 1.4 && Math.floor(s * 15) % 10 < 1 ? -PX : 0), dir: -1, gy: SEAT };
+      }
+      if (tb < T.up) {   // ti guarda dal suo nido, inclina la testa
+        const s = tb - T.look;
+        const pose = s < .4 ? 'front' : s < 1.0 ? 'ftiltR' : s < 1.15 ? 'front' : s < 1.7 ? 'ftiltL' : s < 1.85 ? 'fblink' : 'front';
+        return { pose, x: MID.x, y: SEAT, dir: 0, gy: SEAT };
+      }
+      if (tb < T.up + .13) return { pose: 'crouch', x: MID.x, y: SEAT, dir: 1, gy: SEAT };
+      const u = (tb - T.up - .13) / 1.6, n = Math.round(tb * 15); if (u > 1) return null;   // vola via in alto a destra
+      once('back', () => { nudge(A, 0, .4); nudge(B, 0, .4); });                          // e i filtri tornano al loro posto
+      return { pose: FLAP[n % 4], x: lerp(MID.x, MID.x + sc(360), u ** 1.2), y: SEAT - sc(260) * u - sc(18) * Math.sin(Math.PI * u), dir: 1 };
+    }
+    const restore = () => [A, B].forEach((c, k) => { c.style.transform = old[k][0]; setTimeout(() => { c.style.transition = old[k][1]; }, 450); });
+    return {
+      z: 90,
+      render(tt, tb) {
+        const b = bird(tb);
+        if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? b.y); else draw(null);
+        return tb < T.gone;
+      },
+      flee() { restore(); },
+      cleanup() { restore(); },
+    };
+  }
+
   // ---------- scena 3: il regalo ----------
   // le gazze (come i corvi) a volte portano piccoli "doni": arriva in volo con un oggetto luccicante nel becco,
   // lo posa sopra il tasto +, lo sistema col becco, ti guarda e se ne va; il dono brilla ancora un po', poi svanisce in scintille
@@ -351,12 +436,12 @@ const Magpie = (() => {
   }
   function play(name) {
     if (on || !canShow()) return false;
-    const can = { steal: !!valueEl(), stroll: true, gift: true };
+    const can = { steal: !!valueEl(), stroll: true, gift: true, chipnest: !!chipPair() };
     if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
       const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
     PX = innerWidth > 900 ? 4 : 3;                     // un po' più grande sugli schermi larghi
     lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
-    const make = { steal, stroll, gift }[name];
+    const make = { steal, stroll, gift, chipnest }[name];
     mount(90); scene = make(); wrap.style.zIndex = scene.z;
     t0 = performance.now(); raf = requestAnimationFrame(tick);
     return true;
