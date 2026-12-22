@@ -1014,7 +1014,7 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 /* 🐦 gazza in idle (magpie.js): sopra tutto ma non riceve mai i tocchi */
 .mpx-wrap { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .mpx-burst { position: fixed; left: 0; top: 0; z-index: 88; pointer-events: none; image-rendering: pixelated; }
-.mpx-feather { position: fixed; left: 0; top: 0; z-index: 88; pointer-events: none; background: url(magpie-feather.png) center / 100% 100% no-repeat; image-rendering: pixelated; will-change: transform; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+.mpx-feather { position: fixed; left: 0; top: 0; z-index: 88; pointer-events: none; background: url(magpie-feather.png) 0 0 no-repeat; image-rendering: pixelated; will-change: transform; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
 .mpx-bird { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: url(magpie-sprites.png) no-repeat; image-rendering: pixelated; will-change: transform; }
 .mpx-sh { position: absolute; left: 0; top: 0; background: rgba(0,0,0,.45); }
 .mpx-sp { position: absolute; left: 0; top: 0; }

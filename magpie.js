@@ -381,69 +381,53 @@ const Magpie = (() => {
     if (!on) arm();
   }
   // ---------- la piuma: ogni tanto, anche mentre usi l'app, scende una piuma lenta che ondeggia e svanisce ----------
+  // magpie-feather.png: turnaround della piuma, 16 viste 21×21 mentre ruota su se stessa (0°, 22,5°, … 337,5°)
+  const FN = 16, FS = 21;
   let featherOn = false, featherPx = null;
-  function featherPixels(cb) {   // i pixel della piuma (posizione e colore), per farla esplodere
+  function featherPixels(cb) {   // i pixel di ogni vista (posizione e colore), per farla esplodere
     if (featherPx) return cb(featherPx);
     const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
       const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; featherPx = [];
-      for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const k = (j * c.width + i) * 4; if (d[k + 3] > 128) featherPx.push([i - c.width / 2, j - c.height / 2, `rgb(${d[k]},${d[k + 1]},${d[k + 2]})`]); }
+      for (let n = 0; n < FN; n++) { const L = []; featherPx.push(L);
+        for (let j = 0; j < FS; j++) for (let i = 0; i < FS; i++) { const k = (j * c.width + n * FS + i) * 4; if (d[k + 3] > 128) L.push([i - FS / 2, j - FS / 2, `rgb(${d[k]},${d[k + 1]},${d[k + 2]})`]); } }
       cb(featherPx); };
     im.src = 'magpie-feather.png';
   }
   function feather() {
     if (featherOn || reduced()) return false;
     featherOn = true;
-    const K = innerWidth > 900 ? 3 : 2, size = 25 * K;                 // 25×25 pixel d'arte (magpie-feather.png)
+    const K = innerWidth > 900 ? 3 : 2, size = FS * K;
     const f = document.createElement('div'); f.className = 'mpx-feather'; f.setAttribute('aria-hidden', 'true');
-    f.style.width = f.style.height = size + 'px'; f.style.transform = `translate(-999px,-999px)`; document.body.appendChild(f);
+    f.style.width = f.style.height = size + 'px'; f.style.backgroundSize = `${FN * size}px ${size}px`;
+    f.style.transform = `translate(-999px,-999px)`; document.body.appendChild(f);
     featherPixels(() => {});
-    // moto da "foglia che cade" (studiato su un'animazione di riferimento): planate di lato che scendono e risalgono
-    // con la punta in alto alla fine, una pausa in cui la piuma si gira di taglio e riparte dall'altra parte;
-    // ogni tanto qualche capriola rapida in cui scende più svelta
-    const H = innerHeight, W = innerWidth, mid = W / 2, sY = H / 915, sX = Math.min(W, 700) / 412;
-    let x = mid + rnd(-.25, .25) * W, y = -size * .6, last = performance.now(), ang = 0, sx = 1, face = 1;
-    let dir = x > mid ? -1 : 1, seg = null;
-    function glide() {
-      const near = x < W * .22 ? 1 : x > W * .78 ? -1 : 0; dir = near || dir;
-      const room = dir > 0 ? W - size * .7 - x : x - size * .7;            // non esce dai bordi
-      seg = { k: 'glide', x0: x, y0: y, dir, dx: Math.max(20, Math.min(room, rnd(70, 165) * sX)), sink: rnd(45, 105) * sY, sw: rnd(28, 62) * sY, d: rnd(.85, 1.45), t: 0 };
-    }
-    function turn() {   // si gira di taglio e cambia verso
-      seg = Math.random() < .22 ? { k: 'tumble', x0: x, y0: y, n: Math.floor(rnd(2, 4)), d: rnd(.7, 1.05), drop: rnd(60, 120) * sY, drift: rnd(-25, 25) * sX, t: 0 }
-                                : { k: 'turn', x0: x, y0: y, d: rnd(.28, .5), drop: rnd(6, 18) * sY, t: 0 };
-      dir = -dir;
-    }
-    glide();
+    // moto morbido e calmo: la deriva di lato è la somma di onde lente con periodi diversi (mai uguale, mai ritmata);
+    // la piuma ruota su se stessa con una velocità che cambia piano: a volte quasi ferma, a volte una girata lenta
+    const H = innerHeight, W = innerWidth, mid = W / 2, A = Math.min(W * .34, 260);
+    const wv = [[rnd(.10, .14), .55], [rnd(.19, .26), .3], [rnd(.33, .45), .15]].map(([fq, a]) => [2 * Math.PI * fq, a, rnd(0, 6.28)]);
+    const sp = [[rnd(.05, .08), rnd(0, 6.28)], [rnd(.11, .16), rnd(0, 6.28)]];
+    const v0 = (H + size) / rnd(20, 24), x0 = mid + rnd(-.15, .15) * W;
+    const X = t => x0 + A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(w * t + p), 0) - A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(p), 0) * Math.exp(-t / 3);
+    let t = 0, y = -size, last = performance.now(), phi = rnd(0, 1), ang = 0, px = X(0);
     function tick(now) {
-      const dt = Math.min(.05, (now - last) / 1000); last = now; seg.t += dt;
-      const u = Math.min(1, seg.t / seg.d);
-      let tgt = 0;
-      if (seg.k === 'glide') {
-        x = seg.x0 + seg.dir * seg.dx * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));   // parte piano, scivola, frena
-        y = seg.y0 + seg.sink * u + seg.sw * Math.sin(Math.PI * u);                        // scende a metà, risale un po' alla fine
-        const vy = seg.sink + seg.sw * Math.PI * Math.cos(Math.PI * u), vx = seg.dx * (1 - Math.cos(2 * Math.PI * u)) + 1;
-        tgt = seg.dir * Math.max(-40, Math.min(40, Math.atan2(vy, vx) * 57)); face = seg.dir; sx = face;   // punta nel verso del moto
-        if (u >= 1) turn();
-      } else if (seg.k === 'turn') {
-        y = seg.y0 + seg.drop * u; sx = face * Math.cos(Math.PI * u); tgt = ang * .6;       // di taglio a metà giro
-        if (u >= 1) { face = -face; glide(); }
-      } else {
-        y = seg.y0 + seg.drop * u * u * .4 + seg.drop * .6 * u; x = seg.x0 + seg.drift * u;
-        sx = Math.cos(Math.PI * seg.n * u) * face; tgt = 25 * Math.sin(Math.PI * 2 * seg.n * u);
-        if (u >= 1) { if (seg.n % 2) face = -face; glide(); }
-      }
-      ang += (tgt - ang) * Math.min(1, dt * 9);
-      const q = Math.round(sx * 6) / 6 || .08;                                              // lo schiacciamento a gradini, come i pixel
-      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${Math.round(ang / 3) * 3}deg) scale(${q},1)`;
-      if (y + size * .85 >= H) { burst(x, y + size / 2, Math.round(ang / 3) * 3, K); f.remove(); return; }   // tocca il fondo: esplode in pixel
+      const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+      const x = Math.max(size * .6, Math.min(W - size * .6, X(t))), vx = (x - px) / Math.max(dt, 1e-3); px = x;
+      const spin = .16 * (Math.sin(sp[0][0] * 6.28 * t + sp[0][1]) + .6 * Math.sin(sp[1][0] * 6.28 * t + sp[1][1]));   // giri al secondo, lenti e variabili
+      phi = (phi + spin * dt + 1) % 1;
+      y += v0 * (.8 + .35 * Math.min(1, Math.abs(vx) / 60)) * dt;          // scivolando di lato scende un filo più svelta
+      ang += (Math.max(-20, Math.min(20, vx * .35)) - ang) * Math.min(1, dt * 1.5);   // si inclina dolcemente nel verso in cui va
+      const fr = Math.floor(phi * FN) % FN;
+      f.style.backgroundPosition = `${-fr * size}px 0`;
+      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${Math.round(ang / 3) * 3}deg)`;
+      if (y + size * .85 >= H) { burst(x, y + size / 2, Math.round(ang / 3) * 3, K, fr); f.remove(); return; }   // tocca il fondo: esplode in pixel
       if (!document.body.contains(f)) { featherOn = false; return; }
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
     return true;
   }
-  function burst(cx, cy, ang, K) {
-    featherPixels(px => {
+  function burst(cx, cy, ang, K, fr) {
+    featherPixels(all => { const px = all[fr || 0];
       const R = 220, c = document.createElement('canvas'); c.className = 'mpx-burst'; c.width = c.height = 2 * R; c.setAttribute('aria-hidden', 'true');
       c.style.transform = `translate(${Math.round(cx - R)}px,${Math.round(cy - R)}px)`; document.body.appendChild(c);
       const g = c.getContext('2d'), a = ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
