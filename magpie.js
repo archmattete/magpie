@@ -408,15 +408,31 @@ const Magpie = (() => {
     const sp = [[rnd(.05, .08), rnd(0, 6.28)], [rnd(.11, .16), rnd(0, 6.28)]];
     const v0 = (H + size) / rnd(20, 24), x0 = mid + rnd(-.15, .15) * W;
     const X = t => x0 + A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(w * t + p), 0) - A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(p), 0) * Math.exp(-t / 3);
-    let t = 0, y = -size, last = performance.now(), phi = rnd(0, 1), ang = 0, px = X(0);
+    let t = 0, y = -size, last = performance.now(), phi = rnd(0, 1), ang = 0, px = X(0), x = px, fr = 0;
+    // se provi a toccarla scivola via; al terzo tentativo la prendi ed esplode
+    let ox = 0, ovx = 0, ovy = 0, extraSpin = 0, tries = 0, gone = false;
+    f.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (gone) return;
+      if (++tries >= 3) { gone = true; burst(x, y + size / 2, Math.round(ang / 3) * 3, K, fr); f.remove(); return; }
+      const away = x >= e.clientX ? 1 : -1, room = away > 0 ? W - size * .6 - x : x - size * .6;
+      ovx = away * Math.min(room * 2.2, rnd(240, 320) * (K / 2)) + rnd(-20, 20);   // uno sbuffo d'aria la spinge via
+      ovy = -rnd(70, 110);                                                         // e la solleva un poco
+      extraSpin = away * rnd(1.2, 1.8);                                            // girandosi su se stessa
+    });
+    f.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
     function tick(now) {
+      if (gone) return;
       const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
-      const x = Math.max(size * .6, Math.min(W - size * .6, X(t))), vx = (x - px) / Math.max(dt, 1e-3); px = x;
-      const spin = .16 * (Math.sin(sp[0][0] * 6.28 * t + sp[0][1]) + .6 * Math.sin(sp[1][0] * 6.28 * t + sp[1][1]));   // giri al secondo, lenti e variabili
+      const damp = Math.exp(-2.4 * dt); ox += ovx * dt; ovx *= damp; ovy *= damp; extraSpin *= Math.exp(-1.6 * dt);
+      x = X(t) + ox;
+      if (x < size * .6 || x > W - size * .6) { const c = Math.max(size * .6, Math.min(W - size * .6, x)); ox += c - x; x = c; ovx = -ovx * .3; }
+      const vx = (x - px) / Math.max(dt, 1e-3); px = x;
+      const spin = .16 * (Math.sin(sp[0][0] * 6.28 * t + sp[0][1]) + .6 * Math.sin(sp[1][0] * 6.28 * t + sp[1][1])) + extraSpin;   // giri al secondo, lenti e variabili
       phi = (phi + spin * dt + 1) % 1;
-      y += v0 * (.8 + .35 * Math.min(1, Math.abs(vx) / 60)) * dt;          // scivolando di lato scende un filo più svelta
+      y += (v0 * (.8 + .35 * Math.min(1, Math.abs(vx) / 60)) + ovy) * dt;  // scivolando di lato scende un filo più svelta
       ang += (Math.max(-20, Math.min(20, vx * .35)) - ang) * Math.min(1, dt * 1.5);   // si inclina dolcemente nel verso in cui va
-      const fr = Math.floor(phi * FN) % FN;
+      fr = Math.floor(phi * FN) % FN;
       f.style.backgroundPosition = `${-fr * size}px 0`;
       f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${Math.round(ang / 3) * 3}deg)`;
       if (y + size * .85 >= H) { burst(x, y + size / 2, Math.round(ang / 3) * 3, K, fr); f.remove(); return; }   // tocca il fondo: esplode in pixel
