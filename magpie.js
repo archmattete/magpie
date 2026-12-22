@@ -380,13 +380,43 @@ const Magpie = (() => {
     if (on) flee();
     if (!on) arm();
   }
+  // ---------- la piuma: ogni tanto, anche mentre usi l'app, scende una piuma lenta che ondeggia e svanisce ----------
+  let featherOn = false;
+  function feather() {
+    if (featherOn || reduced()) return false;
+    featherOn = true;
+    const K = innerWidth > 900 ? 3 : 2, size = 25 * K;                 // 25×25 pixel d'arte (magpie-feather.png)
+    const f = document.createElement('div'); f.className = 'mpx-feather'; f.setAttribute('aria-hidden', 'true');
+    f.style.width = f.style.height = size + 'px'; f.style.transform = `translate(-999px,-999px)`; document.body.appendChild(f);
+    const H = innerHeight, x0 = innerWidth * (.2 + Math.random() * .6), A = Math.min(70, innerWidth * .1);
+    const P = rnd(2.4, 3.0), om = 2 * Math.PI / P, ph0 = rnd(0, 6.28);  // un'oscillazione ogni ~2,7 s
+    const dur = rnd(10, 12), v0 = (H + size) / (dur * .675), fadeY = H - size * 1.6;
+    let y = -size, last = performance.now(), t = 0, fade = 0;
+    function tick(now) {
+      const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+      const ph = ph0 + om * t, c = Math.cos(ph);
+      y += v0 * (.35 + .65 * c * c) * dt;                                // scende piano agli estremi dell'oscillazione, più svelta nel mezzo
+      const x = x0 + A * Math.sin(ph), ang = Math.round(26 * c / 3) * 3;   // si inclina nel verso in cui scivola
+      if (y > fadeY) fade = Math.min(1, fade + dt / 1.2);
+      f.style.opacity = Math.round((1 - fade) * 5) / 5;                     // svanisce a scatti, come i pixel
+      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${ang}deg)`;
+      if (fade >= 1 || !document.body.contains(f)) { f.remove(); featherOn = false; return; }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+    return true;
+  }
+  function featherTimer() {   // controlla ogni 45 s; una volta su dieci scende una piuma (in media ogni 7-8 minuti)
+    setInterval(() => { if (enabled() && document.visibilityState === 'visible' && !on && Math.random() < .1) feather(); }, 45000);
+  }
+
   function init() {
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'])
       addEventListener(ev, activity, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (on) stop(); clearTimeout(timer); } else arm(); });
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
-    arm();
+    arm(); featherTimer();
   }
-  return { init, play, flee, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
+  return { init, play, flee, feather, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
 })();
 Magpie.init();
