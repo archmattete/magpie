@@ -3,14 +3,15 @@
 //   stacca la cifra col becco e vola via; poi la cifra torna al suo posto;
 // · "passeggiata": entra furtiva sul fondo dello schermo, a passi lenti, si gira verso di te inclinando la testa,
 //   poi scappa a saltelli rapidi dietro il + ed esce dal bordo destro;
-// · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va.
+// · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va;
+// · "pisolino" (più rara): si posa sul pulsante Collection, si accuccia e si addormenta con piccole "z"; se la tocchi si sveglia di soprassalto.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
 // al secondo e a scatti di un pixel d'arte, come uno sprite. Si spegne nel Menu → Notifications ("Idle magpie")
 // e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
   const IDLE_MS = 30000, FW = 37, FH = 41;
-  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2'];
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep'];
   const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
   const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
   let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
@@ -182,6 +183,73 @@ const Magpie = (() => {
     };
   }
 
+  // ---------- scena 4: il pisolino ----------
+  // si posa sul pulsante Collection, si guarda intorno, si gira un paio di volte per sistemarsi, si accuccia
+  // e si addormenta: respira piano e salgono piccole "z" a pixel. Dopo un po' si sveglia, si stiracchia e vola via.
+  // Se la tocchi mentre dorme si sveglia di soprassalto (un balzo e un "!") e scappa.
+  function napSpot() {
+    const b = document.querySelector('#wishseg > :first-child'); if (!b) return null;
+    const r = b.getBoundingClientRect(); return r.width && r.top > 80 && r.bottom < innerHeight - 80 ? r : null;
+  }
+  const ZMAP = [['zzzz', '..z.', '.z..', 'zzzz'], ['zzzzz', '...z.', '..z..', '.z...', 'zzzzz']];
+  function nap() {
+    const r = napSpot(), GY = snap(r.top + 1), SPOT = { x: snap(r.left + r.width * .55), y: GY };
+    const FROM = { x: -sc(60), y: Math.max(-sc(30), GY - sc(330)) };
+    const T = { land: 2.2, turn1: 3.7, turn2: 4.25, doze: 4.9, sleep: 7.0, wake: 17.0, up: 19.6, gone: 21.4 };
+    const zs = []; let nextZ = T.sleep + .4, zi = 0;
+    const hop = (tb, t1, a, hgt, dur, d0, d1) => { if (tb < t1 || tb >= t1 + dur) return null; const u = (tb - t1) / dur;
+      return { pose: u < .2 || u > .8 ? 'crouch' : 'hop', x: a.x, y: a.y - hgt * 4 * u * (1 - u), dir: u < .5 ? d0 : d1 }; };
+    function bird(tb) {
+      if (tb < .3) return null;
+      if (tb < T.land) {   // arriva planando da sinistra
+        const u = (tb - .3) / (T.land - .3), n = Math.round(tb * 15);
+        return { pose: u > .45 && u < .7 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, SPOT.x, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.6) - sc(16) * Math.sin(Math.PI * 2 * u) * (1 - u), dir: 1 };
+      }
+      if (tb < T.land + .13) return { pose: 'crouch', ...SPOT, dir: 1 };
+      const h = hop(tb, T.turn1, SPOT, sc(6), .3, 1, -1) || hop(tb, T.turn2, SPOT, sc(5), .3, -1, 1); if (h) return h;   // si gira un paio di volte, come per sistemarsi
+      if (tb < T.turn1) { const s = tb - T.land; return { pose: s > .5 && s < .63 ? 'blink' : s > .9 && s < 1.05 ? 'tail' : 'stand', ...SPOT, dir: s > 1.15 && s < 1.4 ? -1 : 1 }; }
+      if (tb < T.doze) return { pose: 'stand', ...SPOT, dir: tb < T.turn2 ? -1 : 1 };
+      if (tb < T.sleep) {   // si accuccia e le si chiudono gli occhi, piano piano
+        const s = tb - T.doze;
+        const pose = s < .5 ? 'crouch' : s < .8 ? 'sleep' : s < 1.2 ? 'crouch' : s < 1.75 ? 'sleep' : s < 1.9 ? 'crouch' : 'sleep';
+        return { pose, ...SPOT, dir: 1 };
+      }
+      if (tb < T.wake) { const s = tb - T.sleep; return { pose: 'sleep', x: SPOT.x, y: GY - (s % 2.4 > 1.5 ? PX : 0), dir: 1, gy: GY }; }   // respira
+      if (tb < T.up) {   // si sveglia, si stiracchia e ti guarda
+        const s = tb - T.wake;
+        const pose = s < .3 ? 'crouch' : s < .45 ? 'sleep' : s < .7 ? 'crouch' : s < .85 ? 'blink' : s < 1.2 ? 'stand' : s < 1.45 ? 'tail' : s < 1.6 ? 'stand' : s < 1.75 ? 'tail' : s < 1.95 ? 'stand' : 'front';
+        return { pose, ...SPOT, dir: pose === 'front' ? 0 : 1 };
+      }
+      if (tb < T.up + .13) return { pose: 'crouch', ...SPOT, dir: 1 };
+      const u = (tb - T.up - .13) / 1.6, n = Math.round(tb * 15); if (u > 1) return null;   // vola via in alto a destra
+      return { pose: FLAP[n % 4], x: lerp(SPOT.x, SPOT.x + sc(400), u ** 1.2), y: GY - sc(330) * u - sc(18) * Math.sin(Math.PI * u), dir: 1 };
+    }
+    function zTick(t, dt, sleeping) {   // le "z": nascono sopra la testa, salgono ondeggiando e svaniscono a scatti
+      if (sleeping && t >= nextZ) {
+        const m = ZMAP[zi++ % 2], c = document.createElement('canvas'); c.width = m[0].length; c.height = m.length; c.className = 'mpx-z';
+        const g = c.getContext('2d'); g.fillStyle = '#d9defa'; m.forEach((row, j) => [...row].forEach((ch, i) => ch === 'z' && g.fillRect(i, j, 1, 1)));
+        c.style.width = m[0].length * PX + 'px'; c.style.height = m.length * PX + 'px'; wrap.appendChild(c);
+        zs.push({ c, x: SPOT.x + sc(6), y: GY - sc(78), age: 0, ph: rnd(0, 6) }); nextZ = t + rnd(1.3, 1.9);
+      }
+      for (let i = zs.length - 1; i >= 0; i--) { const z = zs[i]; z.age += dt;
+        if (z.age > 2.6) { z.c.remove(); zs.splice(i, 1); continue; }
+        z.c.style.opacity = Math.ceil((1 - z.age / 2.6) * 4) / 4;
+        z.c.style.transform = `translate(${snap(z.x + sc(14) * z.age + sc(6) * Math.sin(z.age * 2.4 + z.ph))}px,${snap(z.y - sc(26) * z.age)}px)`; }
+    }
+    const clear = () => zs.splice(0).forEach(z => z.c.remove());
+    return {
+      z: 90, jolt: true,
+      render(tt, tb, dt) {
+        const b = bird(tb);
+        if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? b.y); else draw(null);
+        zTick(tt, dt || 0, tb >= T.sleep && tb < T.wake);
+        return tb < T.gone || zs.length > 0;
+      },
+      after(t, dt) { zTick(t, dt, false); return zs.length > 0; },
+      cleanup: clear,
+    };
+  }
+
   // ---------- scena 3: il regalo ----------
   // le gazze (come i corvi) a volte portano piccoli "doni": arriva in volo con un oggetto luccicante nel becco,
   // lo posa sopra il tasto +, lo sistema col becco, ti guarda e se ne va; il dono brilla ancora un po', poi svanisce in scintille
@@ -328,7 +396,15 @@ const Magpie = (() => {
   // ---------- fuga al primo tocco: decolla da dove si trova ----------
   function fleeTick(tb) {
     if (leaving.t < 0) { draw(null); return false; }
-    const s = tb - leaving.t, dir = leaving.dir;
+    let s = tb - leaving.t; const dir = leaving.dir;
+    if (leaving.jolt) {   // svegliata di soprassalto: un balzo sul posto con un "!" sopra la testa e poi scappa
+      if (!leaving.bang) { const c = leaving.bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
+        const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
+        c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(leaving.x + sc(4))}px,${snap(leaving.y - sc(84))}px)`; wrap.appendChild(c); }
+      if (s > .7) leaving.bang.remove();
+      if (s < .4) { const u = s / .4; draw(u < .15 ? 'crouch' : 'up', leaving.x, leaving.y - sc(16) * Math.sin(Math.PI * Math.min(1, u * 1.3)), 1, leaving.gy); return true; }
+      s -= .4;
+    }
     if (s < F) { draw('crouch', leaving.x, leaving.y, dir, leaving.gy); return true; }
     const u = s - F, n = Math.round(tb * 15);
     draw(FLAP[n % 4], leaving.x + dir * sc(260) * u * (1 + u), leaving.y - sc(150) * u * (1 + .6 * u), dir === 0 ? 1 : dir, leaving.gy);
@@ -351,12 +427,12 @@ const Magpie = (() => {
   }
   function play(name) {
     if (on || !canShow()) return false;
-    const can = { steal: !!valueEl(), stroll: true, gift: true };
+    const can = { steal: !!valueEl(), stroll: true, gift: true, nap: !!napSpot() && (name === 'nap' || Math.random() < .5) };   // il pisolino è più raro
     if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
       const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
     PX = innerWidth > 900 ? 4 : 3;                     // un po' più grande sugli schermi larghi
     lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
-    const make = { steal, stroll, gift }[name];
+    const make = { steal, stroll, gift, nap }[name];
     mount(90); scene = make(); wrap.style.zIndex = scene.z;
     t0 = performance.now(); raf = requestAnimationFrame(tick);
     return true;
@@ -366,7 +442,7 @@ const Magpie = (() => {
     const t = (performance.now() - t0) / 1000, tb = Math.floor(t * 15) / 15;
     scene.flee?.(t);
     const dir = cur.dir !== 0 ? cur.dir : (cur.x > innerWidth / 2 ? 1 : -1);
-    leaving = { t: tb, x: cur.x, y: cur.y, gy: cur.gy, dir };
+    leaving = { t: tb, x: cur.x, y: cur.y, gy: cur.gy, dir, jolt: !!scene.jolt && lastPose === 'sleep' };
     if (el.style.display === 'none') leaving.t = -9;   // non si vede ancora: niente fuga da mostrare
   }
   function stop() {
