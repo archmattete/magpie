@@ -229,7 +229,7 @@ const Magpie = (() => {
         const m = ZMAP[zi++ % 2], c = document.createElement('canvas'); c.width = m[0].length; c.height = m.length; c.className = 'mpx-z';
         const g = c.getContext('2d'); g.fillStyle = '#d9defa'; m.forEach((row, j) => [...row].forEach((ch, i) => ch === 'z' && g.fillRect(i, j, 1, 1)));
         c.style.width = m[0].length * PX + 'px'; c.style.height = m.length * PX + 'px'; wrap.appendChild(c);
-        zs.push({ c, x: SPOT.x + sc(6), y: GY - sc(78), age: 0, ph: rnd(0, 6) }); nextZ = t + rnd(1.3, 1.9);
+        zs.push({ c, x: SPOT.x + sc(8), y: GY - sc(52), age: 0, ph: rnd(0, 6) }); nextZ = t + rnd(1.3, 1.9);
       }
       for (let i = zs.length - 1; i >= 0; i--) { const z = zs[i]; z.age += dt;
         if (z.age > 2.6) { z.c.remove(); zs.splice(i, 1); continue; }
