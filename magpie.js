@@ -3,7 +3,7 @@
 //   stacca la cifra col becco e vola via; poi la cifra torna al suo posto;
 // · "passeggiata": cammina sul fondo dello schermo, becchetta, si gira verso di te inclinando la testa,
 //   poi passa dietro il + ed esce dal bordo destro (sugli schermi larghi copre la distanza a saltelli);
-// · "regalo": arriva con un oggetto luccicante nel becco, lo posa accanto al +, ti guarda e se ne va.
+// · "regalo": arriva con un oggetto luccicante nel becco (moneta, tappo a corona, gemma), lo posa sopra il +, ti guarda e se ne va.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
 // al secondo e a scatti di un pixel d'arte, come uno sprite. Si spegne nel Menu → Notifications ("Idle magpie")
@@ -183,10 +183,10 @@ const Magpie = (() => {
 
   // ---------- scena 3: il regalo ----------
   // le gazze (come i corvi) a volte portano piccoli "doni": arriva in volo con un oggetto luccicante nel becco,
-  // lo posa accanto al +, lo sistema col becco, ti guarda e se ne va; il dono brilla ancora un po', poi svanisce in scintille
+  // lo posa sopra il tasto +, lo sistema col becco, ti guarda e se ne va; il dono brilla ancora un po', poi svanisce in scintille
   const GIFTS = {
     coin: { pal: { K: '#7a4a10', Y: '#ffcf5a', O: '#d9902a', W: '#fff6d0' }, map: ['..KKK..', '.KYYYK.', 'KYWYYOK', 'KYYWYOK', 'KYYYYOK', '.KOOOK.', '..KKK..'] },
-    ring: { pal: { L: '#e6f6ff', B: '#5ab8ff', D: '#2a6fb0', Y: '#ffcf5a', O: '#c9832a' }, map: ['..LBB..', '..BBD..', '.YYDYY.', 'Y.....O', 'Y.....O', '.Y...O.', '..OOO..'] },
+    cap: { pal: { K: '#4a0c12', L: '#ff5a4a', H: '#ffffff', R: '#d8202a', D: '#8a1219' }, map: ['..KKKKK..', '.KLLHLLK.', 'KRLLLLLRK', 'KDRRRRRDK', 'KRDRDRDRK', '.D.D.D.D.'] },   // tappo a corona rosso
     gem: { pal: { L: '#e9d8ff', W: '#ffffff', B: '#b07aff', D: '#6a3cc0' }, map: ['.LWLBB.', 'LWLBBBD', '.LBBBD.', '..BBD..', '...D...'] },
   };
   function giftSprite(kind) {
@@ -201,16 +201,19 @@ const Magpie = (() => {
     const GY = snap(innerHeight - 18);
     const G = giftSprite(Object.keys(GIFTS)[Math.floor(rnd(0, 3))]); wrap.appendChild(G.c);
     const gsh = document.createElement('div'); gsh.className = 'mpx-sh'; gsh.style.height = PX + 'px'; gsh.style.width = G.w - 2 * PX + 'px'; gsh.style.display = 'none'; wrap.appendChild(gsh);
-    const SPOT = { x: snap((fr ? fr.left : innerWidth - sc(60)) - sc(96)), y: GY }, H0 = { x: SPOT.x - sc(24), y: GY };   // atterra, poi un saltello verso il +
+    // atterra a terra a sinistra del +, salta sopra il tasto e ci posa il dono (senza il +: lo posa a terra)
+    const SPOT = fr ? { x: snap(fr.left + sc(12)), y: snap(fr.top) } : { x: snap(innerWidth - sc(156)), y: GY };
+    const H0 = { x: SPOT.x - sc(fr ? 74 : 24), y: GY };
+    const GB = fr ? snap(fr.top) : GY;                                              // dove poggia il dono
     const FROM = { x: Math.max(-sc(50), H0.x - sc(520)), y: Math.max(sc(60), GY - sc(430)) };   // entra dal bordo sinistro, in alto
     const TIP = { stand: [-12.33, -13.33], peck: [-13.67, .67], crouch: [-12.33, -12.33], blink: [-12.33, -13.33], tail: [-12.33, -13.33], hop: [-12.33, -13.33] };
     const T = { inA: .5, land: 2.6, hop: 3.45, drop: 4.2, nudge: 5.35, back: 6.0, turn: 6.6, look: 7.0, away: 9.6, gone: 11.6, end: 12.6 };
-    let dropped = false, gx = 0, nudged = false, s1 = false, s2 = false, goneAt = T.gone, puffed = false;
+    let dropped = false, gx = 0, dx0 = 0, dy0 = 0, nudged = false, s1 = false, s2 = false, goneAt = T.gone, puffed = false;
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .14) return null;
       if (tb < t1 + c) return { pose: 'crouch', x: a.x, y: a.y, dir };
       if (tb < t1 + c + dur) { const u = (tb - t1 - c) / dur; return { pose: 'hop', x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - hgt * 4 * u * (1 - u), dir, air: 1 }; }
       return { pose: 'crouch', x: b.x, y: b.y, dir }; };
-    const BACK = { x: SPOT.x - sc(15), y: GY };
+    const BACK = { x: SPOT.x - sc(fr ? 58 : 15), y: GY };
     function bird(tb) {
       if (tb < T.inA) return null;
       if (tb < T.land) {   // arriva planando dall'alto a sinistra, con battiti lenti e una frenata
@@ -218,7 +221,7 @@ const Magpie = (() => {
         return { pose: u > .35 && u < .6 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, H0.x, e), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.6) - sc(18) * Math.sin(Math.PI * 2 * u) * (1 - u), dir: 1, air: 1 };
       }
       if (tb < T.land + .13) return { pose: 'crouch', ...H0, dir: 1 };
-      const h = hop(tb, T.hop, H0, SPOT, sc(12), .3, 1) || hop(tb, T.back, SPOT, BACK, sc(8), .24, 1) || hop(tb, T.turn, BACK, BACK, sc(8), .2, 1); if (h) return h;
+      const h = hop(tb, T.hop, H0, SPOT, sc(fr ? 20 : 12), .38, 1) || hop(tb, T.back, SPOT, BACK, sc(10), .3, 1) || hop(tb, T.turn, BACK, BACK, sc(8), .2, 1); if (h) return h;
       if (tb < T.hop) return { pose: tb > 3.0 && tb < 3.13 ? 'blink' : 'stand', ...H0, dir: 1 };
       if (tb < T.drop) return { pose: tb > 3.95 && tb < 4.08 ? 'tail' : 'stand', ...SPOT, dir: 1 };
       if (tb < T.drop + .33) return { pose: 'peck', ...SPOT, dir: 1 };                      // posa il dono
@@ -239,7 +242,7 @@ const Magpie = (() => {
     function giftTick(t, dt, b) {   // il dono: nel becco, poi a terra; luccica e alla fine svanisce in scintille
       const step = Math.floor(t * 15) !== Math.floor((t - dt) * 15);
       if (t >= goneAt) {
-        if (!puffed) { puffed = true; for (let i = 0; i < 14; i++) spark(gx + G.w / 2, GY - G.h / 2, rnd(.35, .8), rnd(-80, 80), rnd(-110, 20)); }
+        if (!puffed) { puffed = true; for (let i = 0; i < 14; i++) spark(gx + G.w / 2, GB - G.h / 2, rnd(.35, .8), rnd(-80, 80), rnd(-110, 20)); }
         G.c.style.display = gsh.style.display = 'none'; return t < goneAt + .9;
       }
       if (!dropped) {
@@ -247,17 +250,19 @@ const Magpie = (() => {
         const tip = TIP[b.pose] || TIP.stand, bx = cur.x + (cur.dir > 0 ? -1 : 1) * tip[0] * PX, by = cur.y + tip[1] * PX;
         G.c.style.display = ''; G.c.style.transform = `translate(${snap(bx - G.w / 2)}px,${snap(by - PX)}px)`;
         G.c.style.filter = glow(.3);
-        if (b.pose === 'peck' && t >= T.drop + .1) { dropped = true; gx = snap(bx - G.w / 2); if (!s2) { s2 = true; sound('treasure'); } }
+        if (b.pose === 'peck' && t >= T.drop + .1) { dropped = true; dx0 = bx - G.w / 2; dy0 = by - PX + G.h; gx = snap(fr ? fr.left + fr.width / 2 - G.w / 2 : dx0); if (!s2) { s2 = true; sound('treasure'); } }
         return true;
       }
-      const sinceDrop = t - T.drop - .1, bounce = sinceDrop < .3 ? Math.abs(Math.sin(Math.PI * sinceDrop / .3)) * sc(6) * (1 - sinceDrop / .3) : 0;
-      if (!nudged && t >= T.nudge + .07) { nudged = true; gx += PX; for (let i = 0; i < 4; i++) spark(gx + G.w / 2, GY - G.h / 2, rnd(.2, .4), rnd(-50, 50), rnd(-60, -10)); }
+      const sinceDrop = t - T.drop - .1, k = clamp(sinceDrop / .22);                 // cade dal becco al centro del tasto e rimbalza
+      const bounce = sinceDrop < .22 ? 0 : sinceDrop < .5 ? Math.abs(Math.sin(Math.PI * (sinceDrop - .22) / .28)) * sc(5) * (1 - (sinceDrop - .22) / .28) : 0;
+      const fx = sinceDrop < .22 ? snap(lerp(dx0, gx, k)) : gx, fy = sinceDrop < .22 ? lerp(dy0, GB, k * k) - sc(8) * Math.sin(Math.PI * k) : GB;
+      if (!nudged && t >= T.nudge + .07) { nudged = true; gx += PX; for (let i = 0; i < 4; i++) spark(gx + G.w / 2, GB - G.h / 2, rnd(.2, .4), rnd(-50, 50), rnd(-60, -10)); }
       const wob = nudged && t < T.nudge + .4 ? (Math.floor(t * 15) % 2 ? 6 : -6) : 0;
       G.c.style.display = gsh.style.display = '';
-      G.c.style.transform = `translate(${gx}px,${snap(GY - G.h - bounce)}px) rotate(${wob}deg)`;
-      gsh.style.transform = `translate(${gx + PX}px,${GY - PX}px)`;
+      G.c.style.transform = `translate(${fx}px,${snap(fy - G.h - bounce)}px) rotate(${wob}deg)`;
+      gsh.style.transform = `translate(${gx + PX}px,${GB - PX}px)`;
       const a = .5 + .5 * Math.sin(t * 5); G.c.style.filter = glow(a);
-      if (step && rnd() < .35) spark(snap(gx + rnd(0, G.w)), snap(GY - rnd(0, G.h + sc(6))), rnd(.2, .45));
+      if (step && rnd() < .35) spark(snap(gx + rnd(0, G.w)), snap(GB - rnd(0, G.h + sc(6))), rnd(.2, .45));
       return true;
     }
     return {
