@@ -186,7 +186,7 @@ const Magpie = (() => {
   // lo posa sopra il tasto +, lo sistema col becco, ti guarda e se ne va; il dono brilla ancora un po', poi svanisce in scintille
   const GIFTS = {
     coin: { pal: { K: '#7a4a10', Y: '#ffcf5a', O: '#d9902a', W: '#fff6d0' }, map: ['..KKK..', '.KYYYK.', 'KYWYYOK', 'KYYWYOK', 'KYYYYOK', '.KOOOK.', '..KKK..'] },
-    cap: { pal: { K: '#4a0c12', L: '#ff5a4a', H: '#ffffff', R: '#d8202a', D: '#8a1219' }, map: ['..KKKKK..', '.KLLHLLK.', 'KRLLLLLRK', 'KDRRRRRDK', 'KRDRDRDRK', '.D.D.D.D.'] },   // tappo a corona rosso
+    cap: { pal: { K: '#2a070b', D: '#a3141e', R: '#e2262f', L: '#ff6b5e', W: '#ffffff', S: '#c41c26' }, map: ['....K.K.K....', '....KKKKK....', '..KKLLLRRKK..', '..KLWWSSRRK..', 'KKLWSRRRRSDKK', '.KLSRRRRRSDK.', 'KKLSRRRRRSDKK', '.KLSRRRRRSDK.', 'KKRRSRRRSDDKK', '..KRRSSSDDK..', '..KKDDDDDKK..', '....KKKKK....', '....K.K.K....'] },   // tappo a corona rosso, visto dall'alto
     gem: { pal: { L: '#e9d8ff', W: '#ffffff', B: '#b07aff', D: '#6a3cc0' }, map: ['.LWLBB.', 'LWLBBBD', '.LBBBD.', '..BBD..', '...D...'] },
   };
   function giftSprite(kind) {
@@ -204,7 +204,7 @@ const Magpie = (() => {
     // atterra a terra a sinistra del +, salta sopra il tasto e ci posa il dono (senza il +: lo posa a terra)
     const SPOT = fr ? { x: snap(fr.left + sc(12)), y: snap(fr.top) } : { x: snap(innerWidth - sc(156)), y: GY };
     const H0 = { x: SPOT.x - sc(fr ? 74 : 24), y: GY };
-    const GB = fr ? snap(fr.top) : GY;                                              // dove poggia il dono
+    const GB = fr ? snap(fr.top + PX) : GY;                                              // dove poggia il dono
     const FROM = { x: Math.max(-sc(50), H0.x - sc(520)), y: Math.max(sc(60), GY - sc(430)) };   // entra dal bordo sinistro, in alto
     const TIP = { stand: [-12.33, -13.33], peck: [-13.67, .67], crouch: [-12.33, -12.33], blink: [-12.33, -13.33], tail: [-12.33, -13.33], hop: [-12.33, -13.33] };
     const T = { inA: .5, land: 2.6, hop: 3.45, drop: 4.2, nudge: 5.35, back: 6.0, turn: 6.6, look: 7.0, away: 9.6, gone: 11.6, end: 12.6 };
