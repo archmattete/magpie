@@ -1,199 +1,246 @@
-// 🐦 Gazza in idle: dopo 30 s senza toccare lo schermo esce una gazza low poly e passeggia per la schermata;
-// al primo tocco (o tasto, rotella, movimento del mouse) vola via. Non blocca mai i tocchi (pointer-events: none).
-// Movimento lento e continuo: ogni parte (inclinazione, coda, ali, schiacciamento) segue il suo obiettivo
-// tramite una molla smorzata, così tra un'azione e l'altra non ci sono scatti.
-// Si spegne nel Menu → Notifications ("Idle magpie") e non compare con "riduci animazioni" del sistema.
+// 🐦 Gazza a pixel: dopo 30 s senza toccare lo schermo (o toccando il logo in alto a sinistra) parte una scenetta a caso:
+// · "ladra di cifre": una cifra del valore della collezione luccica, la gazza si posa sulla scheda, salta sul numero,
+//   stacca la cifra col becco e vola via; poi la cifra torna al suo posto;
+// · "passeggiata": cammina sul fondo dello schermo, becchetta, si gira verso di te inclinando la testa,
+//   poi passa dietro il + ed esce dal bordo destro (sugli schermi larghi copre la distanza a saltelli).
+// Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
+// Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
+// al secondo e a scatti di un pixel d'arte, come uno sprite. Si spegne nel Menu → Notifications ("Idle magpie")
+// e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
-  const IDLE_MS = 30000, K = 0.25;                      // px per unità del disegno
-  const VB = { x: 14, y: 30 }, FOOT = { x: 100, y: 149 };
-  const FX = (FOOT.x - VB.x) * K, FY = (FOOT.y - VB.y) * K;
-  const WALK = 22;                                      // px al secondo, passo tranquillo
-  let svgText = null, el, sh, parts, raf = 0, timer = 0, on = false, leaving = false;
-  let S, Q, act, cur, now, last, flapPh = 0, nextBlink = 0, blinkAt = -9;
+  const IDLE_MS = 30000, FW = 37, FH = 41;
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2'];
+  const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
+  const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
+  let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
+  let wrap, el, sh, cur = { x: 0, y: 0, dir: -1, gy: 0 };
+  const sparks = [];
 
-  const enabled = () => localStorage.getItem('magpie:idle') !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const enabled = () => localStorage.getItem('magpie:idle') !== '0' && !reduced();
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const sm = u => (u = clamp(u), u * u * (3 - 2 * u));
-  const inOut = u => (u = clamp(u), u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
-  const bell = (t, a, b) => t <= a || t >= b ? 0 : Math.sin(Math.PI * (t - a) / (b - a)) ** 2;
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const flapWave = (ph) => Math.sin(ph + .45 * Math.sin(ph));   // abbassata più veloce della risalita
-
-  // molle smorzate per i canali "morbidi"
-  const springs = {};
-  function follow(name, target, dt, k = 90, z = .85) {
-    const s = springs[name] || (springs[name] = { x: target, v: 0 });
-    const c = 2 * z * Math.sqrt(k);
-    s.v += ((target - s.x) * k - s.v * c) * dt; s.x += s.v * dt; return s.x;
-  }
-
-  // ---------- dove può stare ----------
-  function places() {
-    const W = innerWidth, H = innerHeight;
-    const vis = e => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
-    const fr = vis(document.querySelector('.fab'));
-    const ground = { y: H - 22, a: 24, b: Math.min(W - 40, (fr ? fr.left : W) - 30) };
-    const perches = [];   // bordi su cui posarsi: la scheda del valore e la barra Collection/Wishlist, se si vedono
-    for (const e of [document.getElementById('hero'), document.getElementById('wishseg')]) {
-      const r = vis(e); if (r && r.top > 70 && r.top < H * .7 && r.width > 200) perches.push({ y: r.top + 1, a: r.left + 30, b: r.right - 24 });
-    }
-    return { W, H, fr, ground, perches, all: [ground, ...perches] };
-  }
-
-  // ---------- azioni: posa obiettivo al tempo locale t ----------
-  const A = {
-    // arriva planando da fuori schermo, con pochi battiti lenti e una frenata prima di posarsi
-    glideIn(x1, y1, fromRight = true) { const x0 = fromRight ? innerWidth + 60 : -60, y0 = y1 - 180, d = 2.2; return { d, pose(t, p) {
-        const u = t / d, e = 1 - (1 - u) ** 2.4;            // rallenta arrivando
-        p.x = x0 + (x1 - x0) * e; p.y = y0 + (y1 - y0) * (1 - (1 - u) ** 1.6) - 30 * Math.sin(Math.PI * u) * (1 - u); p.gy = y1;
-        p.air = 1 - sm((u - .9) / .1); p.tuck = 1 - sm((u - .7) / .2);
-        p.spread = 1 - sm((u - .9) / .1); p.flap = u < .5 ? 1 : 1 - sm((u - .5) / .15);   // battiti, poi planata
-        p.flare = bell(u, .7, 1.02);                                                         // frenata con le ali alte
-        p.lean = 8 * (1 - u) + 14 * p.flare; p.dir = fromRight ? 1 : -1; },
-      end() { S.x = x1; S.y = y1; S.dir = fromRight ? 1 : -1; } }; },
-    // cammina a passi: le zampe si alternano, il corpo ondeggia appena a ogni passo
-    walk(x1) { const x0 = S.x, d = Math.max(.6, Math.abs(x1 - x0) / WALK), steps = Math.max(2, Math.round(d * 2.6)); return { d, pose(t, p) {
-        const u = t / d, ph = u * steps * Math.PI, e = inOut(u) * .25 + u * .75;   // parte e si ferma con dolcezza
-        p.x = x0 + (x1 - x0) * e; p.bob = -1.8 * Math.abs(Math.sin(ph)); p.lean = -5;
-        const ramp = sm(t / .25) * sm((d - t) / .25);
-        p.legA = 22 * Math.sin(ph) * ramp; p.legB = -22 * Math.sin(ph) * ramp; p.tailBob = 4 * Math.sin(2 * ph + 1) * ramp;
-        p.headX = -3 * ramp * (Math.cos(2 * ph) * .5 + .5); p.head = 3 * Math.sin(2 * ph) * ramp; p.lean += 1.5 * Math.sin(ph) * ramp; },
-      end() { S.x = x1; } }; },
-    // si gira lentamente: la sagoma si stringe e si riapre dall'altra parte
-    // (niente giri: il verso resta quello scelto all'entrata)
-    // becca sul pavimento: si china sulle anche finché il becco tocca terra, colpetto, e risale più piano
-    peck(n = 2) { const T = .95, d = T * n; return { d, pose(t, p) { const k = (t % T) / T;
-        const down = k < .3 ? sm(k / .3) : k < .45 ? 1 : 1 - sm((k - .45) / .45);
-        p.lean = -52 * down; p.head = -20 * down - 6 * bell(k, .3, .45); p.headX = -2 * bell(k, .3, .45); p.tailBob = -4 * down; p.crouch = .25 * down; } }; },
-    look() { const d = 1.6; return { d, pose(t, p) { p.head = 9 * bell(t, .1, .7) - 7 * bell(t, .8, 1.5); } }; },
-    wag() { return { d: 1.3, pose(t, p) { p.tailBob = 11 * Math.sin(t * 2 * Math.PI * 1.6) * bell(t, 0, 1.3); } }; },
-    rest(d) { return { d, pose() {} }; },
-    // vola da una superficie all'altra: si accuccia, si alza con battiti lenti, plana e frena
-    hopFly(x1, y1, wander = 0) { const x0 = S.x, y0 = S.y, dist = Math.hypot(x1 - x0, y1 - y0);
-      const d = 1.5 + Math.min(1.4, dist / 420) + wander * 1.2;
-      const cx = (x0 + x1) / 2 + wander * (x1 - x0) * rnd(-.2, .2), cy = Math.min(y0, y1) - 36 - wander * rnd(30, 90);
-      return { d, pose(t, p) {
-        const c = .25; if (t < c) { p.crouch = sm(t / c); p.lean = -8 * sm(t / c); p.spread = sm((t - c * .5) / (c * .5)); p.flap = 1; return; }
-        const u = (t - c) / (d - c), e = inOut(u), a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, cc = e * e;
-        p.x = a * x0 + b * cx + cc * x1; p.y = a * y0 + b * cy + cc * y1; p.gy = y0 + (y1 - y0) * e;
-        p.air = 1 - sm((u - .92) / .08); p.tuck = sm(u / .15) * (1 - sm((u - .78) / .17));
-        p.spread = 1 - sm((u - .93) / .07); p.flap = 1 - .55 * bell(u, .3, .62) - sm((u - .66) / .12); p.flare = bell(u, .68, 1.02);
-        p.lean = 6 * (1 - u) + 16 * p.flare; },
-      end() { S.x = x1; S.y = y1; } }; },
-    away() { const x1 = S.dir > 0 ? -60 : innerWidth + 60; return A.hopFly(x1, S.y - 220, 1); },
-    // via! parte subito, si alza con battiti più rapidi e accelera fuori schermo
-    flee(x1, y1) { const x0 = S.x, y0 = S.y, d = .9; return { d, pose(t, p) {
-        const u = t / d, e = u * u * (1.6 - .6 * u); p.x = x0 + (x1 - x0) * e; p.y = y0 + (y1 - y0) * e; p.gy = y0;
-        p.air = sm(u / .1); p.tuck = sm(u / .2); p.spread = sm(u / .12); p.flap = 1; p.fast = 1; p.lean = 10 * sm(u / .3); } }; },
-  };
-  const surfaceOf = (P) => P.all.find(q => Math.abs(S.y - q.y) < 4) || P.ground;
-
-  // ---------- regia ----------
-  // Regia: la gazza sceglie un verso all'inizio e lo tiene sempre (niente giri di 180°, che appiattiscono il disegno):
-  // attraversa la schermata in quel verso, fa le sue cose lungo la strada e alla fine esce dall'altro lato.
-  let mode = 'walk';
-  function intro() {
-    const P = places(), G = P.ground; Q = [];
-    const leftward = Math.random() < .5, dir = leftward ? 1 : -1;        // dir 1 = guarda a sinistra (disegno originale)
-    const at = (s, f) => leftward ? s.b - (s.b - s.a) * f : s.a + (s.b - s.a) * f;   // f = quanto è avanti nel percorso
-    const outX = leftward ? -50 : P.W + 50;
-    if (mode === 'walk') {
-      if (leftward) { S = { x: 0, y: G.y, dir }; Q.push(() => A.glideIn(at(G, .05), G.y, true)); }   // arriva in volo vicino al + e riparte a piedi
-      else { S = { x: -30, y: G.y, dir }; }
-      Q.push(() => A.walk(at(G, .22)), () => A.rest(.6), () => A.peck(2), () => A.rest(.5), () => A.look(), () => A.walk(at(G, .48)),
-        () => A.rest(.4), () => A.wag(), () => A.rest(.4), () => A.peck(1), () => A.walk(at(G, .72)), () => A.rest(.6), () => A.look(), () => A.peck(2), () => A.rest(.4));
-      Q.push(leftward ? () => A.walk(outX) : () => A.away());
-    } else {
-      const ps = [...P.perches].sort((a, b) => leftward ? b.a - a.a : a.a - b.a);
-      const stops = [[ps[0] || G, .25], [ps[1] || G, .5], [G, .75]];
-      S = { x: 0, y: stops[0][0].y, dir };
-      Q.push(() => A.glideIn(at(stops[0][0], stops[0][1]), stops[0][0].y, leftward), () => A.rest(.5), () => A.peck(1), () => A.rest(.4));
-      Q.push(() => A.hopFly(at(stops[1][0], stops[1][1]), stops[1][0].y, 1), () => A.rest(.5), () => A.look(), () => A.rest(.3));
-      Q.push(() => A.hopFly(at(stops[2][0], stops[2][1]), stops[2][0].y, 1), () => A.rest(.4), () => A.peck(2), () => A.wag(), () => A.rest(.4), () => A.away());
-    }
-  }
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+  const snap = v => Math.round(v / PX) * PX;
+  const sc = v => v * PX / 3;                            // misure pensate a 3 px per pixel d'arte
+  const sound = kind => { try { if (typeof playTreasure === 'function') playTreasure(false, kind); } catch { } };
 
   // ---------- disegno ----------
-  function frame(ts) {
-    now = ts / 1000; const dt = Math.min(.05, last ? now - last : 1 / 60); last = now;
-    if (!act || now - act.t0 >= act.d) {
-      if (act && act.end) act.end();
-      if (!Q.length) return stop();
-      act = Q.shift()(); act.t0 = now;
-    }
-    const t = now - act.t0;
-    const p = { x: S.x, y: S.y, gy: S.y, dir: S.dir, flip: 1, air: 0, lean: 0, spread: 0, flap: 0, flare: 0, fast: 0, tuck: 0, crouch: 0, bob: 0, legA: 0, legB: 0, tailBob: 0, head: 0, headX: 0 };
-    act.pose(t, p); cur = p;
-    // canali morbidi: ognuno insegue il suo obiettivo con una molla
-    const breath = Math.sin(now * 2.4) * .012;
-    const sy = follow('sy', 1 - .14 * p.crouch + breath, dt, 120, .7);
-    const lean = follow('lean', p.lean + 1.2 * Math.sin(now * 1.1), dt, 70, .75);          // il corpo ruota sulle anche, le zampe restano giù
-    const head = follow('head', p.head, dt, 110, .7), headX = follow('headX', p.headX, dt, 160, .8);
-    const tail = follow('tail', (p.air ? -6 : 0) + p.tailBob - .35 * (lean - p.lean) + 2 * Math.sin(now * 1.3), dt, 45, .4);   // la coda segue in ritardo
-    const spread = follow('spread', p.spread, dt, 90, .9), flare = follow('flare', p.flare, dt, 90, .9);
-    const tuck = follow('tuck', p.tuck, dt, 80, .9), bob = follow('bob', p.bob, dt, 220, .9);
-    const legA = follow('legA', p.legA, dt, 260, .9), legB = follow('legB', p.legB, dt, 260, .9);
-    // ali aperte: viste di lato si alzano sopra il dorso (scala +1), passano di taglio (~0) e scendono sotto la pancia (scala −)
-    flapPh += dt * 2 * Math.PI * (p.fast ? 4.6 : 3.2) * (.35 + .65 * p.flap);
-    const beat = flapWave(flapPh), wave = p.flap * beat + (1 - p.flap) * .45;               // senza battito: planata a V
-    const fs = (1 - spread) * .12 + spread * (.15 + .85 * (wave * (1 - flare) + flare));       // frenata: ali alte
-    const showOpen = spread > .04;
-    parts.wing.style.display = showOpen ? 'none' : ''; parts.wingOpen.style.display = parts.wingFar.style.display = showOpen ? '' : 'none';
-    if (showOpen) {
-      const rot = 6 * (1 - beat) - 10 * flare;
-      parts.wingOpen.setAttribute('transform', `translate(106 86) rotate(${rot}) scale(${(.8 + .2 * spread)} ${fs})`);
-      const fsFar = (1 - spread) * .12 + spread * (.15 + .85 * (flapWave(flapPh - .35) * p.flap + (1 - p.flap) * .45) * (1 - flare) + spread * .85 * flare);
-      parts.wingFar.setAttribute('transform', `translate(114 80) rotate(${rot + 8}) scale(${(.8 + .2 * spread) * .9} ${fsFar * .9})`);
-    }
-    el.style.transform = `translate(${p.x}px,${p.y + bob}px) scale(${p.dir * p.flip / Math.sqrt(sy)},${sy}) translate(${-FX}px,${-FY}px)`;
-    parts.upper.setAttribute('transform', `rotate(${lean} 100 126)`);
-    parts.head.setAttribute('transform', `translate(${headX} 0) rotate(${head} 80 68)`);
-    parts.tail.setAttribute('transform', `rotate(${tail} 134 108)`);
-    parts.legA.setAttribute('transform', `rotate(${legA} 96 126)`); parts.legB.setAttribute('transform', `rotate(${legB} 106 128)`);
-    parts.legs.setAttribute('transform', `translate(0 ${-8 * tuck}) translate(100 126) scale(1 ${1 - .45 * tuck}) translate(-100 -126)`);
-    if (now > nextBlink) { blinkAt = now; nextBlink = now + rnd(2.5, 5.5); }
-    parts.eye.setAttribute('transform', `translate(0 53) scale(1 ${1 - .9 * bell(now - blinkAt, 0, .16)}) translate(0 -53)`);
-    const hgt = Math.max(0, p.gy - p.y), so = 1 - Math.min(.75, hgt / 170);
-    sh.style.transform = `translate(${p.x - 4 * p.dir}px,${p.gy + 1}px) scale(${so * (1 - Math.min(.4, hgt / 300))},${so})`; sh.style.opacity = so;
-    raf = requestAnimationFrame(frame);
+  function mount(z) {
+    wrap = document.createElement('div'); wrap.className = 'mpx-wrap'; wrap.style.zIndex = z; wrap.setAttribute('aria-hidden', 'true');
+    el = document.createElement('div'); el.className = 'mpx-bird';
+    el.style.width = FW * PX + 'px'; el.style.height = FH * PX + 'px'; el.style.backgroundSize = `${FW * POSES.length * PX}px ${FH * PX}px`;
+    sh = document.createElement('div'); sh.className = 'mpx-sh'; sh.style.height = 2 * PX + 'px';
+    wrap.append(sh, el); document.body.appendChild(wrap); lastPose = '';
+  }
+  // dir: -1 guarda a sinistra (com'è disegnata), 1 a destra (specchiata), 0 di fronte; k: scala (0 = nascosta)
+  function draw(pose, x, y, dir, gy = null, k = 1) {
+    if (!pose) { el.style.display = sh.style.display = 'none'; return; }
+    el.style.display = sh.style.display = '';
+    if (pose !== lastPose) { el.style.backgroundPosition = `${-POSES.indexOf(pose) * FW * PX}px 0`; lastPose = pose; }
+    x = snap(x); y = snap(y); cur = { x, y, dir, gy: gy ?? y };
+    const A = (dir === 0 ? AXF : AX) * PX;
+    el.style.transform = `translate(${x}px,${y}px) scale(${(dir > 0 ? -1 : 1) * k},${k}) translate(${-A}px,${-AY * PX}px)`;
+    const g = gy ?? y, so = clamp(1 - (g - y) / sc(90)) * (k ? 1 : 0), w = snap((dir === 0 ? 10 : 14) * PX * (.3 + .7 * so));
+    sh.style.width = w + 'px'; sh.style.opacity = so;
+    sh.style.transform = `translate(${snap(x - w / 2 + (dir === 0 ? 0 : 2 * PX * dir))}px,${g - PX}px)`;
+  }
+  function spark(x, y, life, vx = 0, vy = 0) {
+    const d = document.createElement('div'); d.className = 'mpx-sp'; d.style.width = d.style.height = PX + 'px'; wrap.appendChild(d);
+    sparks.push({ d, x, y, vx, vy, life, age: 0, c: ['#ffffff', '#ffe08a', '#9ad7ff', '#ff9adf'][Math.floor(rnd(0, 4))] });
+  }
+  function sparkTick(dt) {   // scintille a pixel: lampeggiano a scatti
+    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= .96; s.vy *= .96;
+      if (s.age > s.life) { s.d.remove(); sparks.splice(i, 1); continue; }
+      const big = s.age < s.life * .5 && Math.floor(s.age * 15) % 2 === 0;
+      s.d.style.background = s.c; s.d.style.boxShadow = big ? `${PX}px 0 ${s.c},-${PX}px 0 ${s.c},0 ${PX}px ${s.c},0 -${PX}px ${s.c}` : 'none';
+      s.d.style.transform = `translate(${snap(s.x)}px,${snap(s.y)}px)`; }
   }
 
-  // ---------- entrata / uscita ----------
+  // ---------- scena 1: la ladra di cifre ----------
+  function valueEl() {
+    const v = document.querySelector('#hero .money'); if (!v || !/\d/.test(v.textContent) || v.children.length) return null;
+    const r = v.getBoundingClientRect();
+    return r.width > 0 && r.top > 70 && r.bottom < innerHeight - 60 ? v : null;
+  }
+  function steal() {
+    const val = valueEl(), hero = document.getElementById('hero').getBoundingClientRect();
+    const orig = val.textContent, chars = [...orig];
+    const digits = chars.map((c, i) => /\d/.test(c) ? i : -1).filter(i => i >= 0);
+    val.textContent = '';
+    const spans = chars.map(c => { const s = document.createElement('span'); s.textContent = c; s.style.display = 'inline-block'; val.appendChild(s); return s; });
+    const dig = spans[digits[Math.floor(rnd(0, digits.length))]]; dig.classList.add('mpx-shine');
+    const D = dig.getBoundingClientRect(), V = val.getBoundingClientRect();
+    const TOPTXT = snap(V.top + V.height * .22), EDGE = snap(hero.top + 1);   // il bordo alto delle cifre è la "piattaforma"
+    const carry = dig.cloneNode(true); carry.className = 'mpx-carry mpx-shine';
+    { const cs = getComputedStyle(val); for (const k of ['fontSize', 'fontWeight', 'fontFamily', 'lineHeight', 'letterSpacing', 'fontVariantNumeric']) carry.style[k] = cs[k]; }
+    carry.style.width = D.width + 'px'; carry.style.height = D.height + 'px'; carry.style.display = 'none';
+    wrap.appendChild(carry);
+    const TIP = { stand: [-12.33, -13.33], peck: [-13.67, .67], crouch: [-12.33, -12.33] };   // punta del becco rispetto ai piedi
+    const PERCH = { x: snap(D.left + D.width / 2 + 13.67 * PX), y: TOPTXT }, LAND = { x: PERCH.x + sc(134), y: EDGE }, H1 = { x: PERCH.x + sc(80), y: EDGE };
+    const FROM = PERCH.x + sc(368) > innerWidth ? { x: PERCH.x + sc(368), y: 30 } : { x: PERCH.x + sc(420), y: -sc(130) };   // da destra, o dall'alto sugli schermi larghi
+    const T = { inA: 1.0, land: 2.8, hop1: 3.7, hop2: 4.35, peck: 5.9, grab: 6.02, go: 7.2, back: 10.0, end: 11.2 };
+    const glow = a => `drop-shadow(0 0 ${3 + 5 * a}px rgba(255,214,110,${.55 + .4 * a})) drop-shadow(0 0 ${10 + 8 * a}px rgba(154,215,255,${.25 + .3 * a}))`;
+    const hop = (tb, t1, a, b, h, dur) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .14) return null;
+      if (tb < t1 + c) return { pose: 'crouch', x: a.x, y: a.y };
+      if (tb < t1 + c + dur) { const u = (tb - t1 - c) / dur; return { pose: 'hop', x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - h * 4 * u * (1 - u), air: 1 }; }
+      return { pose: 'crouch', x: b.x, y: b.y }; };
+    function bird(tb) {
+      if (tb < T.inA) return null;
+      if (tb < T.land) {   // arriva in volo a ondate, frena con battiti rapidi
+        const u = (tb - T.inA) / (T.land - T.inA), e = 1 - (1 - u) ** 2, n = Math.round(tb * 15);
+        return { pose: u > .38 && u < .55 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, LAND.x, e), y: lerp(FROM.y, LAND.y, 1 - (1 - u) ** 1.7) - sc(16) * Math.sin(Math.PI * 2 * u) * (1 - u), air: 1 };
+      }
+      if (tb < T.land + .13) return { pose: 'crouch', ...LAND };
+      const h = hop(tb, T.hop1, LAND, H1, sc(15), .3) || hop(tb, T.hop2, H1, PERCH, sc(26), .42); if (h) return h;
+      if (tb < T.hop1) return { pose: tb > 3.25 && tb < 3.38 ? 'blink' : 'stand', ...LAND };
+      if (tb < T.hop2) return { pose: 'stand', ...H1 };
+      if (tb < T.peck) return { pose: (tb > 5.0 && tb < 5.2) || (tb > 5.33 && tb < 5.47) ? 'tail' : tb > 5.6 && tb < 5.73 ? 'blink' : 'stand', ...PERCH };
+      if (tb < T.peck + .27) return { pose: 'peck', ...PERCH };
+      if (tb < T.peck + .4) return { pose: 'crouch', ...PERCH };
+      if (tb < T.go) return { pose: (tb > 6.6 && tb < 6.73) || (tb > 6.87 && tb < 7.0) ? 'tail' : tb > 6.4 && tb < 6.53 ? 'blink' : 'stand', ...PERCH };
+      if (tb < T.go + .13) return { pose: 'crouch', ...PERCH };
+      const u = (tb - T.go - .13) / 1.7, n = Math.round(tb * 15);
+      if (u > 1) return null;
+      return { pose: FLAP[n % 4], x: lerp(PERCH.x, -sc(140), u ** 1.3), y: lerp(PERCH.y, PERCH.y - sc(280), u ** 1.05) - sc(30) * Math.sin(Math.PI * Math.min(1, u * 1.4)), air: 1 };
+    }
+    let snd1 = false, snd2 = false, back = false;
+    function restore() {   // la cifra torna: rimette il testo com'era (se nel frattempo l'app non l'ha già cambiato)
+      carry.remove();
+      if (val.isConnected && spans.every(s => s.parentNode === val)) val.textContent = orig;
+    }
+    function giveBack() { if (back) return; back = true; carry.style.display = 'none'; dig.style.visibility = ''; dig.style.transform = ''; dig.style.opacity = '';
+      for (let i = 0; i < 10; i++) spark(snap(D.left + D.width / 2), snap(D.top + D.height / 2), rnd(.3, .6), rnd(-90, 90), rnd(-90, 60)); }
+    return {
+      z: 90,
+      render(t, tb, dt) {
+        const a = .5 + .5 * Math.sin(t * 5);
+        dig.style.backgroundPosition = carry.style.backgroundPosition = `${100 - ((t * 55) % 160)}% 0`;
+        dig.style.filter = glow(a * sm(t / .6)); carry.style.filter = glow(a);
+        if (t < T.grab && Math.floor(t * 15) !== Math.floor((t - dt) * 15) && rnd() < .55) spark(snap(D.left + rnd(0, D.width)), snap(D.top + rnd(6, D.height - 4)), rnd(.2, .45));
+        if (!snd1 && t > T.inA + .1) { snd1 = true; sound('soft'); }
+        const b = bird(tb);
+        if (b) {
+          const ground = b.x > PERCH.x + sc(48) || tb < T.hop2 ? EDGE : TOPTXT;
+          draw(b.pose, b.x, b.y, -1, b.air ? ground : null);
+          if (t >= T.grab && !back) {   // la cifra nel becco
+            if (!snd2) { snd2 = true; sound('star'); }
+            const tip = TIP[b.pose] || TIP.stand, k = sm((t - T.grab) / .18);
+            const cx = lerp(D.left, cur.x + tip[0] * PX - D.width / 2, k), cy = lerp(D.top, cur.y + tip[1] * PX - sc(8), k);
+            carry.style.display = 'inline-block'; dig.style.visibility = 'hidden';
+            carry.style.transform = `translate(${cx}px,${cy}px) rotate(${lerp(0, -14, k)}deg) scale(${lerp(1, .8, k)})`;
+            if (b.air && Math.floor(t * 15) !== Math.floor((t - dt) * 15)) spark(snap(cx + D.width / 2 + rnd(-6, 6)), snap(cy + rnd(6, 24)), rnd(.4, .8), rnd(-10, 10), rnd(10, 30));
+          }
+        } else { draw(null); if (t >= T.grab) carry.style.display = 'none'; }
+        if (t >= T.back) {   // la cifra ricade al suo posto
+          if (!back) { giveBack(); back = true; }
+          const k = clamp((t - T.back) / .35);
+          dig.style.transform = `translateY(${-14 * (1 - sm(k))}px) scale(${.6 + .4 * sm(k) + .12 * Math.sin(Math.PI * k)})`; dig.style.opacity = sm(k * 2);
+        }
+        return t < T.end;
+      },
+      flee() { giveBack(); },
+      cleanup: restore,
+    };
+  }
+
+  // ---------- scena 2: la passeggiata sul fondo ----------
+  function stroll() {
+    const fab = document.querySelector('.fab'), fr = fab && fab.getBoundingClientRect().width > 0 ? fab.getBoundingClientRect() : null;
+    const GY = snap(innerHeight - 18), wide = innerWidth > 700;
+    const S = []; let t = 0, x = -sc(70);
+    const add = (d, pose, dir, dx = 0, hy = 0) => { S.push({ t, d, pose, x, dir, dx, hy }); t += d; x += dx; };
+    const walk = (steps, dir) => { for (let i = 0; i < steps; i++) { add(2 * F, i % 2 ? 'walk2' : 'walk1', dir, sc(9) * dir); add(F, 'stand', dir, sc(4) * dir); } };
+    const hopRun = (to, dir) => { while ((to - x) * dir > sc(30)) { add(F, 'crouch', dir); add(3 * F, 'hop', dir, sc(45) * dir, sc(11)); } };   // le gazze corrono a saltelli
+    walk(wide ? 5 : 8, 1);                                  // entra da sinistra, a passetti
+    if (wide) { hopRun(innerWidth * .38, 1); add(.25, 'stand', 1); }
+    add(.2, 'stand', 1); add(3 * F, 'peck', 1); add(2 * F, 'stand', 1); add(3 * F, 'peck', 1); add(.25, 'stand', 1);   // becchetta per terra
+    walk(4, 1);
+    add(.3, 'stand', 1); add(2 * F, 'blink', 1); add(.25, 'stand', 1);
+    add(2 * F, 'crouch', 1); add(3 * F, 'hop', 1, 0, sc(8));                  // saltello e si gira verso di te
+    add(.45, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
+    add(.6, 'ftiltR', 0); add(.2, 'front', 0); add(.7, 'ftiltL', 0); add(.15, 'front', 0);   // inclina la testa di qua e di là
+    add(.2, 'ftiltR2', 0); add(2 * F, 'front', 0); add(.25, 'ftiltR2', 0); add(.35, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
+    add(3 * F, 'hop', 1, 0, sc(8)); add(2 * F, 'crouch', 1);                  // si rigira verso destra e prosegue
+    add(.2, 'tail', 1); add(.15, 'stand', 1); add(.2, 'tail', 1);
+    if (wide) { walk(3, 1); hopRun((fr ? fr.left : innerWidth) - sc(110), 1); add(.2, 'stand', 1); }
+    walk(Math.ceil((innerWidth + sc(75) - x) / sc(13)), 1);                   // passa dietro il + ed esce dal bordo destro
+    const END = t;
+    return {
+      z: fab ? Math.max(1, (+getComputedStyle(fab).zIndex || 6) - 1) : 5,      // sotto il +, così ci passa dietro
+      render(tt, tb) {
+        if (tb >= END) return false;
+        let s = S[0]; for (const q of S) { if (q.t <= tb + 1e-6) s = q; else break; }
+        const u = Math.min(1, (tb - s.t + F) / s.d);
+        draw(s.pose, s.x + s.dx * u, GY - (s.hy ? s.hy * 4 * u * (1 - u) : 0), s.dir, GY);
+        return true;
+      },
+    };
+  }
+
+  // ---------- fuga al primo tocco: decolla da dove si trova ----------
+  function fleeTick(tb) {
+    if (leaving.t < 0) { draw(null); return false; }
+    const s = tb - leaving.t, dir = leaving.dir;
+    if (s < F) { draw('crouch', leaving.x, leaving.y, dir, leaving.gy); return true; }
+    const u = s - F, n = Math.round(tb * 15);
+    draw(FLAP[n % 4], leaving.x + dir * sc(260) * u * (1 + u), leaving.y - sc(150) * u * (1 + .6 * u), dir === 0 ? 1 : dir, leaving.gy);
+    return u < 2.2;
+  }
+
+  // ---------- ciclo ----------
+  function tick(now) {
+    const t = (now - t0) / 1000, dt = Math.max(0, t - lastT); lastT = t;
+    const tb = Math.floor(t * 15 + 1e-6) / 15;
+    const alive = leaving ? fleeTick(tb) : scene.render(t, tb, dt);
+    sparkTick(dt);
+    if (!alive && !sparks.length) return stop();
+    if (!alive) draw(null);
+    raf = requestAnimationFrame(tick);
+  }
   function canShow() {
-    return enabled() && svgText && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')
+    return !reduced() && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')
       && !document.getElementById('splash') && !document.body.classList.contains('selecting');
   }
-  function show(m) {
-    if (on) return; if (!canShow()) return arm(5000);
-    mode = m || (Math.random() < .5 ? 'walk' : 'fly');
-    on = true; leaving = false; act = null; last = 0; for (const k in springs) delete springs[k];
-    el = document.createElement('div'); el.className = 'mp-bird'; el.style.width = 206 * K + 'px'; el.innerHTML = svgText; el.setAttribute('aria-hidden', 'true');
-    sh = document.createElement('div'); sh.className = 'mp-shadow';
-    document.body.append(sh, el);
-    const q = id => el.querySelector('#' + id);
-    parts = { upper: q('upper'), head: q('head'), tail: q('tail'), wing: q('wing'), wingOpen: q('wingOpen'), wingFar: q('wingFar'), legs: q('legs'), legA: q('legA'), legB: q('legB'), eye: q('eye') };
-    intro(); raf = requestAnimationFrame(frame);
+  function play(name) {
+    if (on || !canShow()) return false;
+    const can = { steal: !!valueEl(), stroll: true };
+    if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
+      const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
+    PX = innerWidth > 900 ? 4 : 3;                     // un po' più grande sugli schermi larghi
+    lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
+    const make = name === 'steal' ? steal : stroll;
+    mount(90); scene = make(); wrap.style.zIndex = scene.z;
+    t0 = performance.now(); raf = requestAnimationFrame(tick);
+    return true;
   }
-  function flee() {          // al primo tocco: parte subito dal punto in cui si trova, anche a metà di un passo o di un volo
-    if (!on || leaving) return; leaving = true;
-    if (cur) { S.x = cur.x; S.y = cur.y; }
-    const toLeft = S.dir > 0;
-    Q = [() => A.flee(toLeft ? -80 : innerWidth + 80, Math.max(-80, S.y - 200))]; act = null;
+  function flee() {
+    if (!on || leaving) return;
+    scene.flee?.();
+    const t = (performance.now() - t0) / 1000, tb = Math.floor(t * 15) / 15;
+    const dir = cur.dir !== 0 ? cur.dir : (cur.x > innerWidth / 2 ? 1 : -1);
+    leaving = { t: tb, x: cur.x, y: cur.y, gy: cur.gy, dir };
+    if (el.style.display === 'none') leaving.t = -9;   // non si vede ancora: niente fuga da mostrare
   }
-  function stop() { cancelAnimationFrame(raf); el?.remove(); sh?.remove(); el = sh = null; on = false; leaving = false; arm(); }
-  function arm(ms = IDLE_MS) { clearTimeout(timer); timer = setTimeout(() => show(), ms); }
+  function stop() {
+    cancelAnimationFrame(raf); scene?.cleanup?.(); sparks.splice(0).forEach(s => s.d.remove());
+    wrap?.remove(); wrap = el = sh = null; scene = null; on = false; leaving = null; arm();
+  }
+  function arm(ms = IDLE_MS) { clearTimeout(timer); if (enabled()) timer = setTimeout(() => { if (!play()) arm(5000); }, ms); }
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
+    if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
     if (on) flee();
-    if (!on || leaving) arm();
+    if (!on) arm();
   }
   function init() {
-    fetch('magpie-mascot.svg').then(r => r.text()).then(t => svgText = t).catch(() => {});
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'])
       addEventListener(ev, activity, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (on) stop(); clearTimeout(timer); } else arm(); });
+    document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm();
   }
-  return { init, show, flee, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); } };
+  return { init, play, flee, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
 })();
 Magpie.init();
