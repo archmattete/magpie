@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-22 · Grafica, avvio e animazioni · v116 — gazza in idle in pixel art (sprite 32 px in magpie-sprites.png, 15 fps): due scenette a caso, «ladra di cifre» (una cifra del valore della collezione luccica, la gazza la stacca dal numero e vola via, poi la cifra torna; suoni soft/star) e «passeggiata» sul fondo (si gira a guardarti inclinando la testa, poi passa dietro il + ed esce a destra); parte dopo 30 s senza tocchi o toccando il logo in alto a sinistra; al primo tocco vola via; più grande e con saltelli sugli schermi larghi; interruttore «Idle magpie» nel Menu → Notifications (localStorage 'magpie:idle'); prove in tools/magpie-pixel (magpie.js, magpie-sprites.png, style.css, index.html, sw.js, notify.js)
 - 2026-12-21 · Set, binder e visore carte · v115 — schermata del set: «📷 Scan a binder page» spostato in cima, sotto il riepilogo e sopra Grid / Binder pages (sets.js, sw.js)
 - 2026-12-21 · MAGPIE · v114 — menu ⋯: nuovo gruppo «🎲 Play» con la pagina dei giochi; per ora Magic: The Gathering → deck builder (Decks.open), con numero di deck e ultimo creato; il pulsante 🃏 Decks nella fila dei giochi resta (index.html, app.js, style.css, sw.js)
 - 2026-12-20 · MAGPIE · v113 — etichette dei set nella wishlist senza distinzione di maiuscole: "M6a: 30th CELEBRATION" e "M6a: 30th Celebration" in un'unica etichetta (i nomi salvati nelle carte non cambiano) (wish.js, sw.js)

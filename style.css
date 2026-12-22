@@ -1010,3 +1010,12 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .cv-meta .strend.mine.up { color: var(--good); }
 .cv-meta .strend.mine.down { color: #ff7a86; }
 .sync-err { color: #ff7a86; }
+
+/* 🐦 gazza in idle (magpie.js): sopra tutto ma non riceve mai i tocchi */
+.mpx-wrap { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.mpx-bird { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: url(magpie-sprites.png) no-repeat; image-rendering: pixelated; will-change: transform; }
+.mpx-sh { position: absolute; left: 0; top: 0; background: rgba(0,0,0,.45); }
+.mpx-sp { position: absolute; left: 0; top: 0; }
+.mpx-shine { color: transparent !important; -webkit-background-clip: text; background-clip: text; background-size: 260% 100%;
+  background-image: linear-gradient(100deg, #ffcf5a 0%, #fff6d0 30%, #ffffff 42%, #9ad7ff 50%, #ffffff 58%, #fff6d0 70%, #ffcf5a 100%); }
+.mpx-carry { position: absolute; left: 0; top: 0; text-align: center; transform-origin: 50% 20%; }
