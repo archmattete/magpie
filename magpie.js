@@ -254,7 +254,7 @@ const Magpie = (() => {
   // ---------- scena 5: lo specchio ----------
   // la gazza è uno dei pochi animali che si riconosce allo specchio: si posa proprio davanti al logo (che è una gazza), si gira
   // di schiena a tre quarti e lo guarda; muove la testa di qua e di là, poi sbatte le ali
-  // guardando il logo, compare un "!" e vola via allontanandosi, sempre di schiena
+  // guardando il logo, compare un "!" (con il suono del tesoro), si gira e vola via
   function logoEl() {
     const l = document.querySelector('header .logo'); if (!l) return null;
     const r = l.getBoundingClientRect(); return r.width && r.top >= 0 && r.top < 80 ? l : null;
@@ -264,7 +264,7 @@ const Magpie = (() => {
     const GY = snap(lr.bottom + sc(20));
     const P2 = { x: snap(lr.right + sc(6)), y: GY }, P1 = { x: snap(lr.right + sc(104)), y: GY };
     const FROM = { x: innerWidth + sc(60), y: GY - sc(60) };
-    const T = { land: 2.0, step: 2.9, look: 3.9, jump: 9.0, up: 10.1, gone: 12.0 };
+    const T = { land: 2.0, step: 2.9, look: 3.9, jump: 9.0, up: 9.67, gone: 11.4 };   // jump: sbatte le ali (due battiti), up: si gira e vola via
     let bang = null;
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
       if (tb < t1 + c) return { pose: 'crouch', ...a, dir };
@@ -290,15 +290,17 @@ const Magpie = (() => {
         const n = Math.floor((tb - T.jump) * 12), pose = WINGS[n % 4];
         return { pose, x: P2.x, y: GY - (pose === 'bkflapB' ? sc(3) : 0), dir: -1 };
       }
-      const u = (tb - T.up) / (T.gone - T.up), n = Math.floor((tb - T.up) * 12); if (u > 1) return null;   // vola via, allontanandosi di schiena
-      return { pose: WINGS[n % 4] === 'bk157' ? 'bkflapA' : WINGS[n % 4], x: P2.x + sc(150) * u ** 1.3, y: GY - sc(40) * Math.sin(Math.PI * u * .8) - sc(20) * u, dir: -1, k: Math.max(.25, Math.round((1 - .75 * u) * 12) / 12), gy: GY };
+      if (tb < T.up + .13) return { pose: 'crouch', ...P2, dir: 1 };                                   // si gira…
+      const u = (tb - T.up - .13) / 1.5, n = Math.round(tb * 15); if (u > 1) return null;              // …e vola via a destra
+      return { pose: FLAP[n % 4], x: lerp(P2.x, P2.x + sc(420), u ** 1.2), y: GY + sc(30) * Math.sin(Math.PI * u) - sc(40) * u, dir: 1 };
     }
     return {
       z: 90,
       render(tt, tb) {
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? GY, b.k || 1); else draw(null);
-        if (tb >= T.jump + .15 && !bang) {   // "!" accanto alla testa
+        if (tb >= T.jump + .15 && !bang) {
+          sound('treasure');   // "!" accanto alla testa
           const c = bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
           const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
           c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(P2.x - sc(22))}px,${snap(Math.max(sc(4), GY - sc(66)))}px)`; wrap.appendChild(c);
