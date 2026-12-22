@@ -5,7 +5,7 @@
 //   poi scappa a saltelli rapidi dietro il + ed esce dal bordo destro;
 // · "regalo": arriva con un oggetto luccicante nel becco (uno a caso tra dodici piccoli tesori), lo posa sopra il +, ti guarda e se ne va;
 // · "specchio": si posa davanti al logo, si gira di schiena a tre quarti e lo guarda muovendo la testa; poi sbatte le ali, un "!" e vola via;
-// · "bagnetto": sulla scheda del valore compare una pozzanghera; ci salta dentro, si bagna tra gli spruzzi, esce e si scrolla le piume;
+// · "bagnetto": il pulsante colorato (Collection) fa da pozzanghera: ci salta dentro, sguazza tra spruzzi del suo colore, esce e si scrolla le piume;
 // · "pisolino" (più rara): si posa sul pulsante Collection, si accuccia e si addormenta con piccole "z"; se la tocchi si sveglia di soprassalto.
 // Al primo tocco (o tasto, rotella, movimento del mouse) vola via subito. Non blocca mai i tocchi (pointer-events: none).
 // Sprite in magpie-sprites.png (16 pose da 37×41 pixel, generate da tools/magpie-pixel/); si muove a 15 fotogrammi
@@ -314,37 +314,38 @@ const Magpie = (() => {
   }
 
   // ---------- scena 6: il bagnetto ----------
-  // sulla scheda del valore compare una pozzanghera a pixel; la gazza ci salta dentro, si bagna immergendosi e sbattendo le ali
-  // tra spruzzi di gocce, ne esce, si gira verso di te e si scrolla tutte le piume (gocce da tutte le parti), poi vola via;
-  // la pozzanghera evapora a scatti
+  // il pulsante colorato (Collection o Wishlist, quello attivo) fa da pozzanghera: la gazza si posa sul bordo, ci salta dentro
+  // e ci sguazza mezza immersa, tra cerchi sull'acqua e spruzzi del colore del pulsante; poi esce, si gira verso di te,
+  // si scrolla tutte le piume e vola via
   function bathSpot() {
-    const h = document.getElementById('hero'); if (!h) return null;
-    const r = h.getBoundingClientRect(); return r.width > 200 && r.top > 60 && r.bottom < innerHeight - 120 ? r : null;
+    const b = document.querySelector('#wishseg .on'); if (!b) return null;
+    const r = b.getBoundingClientRect(); return r.width > 80 && r.top > 80 && r.bottom < innerHeight - 80 ? b : null;
   }
-  const PUDDLE = [
-    '....oooooooooooo....',
-    '..ooLLbbbbbbbbbbbo..',
-    '.obbbbbbbWWbbbbbbbbo',
-    'obbbbbbbbbbbbbbLbbbo',
-    '.oobbbbbbbbbbbbbbbo.',
-    '...ooooooooooooooo..',
-  ];
   function bath() {
-    const r = bathSpot(), GY = snap(r.bottom - sc(12));
-    const SPOT = { x: snap(r.left + r.width * .6), y: GY }, A = { x: SPOT.x - sc(48), y: GY }, B = { x: SPOT.x + sc(46), y: GY };
+    const btn = bathSpot(), r = btn.getBoundingClientRect(), GY = snap(r.top + 1);
+    const cols = (getComputedStyle(btn).backgroundImage.match(/rgba?\([^)]+\)/g) || ['#2676a0', '#4f9a60']);
+    const water = [...cols, '#e8f6ff'];                                           // gocce: i colori del pulsante e qualche riflesso chiaro
+    const WY = GY + sc(16), CLIP = GY + PX;                                       // in acqua: piedi più giù, il corpo sotto il bordo non si vede
+    const SPOT = { x: snap(r.left + r.width * .62), y: WY }, A = { x: snap(r.left + r.width * .3), y: GY }, B = { x: snap(Math.min(innerWidth - sc(30), r.right + sc(4))), y: GY };
     const FROM = { x: -sc(60), y: GY - sc(260) };
-    const pw = PUDDLE[0].length, ph = PUDDLE.length, pal = { o: '#2f5f86', b: '#5aa7e0', L: '#9ad7ff', W: '#e8f6ff' };
-    const pc = document.createElement('canvas'); pc.width = pw; pc.height = ph; pc.className = 'mpx-z';
-    const g = pc.getContext('2d'); PUDDLE.forEach((row, j) => [...row].forEach((ch, i) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(i, j, 1, 1); } }));
-    pc.style.width = pw * PX + 'px'; pc.style.height = ph * PX + 'px'; pc.style.opacity = 0;
-    pc.style.transform = `translate(${snap(SPOT.x - pw * PX / 2)}px,${snap(GY - ph * PX / 2 - PX)}px)`; wrap.prepend(pc);   // sotto la gazza
-    const T = { pud: .2, land: 2.0, look: 2.6, inP: 2.75, bath: 3.2, out: 5.9, front: 6.4, shake: 6.7, calm: 7.9, up: 8.7, gone: 10.4 };
-    const drops = (x, y, n, sx = 1, up = 1) => { for (let i = 0; i < n; i++) spark(x + rnd(-sc(10), sc(10)), y, rnd(.35, .7), rnd(-90, 90) * sx, -rnd(60, 170) * up, ['#9ad7ff', '#e8f6ff', '#5aa7e0'][i % 3], 520); };
-    let done = {}; const once = (k, f) => { if (!done[k]) { done[k] = 1; f(); } };
+    const T = { land: 2.0, look: 2.6, inP: 2.75, bath: 3.2, out: 5.9, front: 6.4, shake: 6.7, calm: 7.9, up: 8.7, gone: 10.4 };
+    const drops = (x, y, n, sx = 1, up = 1) => { for (let i = 0; i < n; i++) spark(x + rnd(-sc(10), sc(10)), y, rnd(.35, .7), rnd(-90, 90) * sx, -rnd(60, 170) * up, water[Math.floor(rnd(0, water.length))], 520); };
+    const rings = [];
+    const ring = x => { const c = document.createElement('canvas'); c.className = 'mpx-z'; wrap.prepend(c); rings.push({ c, x, age: 0 }); };
+    function ringTick(dt) {   // cerchi sull'acqua: ellissi a pixel che si allargano e svaniscono, dentro il pulsante
+      for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.age += dt;
+        if (q.age > .9) { q.c.remove(); rings.splice(i, 1); continue; }
+        const w = Math.round(6 + q.age * 22), h = Math.max(2, Math.round(w / 5)); q.c.width = w; q.c.height = h;
+        const g = q.c.getContext('2d'); g.fillStyle = 'rgba(232,246,255,.85)';
+        for (let a = 0; a < 64; a++) { const t = a / 64 * 2 * Math.PI; g.fillRect(Math.round((w - 1) / 2 + (w - 1) / 2 * Math.cos(t)), Math.round((h - 1) / 2 + (h - 1) / 2 * Math.sin(t)), 1, 1); }
+        q.c.style.width = w * PX + 'px'; q.c.style.height = h * PX + 'px'; q.c.style.opacity = Math.ceil((1 - q.age / .9) * 3) / 3;
+        q.c.style.transform = `translate(${snap(q.x - w * PX / 2)}px,${snap(GY + sc(10) - h * PX / 2)}px)`; }
+    }
+    let done = {}, lastRing = 0; const once = (k, f) => { if (!done[k]) { done[k] = 1; f(); } };
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
-      if (tb < t1 + c) return { pose: 'crouch', ...a, dir };
-      if (tb < t1 + c + dur) { const u = (tb - t1 - c) / dur; return { pose: 'hop', x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - hgt * 4 * u * (1 - u), dir }; }
-      return { pose: 'crouch', ...b, dir }; };
+      if (tb < t1 + c) return { pose: 'crouch', ...a, dir, wet: a.y === WY };
+      if (tb < t1 + c + dur) { const u = (tb - t1 - c) / dur; return { pose: 'hop', x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - hgt * 4 * u * (1 - u), dir, wet: true }; }
+      return { pose: 'crouch', ...b, dir, wet: b.y === WY }; };
     function bird(tb) {
       if (tb < .3) return null;
       if (tb < T.land) {   // arriva planando da sinistra
@@ -352,38 +353,40 @@ const Magpie = (() => {
         return { pose: u > .45 && u < .7 ? 'mid' : FLAP[n % 4], x: lerp(FROM.x, A.x, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.5) - sc(14) * Math.sin(Math.PI * 2 * u) * (1 - u), dir: 1 };
       }
       if (tb < T.land + .13) return { pose: 'crouch', ...A, dir: 1 };
-      const h = hop(tb, T.inP, A, SPOT, sc(14), .3, 1) || hop(tb, T.out, SPOT, B, sc(14), .3, 1); if (h) return h;
-      if (tb < T.inP) return { pose: tb > 2.3 && tb < 2.43 ? 'blink' : 'stand', ...A, dir: 1 };   // guarda la pozzanghera
-      if (tb < T.out) {   // si bagna: si immerge, sbatte le ali, si gira; spruzzi a ogni tuffo
+      const h = hop(tb, T.inP, A, SPOT, sc(18), .3, 1) || hop(tb, T.out, SPOT, B, sc(22), .32, 1); if (h) return h;
+      if (tb < T.inP) return { pose: tb > 2.3 && tb < 2.43 ? 'blink' : 'stand', ...A, dir: 1 };   // guarda l'acqua
+      if (tb < T.out) {   // sguazza: si immerge, sbatte le ali, si gira; spruzzi e cerchi a ogni tuffo
         const s = tb - T.bath, n = Math.floor(s * 7.5);
         const seq = ['crouch', 'peck', 'crouch', 'up', 'mid', 'down', 'crouch', 'tail'], pose = s < 0 ? 'crouch' : seq[n % seq.length];
-        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => drops(SPOT.x, GY - sc(6), 5));
-        return { pose, x: SPOT.x, y: GY + (pose === 'crouch' ? PX : 0), dir: Math.floor(s / 1.2) % 2 ? -1 : 1 };
+        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => { drops(SPOT.x, GY, 5); ring(SPOT.x + rnd(-sc(10), sc(10))); });
+        return { pose, x: SPOT.x, y: WY + (pose === 'crouch' ? PX : 0), dir: Math.floor(s / 1.2) % 2 ? -1 : 1, wet: true };
       }
       if (tb < T.front) return { pose: tb - T.out < .6 && Math.floor(tb * 15) % 3 === 0 ? 'tail' : 'stand', ...B, dir: 1 };
       if (tb < T.shake) return { pose: 'front', ...B, dir: 0 };
       if (tb < T.calm) {   // si scrolla tutta: gonfia le piume e scuote la testa di qua e di là
         const s = tb - T.shake, n = Math.floor(s * 15), wob = Math.floor(n / 2) % 2;
         if (n % 3 === 0) once('s' + n, () => { drops(B.x - sc(14), GY - sc(40), 3, 1.6, .6); drops(B.x + sc(14), GY - sc(40), 3, 1.6, .6); });
-        return { pose: s > .9 ? (wob ? 'ftiltL' : 'ftiltR') : (wob ? 'ftiltL' : 'ftiltR'), x: B.x + (wob ? -PX : PX), y: GY, dir: 0, k: s < 1.0 ? 13 / 12 : 1 };
+        return { pose: wob ? 'ftiltL' : 'ftiltR', x: B.x + (wob ? -PX : PX), y: GY, dir: 0, k: s < 1.0 ? 13 / 12 : 1 };
       }
       if (tb < T.up) { const s = tb - T.calm; return { pose: s > .25 && s < .4 ? 'fblink' : 'front', ...B, dir: 0 }; }   // tutta asciutta
       if (tb < T.up + .13) return { pose: 'crouch', ...B, dir: 1 };
       const u = (tb - T.up - .13) / 1.5, n = Math.round(tb * 15); if (u > 1) return null;   // vola via a destra
       return { pose: FLAP[n % 4], x: lerp(B.x, B.x + sc(400), u ** 1.2), y: GY - sc(300) * u - sc(18) * Math.sin(Math.PI * u), dir: 1 };
     }
+    const unclip = () => { if (el) el.style.clipPath = ''; if (sh) sh.style.visibility = ''; };
     return {
       z: 90,
-      render(tt, tb) {
-        // la pozzanghera: appare, poi evapora a scatti
-        pc.style.opacity = tb < T.pud ? 0 : tb < T.pud + .6 ? Math.ceil((tb - T.pud) / .6 * 4) / 4 : tb < T.up ? 1 : Math.max(0, 1 - Math.ceil((tb - T.up) / 1.2 * 4) / 4);
-        if (tb >= T.inP + .4) once('splash', () => drops(SPOT.x, GY - sc(4), 10));
+      render(tt, tb, dt) {
+        if (tb >= T.inP + .4) once('splash', () => { drops(SPOT.x, GY, 10); ring(SPOT.x); });
         const b = bird(tb);
-        if (b) draw(b.pose, b.x, b.y, b.dir, GY, b.k || 1); else draw(null);
-        return tb < T.gone;
+        if (b) draw(b.pose, b.x, b.y, b.dir, b.wet ? GY : GY, b.k || 1); else draw(null);
+        // mezza immersa: nasconde la parte della gazza sotto il bordo del pulsante
+        if (b && b.wet && b.y > CLIP) { const top = b.y - AY * PX * (b.k || 1); el.style.clipPath = `inset(0 0 ${Math.max(0, FH * PX - (CLIP - top))}px 0)`; sh.style.visibility = 'hidden'; }
+        else unclip();
+        ringTick(dt || 0);
+        return tb < T.gone || rings.length > 0;
       },
-      after(t) { pc.style.opacity = 0; return false; },
-      cleanup() { pc.remove(); },
+      cleanup() { unclip(); rings.splice(0).forEach(q => q.c.remove()); },
     };
   }
 
