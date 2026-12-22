@@ -9,7 +9,8 @@ const Scan = (() => {
   const LAYOUTS = { '3x3': [3, 3], '4x3': [4, 3], '2x2': [2, 2] };
   const LANGS = [['EN', '🇬🇧'], ['IT', '🇮🇹'], ['JP', '🇯🇵'], ['DE', '🇩🇪'], ['FR', '🇫🇷'], ['ES', '🇪🇸'], ['PT', '🇵🇹'], ['KO', '🇰🇷'], ['ZH', '🇨🇳']];
   const FIN = { N: ['Normal', 'Normal'], F: ['✦ Foil', 'Foil / Holo'], R: ['✧ Reverse', 'Reverse holo'], B: ['✦+ Both', null] };   // B = una normale e una foil
-  const finKeys = () => S.s.g === 'pokemon' ? ['N', 'F', 'R', 'B'] : ['N', 'F', 'B'];
+  const allHolo = s => !!(s?.ja && typeof jpAllHolo === 'function' && jpAllHolo(s.id));   // set giapponesi solo olografici (M6a): una sola finitura
+  const finKeys = () => allHolo(S.s) ? ['F'] : S.s.g === 'pokemon' ? ['N', 'F', 'R', 'B'] : ['N', 'F', 'B'];
   const finChips = (cur, attr) => finKeys().map(k => `<button class="fchip${cur === k ? ' on' : ''}" data-${attr}="${k}">${FIN[k][0]}</button>`).join('');
   const flag = l => (LANGS.find(x => x[0] === l) || [, '🌐'])[1];
   const refCache = new Map();     // "g:key" → { keys, R (Float32Array n×DIM), mu }
@@ -259,7 +260,7 @@ const Scan = (() => {
   function open(ctx) {
     const g = ctx.s.g;
     const last = JSON.parse(localStorage.getItem('scanPage:' + ctx.s.g + ':' + ctx.s.key) || '0');
-    S = { ...ctx, step: 'setup', finish: 'N', page: Math.min(last + 1, ctx.pages(LAYOUTS[ctx.layout || '3x3'][0] * LAYOUTS[ctx.layout || '3x3'][1])) || 1, layout: ctx.layout || '3x3', lang: localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
+    S = { ...ctx, step: 'setup', finish: allHolo(ctx.s) ? 'F' : 'N', page: Math.min(last + 1, ctx.pages(LAYOUTS[ctx.layout || '3x3'][0] * LAYOUTS[ctx.layout || '3x3'][1])) || 1, layout: ctx.layout || '3x3', lang: localStorage.getItem('scanLang:' + g) || 'EN', keepRef: true };
     $('#dlg-scan').showModal();
     render();
   }
@@ -281,7 +282,7 @@ const Scan = (() => {
           <select class="fchip" id="scan-lang-more"><option value="">🌐 Other…</option>${LANGS.slice(4).map(([l, f]) => `<option value="${l}"${S.lang === l ? ' selected' : ''}>${f} ${l}</option>`).join('')}</select></div>
         <h4 class="scan-h">Finish</h4>
         <div class="fchips">${finChips(S.finish, 'fin')}</div>
-        <p class="hint">"Both" = a normal and a foil copy in the same pocket. You can change it card by card.</p>
+        <p class="hint">${allHolo(S.s) ? 'Every card of this set is holo.' : '"Both" = a normal and a foil copy in the same pocket. You can change it card by card.'}</p>
         <div class="scan-tip">💡 Shoot from straight above, in soft light, without flash. The whole page in the frame.</div>
         <div class="scan-actions"><label class="btn">🖼️ Gallery<input type="file" accept="image/*" id="scan-file" hidden></label><label class="btn primary">📷 Take photo<input type="file" accept="image/*" capture="environment" id="scan-cam" hidden></label></div>`;
       return;
