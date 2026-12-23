@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-23 · Grafica, avvio e animazioni · v127 — nido: Maggie gira la testa verso il dito con un turnaround (tre quarti e profilo, sinistra e destra) e ogni tanto si guarda intorno; nuove pose fq3L/fq3R/fproL/fproR in magpie-sprites.png (26 pose), generate da tools/magpie-pixel/add-heads.py (magpie.js, magpie-sprites.png, sw.js)
 - 2026-12-23 · Grafica, avvio e animazioni · v126 — la gazza ora si chiama Maggie anche nell'app (Maggie's nest, Idle Maggie, testi del nido); nel nido Maggie è grande il doppio, muove solo la testa e la gira verso dove tocchi; i tesori raccolti fanno ogni tanto stelline a pixel (magpie.js, style.css, index.html, notify.js, sw.js)
 - 2026-12-22 · Grafica, avvio e animazioni · v125 — gazza: sesta scena «bagnetto»: si posa in un punto a caso dello schermo e lì nasce una pozzanghera di cerchi concentrici che si allargano; sguazza tra gocce azzurre, esce, si scrolla le piume e vola via; spark() ora accetta colore e gravità (magpie.js, sw.js)
 - 2026-12-22 · Grafica, avvio e animazioni · v124 — gazza: quinta scena «specchio»: si posa davanti al logo, si gira di schiena a tre quarti (157°) e lo guarda muovendo la testa, sbatte due volte le ali, compare un «!» con il suono star, poi si gira e vola via; nuove pose bk146/bk157/bk169/bkflapA/bkflapB in magpie-sprites.png (22 pose), generate da tools/magpie-pixel/add-back.py (magpie.js, magpie-sprites.png, sw.js)

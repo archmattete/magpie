@@ -13,7 +13,7 @@
 // e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
   const IDLE_MS = 30000, FW = 37, FH = 41;
-  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB'];
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR'];
   const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
   const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
   let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
@@ -516,20 +516,21 @@ const Magpie = (() => {
     N.seen = Date.now(); localStorage.setItem(NEST_KEY, JSON.stringify(N));
     nestLive(box);
   }
-  // nel nido Maggie è viva: il corpo resta fermo e si muove solo la testa (sbatte le palpebre, la inclina di qua e di là),
-  // e la gira verso il punto in cui tocchi lo schermo; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
+  // nel nido Maggie è viva: il corpo resta fermo e si muove solo la testa (sbatte le palpebre, la inclina, si guarda intorno),
+  // e la gira verso il punto in cui tocchi lo schermo: di tre quarti o di profilo a seconda di dove sta il dito; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
   const NB = { x: 8, y: 12, w: 22, h: 28 }, NZ = 4;                         // il ritaglio della posa di fronte, ingrandito 4 volte
   let nestRaf = 0, nestTap = null;
   function nestLive(box) {
     cancelAnimationFrame(nestRaf);
     const nb = box.querySelector('.nest-bird'); nb.width = NB.w; nb.height = NB.h; nb.style.width = NB.w * NZ + 'px'; nb.style.height = NB.h * NZ + 'px';
-    const g = nb.getContext('2d'), im = new Image(); let pose = '', hold = 0, cur = 'front', tw = 1;
+    const g = nb.getContext('2d'), im = new Image(); let pose = '', hold = 0, cur = 'front', tw = 1, shown = 'front', turnT = 0;
     const show = p => { if (p === pose || !im.complete) return; pose = p; g.clearRect(0, 0, NB.w, NB.h); g.drawImage(im, POSES.indexOf(p) * FW + NB.x, NB.y, NB.w, NB.h, 0, 0, NB.w, NB.h); };
     im.onload = () => show('front'); im.src = 'magpie-sprites.png';
     if (nestTap) removeEventListener('pointerdown', nestTap, true);
     nestTap = e => {   // gira la testa verso il dito
       if (!nb.isConnected) return; const r = nb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2);
-      cur = Math.abs(dx) < r.width * .3 ? (e.clientY < r.top ? 'ftiltR2' : 'fblink') : dx < 0 ? 'ftiltL' : 'ftiltR'; hold = 1.3;
+      const dy = e.clientY - (r.top + r.height * .25), ang = Math.atan2(Math.abs(dx), Math.abs(dy)) * 180 / Math.PI, s = dx < 0 ? 'L' : 'R';
+      cur = ang < 22 ? (dy < 0 ? 'ftiltR2' : 'fblink') : ang < 55 ? 'fq3' + s : 'fpro' + s; hold = cur === 'fblink' ? .2 : 1.6;
     };
     addEventListener('pointerdown', nestTap, true);
     const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
@@ -548,10 +549,16 @@ const Magpie = (() => {
       const dt = Math.min(.1, (now - last) / 1000); last = now;
       if (hold > 0) hold -= dt;
       else if ((next -= dt) <= 0) {   // da sola: quasi sempre ti guarda, ogni tanto sbatte le palpebre o inclina la testa
-        const r = Math.random(); cur = r < .35 ? 'fblink' : r < .55 ? 'ftiltL' : r < .75 ? 'ftiltR' : r < .85 ? 'ftiltR2' : 'front';
+        const r = Math.random(); cur = r < .3 ? 'fblink' : r < .42 ? 'ftiltL' : r < .54 ? 'ftiltR' : r < .62 ? 'ftiltR2' : r < .74 ? 'fq3L' : r < .86 ? 'fq3R' : r < .93 ? 'fproL' : 'fproR';
         hold = cur === 'fblink' ? .14 : rnd(.6, 1.3); next = rnd(1.2, 3.2) + hold;
       }
-      show(hold > 0 ? cur : 'front');
+      const want = hold > 0 ? cur : 'front';
+      if (want !== shown) {   // da profilo a fronte (o viceversa) passa un attimo per il tre quarti
+        const side = (want + shown).match(/pro(L|R)/), mid = side ? 'fq3' + side[1] : null;
+        if (mid && want !== mid && shown !== mid && !/q3/.test(shown) && !/q3/.test(want)) { shown = mid; turnT = .08; }
+        else if ((turnT -= dt) <= 0) shown = want;
+      }
+      show(shown);
       // luccichio calmo: ogni tanto, su un tesoro a caso, spuntano poche scintille a pixel a forma di stellina,
       // le stesse della cifra che Maggie ruba (lampeggiano a scatti, grandi e piccole, e si spengono)
       if ((tw -= dt) <= 0) { const cs = cells(); tw = rnd(1.4, 3.6);
