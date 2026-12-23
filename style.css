@@ -1025,6 +1025,7 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .mpx-gift { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform-origin: 50% 100%; }
 .mpx-gift.tap { pointer-events: auto; cursor: pointer; }
 /* il nido della gazza (Menu → Play) */
+.nest-head, .nest-grid { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* niente selezione del testo */
 .nest-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 .nest-bird { width: 88px; height: 112px; image-rendering: pixelated; flex: none; }
 .nest-sum { flex: 1; min-width: 0; } .nest-sum b { font-size: 1.02rem; } .nest-sum small { display: block; color: var(--muted); margin-top: 2px; }
