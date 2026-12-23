@@ -511,11 +511,55 @@ const Magpie = (() => {
       <div class="nest-bar"><i style="width:${Math.round(got / keys.length * 100)}%"></i></div></div></div>
       <div class="nest-grid">${keys.map(k => `<div class="nest-cell${N.c[k] ? '' : ' off'}${k === fresh ? ' new' : ''}"><div class="slot"><canvas data-k="${k}"></canvas></div>
         <span>${N.c[k] ? NAMES[k] : '???'}</span>${N.c[k] > 1 ? `<em>×${N.c[k]}</em>` : ''}</div>`).join('')}</div>
-      ${got === keys.length ? '<p class="nest-done">✨ Nest complete! The magpie keeps bringing gifts.</p>' : ''}`;
+      ${got === keys.length ? '<p class="nest-done">✨ Nest complete! Maggie keeps bringing gifts.</p>' : ''}`;
     box.querySelectorAll('canvas[data-k]').forEach(c => paint(c, c.dataset.k, 5));
-    const nb = box.querySelector('.nest-bird'), im = new Image();
-    im.onload = () => nb.getContext('2d').drawImage(im, POSES.indexOf('front') * FW, 0, FW, FH, 0, 0, FW, FH); im.src = 'magpie-sprites.png';
     N.seen = Date.now(); localStorage.setItem(NEST_KEY, JSON.stringify(N));
+    nestLive(box);
+  }
+  // nel nido Maggie è viva: il corpo resta fermo e si muove solo la testa (sbatte le palpebre, la inclina di qua e di là),
+  // e la gira verso il punto in cui tocchi lo schermo; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
+  const NB = { x: 8, y: 12, w: 22, h: 28 }, NZ = 4;                         // il ritaglio della posa di fronte, ingrandito 4 volte
+  let nestRaf = 0, nestTap = null;
+  function nestLive(box) {
+    cancelAnimationFrame(nestRaf);
+    const nb = box.querySelector('.nest-bird'); nb.width = NB.w; nb.height = NB.h; nb.style.width = NB.w * NZ + 'px'; nb.style.height = NB.h * NZ + 'px';
+    const g = nb.getContext('2d'), im = new Image(); let pose = '', hold = 0, cur = 'front', tw = 1;
+    const show = p => { if (p === pose || !im.complete) return; pose = p; g.clearRect(0, 0, NB.w, NB.h); g.drawImage(im, POSES.indexOf(p) * FW + NB.x, NB.y, NB.w, NB.h, 0, 0, NB.w, NB.h); };
+    im.onload = () => show('front'); im.src = 'magpie-sprites.png';
+    if (nestTap) removeEventListener('pointerdown', nestTap, true);
+    nestTap = e => {   // gira la testa verso il dito
+      if (!nb.isConnected) return; const r = nb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2);
+      cur = Math.abs(dx) < r.width * .3 ? (e.clientY < r.top ? 'ftiltR2' : 'fblink') : dx < 0 ? 'ftiltL' : 'ftiltR'; hold = 1.3;
+    };
+    addEventListener('pointerdown', nestTap, true);
+    const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
+    const tws = [], z = 5;   // lato di un pixel della stellina
+    const twinkle = c => { const st = document.createElement('i'); st.className = 'nest-tw'; st.style.width = st.style.height = z + 'px';
+      const r = c.getBoundingClientRect(), pr = c.parentElement.getBoundingClientRect();
+      st.style.left = Math.round((r.left - pr.left + rnd(.1, .9) * r.width) / z) * z + 'px'; st.style.top = Math.round((r.top - pr.top + rnd(.1, .8) * r.height) / z) * z + 'px';
+      c.parentElement.appendChild(st); tws.push({ st, age: 0, life: rnd(.45, .8), c: ['#ffffff', '#ffe08a', '#9ad7ff', '#ff9adf'][Math.floor(rnd(0, 4))] }); };
+    function twTick(dt) { for (let i = tws.length - 1; i >= 0; i--) { const q = tws[i]; q.age += dt;
+      if (q.age > q.life) { q.st.remove(); tws.splice(i, 1); continue; }
+      const big = q.age < q.life * .5 && Math.floor(q.age * 15) % 2 === 0;
+      q.st.style.background = q.c; q.st.style.boxShadow = big ? `${z}px 0 ${q.c},-${z}px 0 ${q.c},0 ${z}px ${q.c},0 -${z}px ${q.c}` : 'none'; } }
+    let last = performance.now(), next = 1.2;
+    (function loop(now) {
+      if (!nb.isConnected || !nb.offsetParent) { removeEventListener('pointerdown', nestTap, true); nestTap = null; return; }   // pagina chiusa
+      const dt = Math.min(.1, (now - last) / 1000); last = now;
+      if (hold > 0) hold -= dt;
+      else if ((next -= dt) <= 0) {   // da sola: quasi sempre ti guarda, ogni tanto sbatte le palpebre o inclina la testa
+        const r = Math.random(); cur = r < .35 ? 'fblink' : r < .55 ? 'ftiltL' : r < .75 ? 'ftiltR' : r < .85 ? 'ftiltR2' : 'front';
+        hold = cur === 'fblink' ? .14 : rnd(.6, 1.3); next = rnd(1.2, 3.2) + hold;
+      }
+      show(hold > 0 ? cur : 'front');
+      // luccichio calmo: ogni tanto, su un tesoro a caso, spuntano poche scintille a pixel a forma di stellina,
+      // le stesse della cifra che Maggie ruba (lampeggiano a scatti, grandi e piccole, e si spengono)
+      if ((tw -= dt) <= 0) { const cs = cells(); tw = rnd(1.4, 3.6);
+        if (cs.length) { const c = cs[Math.floor(rnd(0, cs.length))], n = Math.random() < .6 ? 1 : 2;
+          for (let i = 0; i < n; i++) setTimeout(() => twinkle(c), i * rnd(150, 400)); } }
+      twTick(dt);
+      nestRaf = requestAnimationFrame(loop);
+    })(last);
   }
   function menuPage(page) {   // chiamata dal menu quando cambia pagina
     const sm = document.getElementById('ms-nest'); if (sm) sm.textContent = nestSummary();
