@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-23 · Grafica, avvio e animazioni · v129 — nido: un chime morbido quando accarezzi Maggie (nuovo suono sounds/magpie-pet.mp3, fatto col suono soft più un tocco di star, in Mi maggiore; aggiunto alla lista FILES di sw.js) (magpie.js, sw.js, sounds/magpie-pet.mp3)
 - 2026-12-23 · Grafica, avvio e animazioni · v128 — nido: Maggie guarda il dito in 8 direzioni (anche in alto e in basso, teste girate raccordate al collo); toccandola chiude gli occhi e dondola la testa; niente selezione del testo nel nido; nuove pose fpurr*, fproLu/Ld/Ru/Rd, fup, fdown in magpie-sprites.png (35 pose), da tools/magpie-pixel/add-purr.py e add-look.py (magpie.js, style.css, magpie-sprites.png, sw.js)
 - 2026-12-23 · Grafica, avvio e animazioni · v127 — nido: Maggie gira la testa verso il dito con un turnaround (tre quarti e profilo, sinistra e destra) e ogni tanto si guarda intorno; nuove pose fq3L/fq3R/fproL/fproR in magpie-sprites.png (26 pose), generate da tools/magpie-pixel/add-heads.py (magpie.js, magpie-sprites.png, sw.js)
 - 2026-12-23 · Grafica, avvio e animazioni · v126 — la gazza ora si chiama Maggie anche nell'app (Maggie's nest, Idle Maggie, testi del nido); nel nido Maggie è grande il doppio, muove solo la testa e la gira verso dove tocchi; i tesori raccolti fanno ogni tanto stelline a pixel (magpie.js, style.css, index.html, notify.js, sw.js)
