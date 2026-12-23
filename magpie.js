@@ -13,7 +13,7 @@
 // e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
   const IDLE_MS = 30000, FW = 37, FH = 41;
-  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR'];
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR', 'fproLu', 'fproLd', 'fproRu', 'fproRd', 'fup', 'fdown'];
   const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
   const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
   let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
@@ -517,7 +517,7 @@ const Magpie = (() => {
     nestLive(box);
   }
   // nel nido Maggie è viva: il corpo resta fermo e si muove solo la testa (sbatte le palpebre, la inclina, si guarda intorno),
-  // e la gira verso il punto in cui tocchi lo schermo: di tre quarti o di profilo a seconda di dove sta il dito; se tocchi lei,
+  // e la gira verso il punto in cui tocchi lo schermo, in tutte le direzioni: di profilo (anche col becco in su o in giù), in alto o in basso; se tocchi lei,
   // chiude gli occhi e dondola la testa, compiaciuta; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
   const NB = { x: 8, y: 12, w: 22, h: 28 }, NZ = 4;                         // il ritaglio della posa di fronte, ingrandito 4 volte
   let nestRaf = 0, nestTap = null;
@@ -531,8 +531,9 @@ const Magpie = (() => {
     nestTap = e => {   // gira la testa verso il dito
       if (!nb.isConnected) return; const r = nb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2);
       if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { purr = 2.6; hold = 0; return; }   // toccata lei: compiaciuta
-      const dy = e.clientY - (r.top + r.height * .25), ang = Math.atan2(Math.abs(dx), Math.abs(dy)) * 180 / Math.PI, s = dx < 0 ? 'L' : 'R';
-      cur = ang < 22 ? (dy < 0 ? 'ftiltR2' : 'fblink') : ang < 55 ? 'fq3' + s : 'fpro' + s; hold = cur === 'fblink' ? .2 : 1.6;
+      // guarda verso il dito in tutte le direzioni: otto settori di 45° attorno alla testa (destra, su a destra, su, su a sinistra…)
+      const dy = e.clientY - (r.top + r.height * .17), sec = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4));
+      cur = { 0: 'fproR', 1: 'fproRu', 2: 'fup', 3: 'fproLu', 4: 'fproL', '-4': 'fproL', '-3': 'fproLd', '-2': 'fdown', '-1': 'fproRd' }[sec]; hold = 1.6;
     };
     addEventListener('pointerdown', nestTap, true);
     const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
