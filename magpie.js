@@ -521,6 +521,7 @@ const Magpie = (() => {
   // chiude gli occhi e dondola la testa, compiaciuta; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
   const NB = { x: 8, y: 12, w: 22, h: 28 }, NZ = 4;                         // il ritaglio della posa di fronte, ingrandito 4 volte
   let nestRaf = 0, nestTap = null;
+  const PURR = .9;                                                           // le coccole durano quanto il chime (sounds/magpie-pet.mp3)
   function nestLive(box) {
     cancelAnimationFrame(nestRaf);
     const nb = box.querySelector('.nest-bird'); nb.width = NB.w; nb.height = NB.h; nb.style.width = NB.w * NZ + 'px'; nb.style.height = NB.h * NZ + 'px';
@@ -530,7 +531,7 @@ const Magpie = (() => {
     if (nestTap) removeEventListener('pointerdown', nestTap, true);
     nestTap = e => {   // gira la testa verso il dito
       if (!nb.isConnected) return; const r = nb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2);
-      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { if (purr <= 0) sound('pet'); purr = 2.6; hold = 0; return; }   // toccata lei: compiaciuta, con un piccolo chime
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { if (purr <= 0) sound('pet'); purr = PURR; hold = 0; return; }   // toccata lei: compiaciuta, con un piccolo chime
       // guarda verso il dito in tutte le direzioni: otto settori di 45° attorno alla testa (destra, su a destra, su, su a sinistra…)
       const dy = e.clientY - (r.top + r.height * .17), sec = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4));
       cur = { 0: 'fproR', 1: 'fproRu', 2: 'fup', 3: 'fproLu', 4: 'fproL', '-4': 'fproL', '-3': 'fproLd', '-2': 'fdown', '-1': 'fproRd' }[sec]; hold = 1.6;
@@ -556,7 +557,7 @@ const Magpie = (() => {
         hold = cur === 'fblink' ? .14 : rnd(.6, 1.3); next = rnd(1.2, 3.2) + hold;
       }
       if (purr > 0) {   // occhi chiusi, dondola la testa di qua e di là, poi torna a guardarti
-        purr -= dt; shown = 'front'; show(purr > 0 ? ['fpurr', 'fpurrL', 'fpurr', 'fpurrR'][Math.floor((2.6 - purr) / .32) % 4] : 'front');
+        purr -= dt; shown = 'front'; show(purr > 0 ? ['fpurrL', 'fpurr', 'fpurrR', 'fpurr'][Math.min(3, Math.floor((PURR - purr) / (PURR / 4)))] : 'front');   // un solo dondolio, lungo quanto il chime
         twTick(dt); nestRaf = requestAnimationFrame(loop); return;
       }
       const want = hold > 0 ? cur : 'front';
