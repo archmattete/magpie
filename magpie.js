@@ -533,7 +533,7 @@ const Magpie = (() => {
     };
     addEventListener('pointerdown', nestTap, true);
     const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
-    const tws = [], z = 3;
+    const tws = [], z = 5;   // lato di un pixel della stellina
     const twinkle = c => { const st = document.createElement('i'); st.className = 'nest-tw'; st.style.width = st.style.height = z + 'px';
       const r = c.getBoundingClientRect(), pr = c.parentElement.getBoundingClientRect();
       st.style.left = Math.round((r.left - pr.left + rnd(.1, .9) * r.width) / z) * z + 'px'; st.style.top = Math.round((r.top - pr.top + rnd(.1, .8) * r.height) / z) * z + 'px';
