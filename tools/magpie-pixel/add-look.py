@@ -79,9 +79,28 @@ def tidy(a, rotated):
                 if any(m[yy, xx] and tuple(h[yy, xx, :3]) not in (tuple(O[:3]),) and tuple(h[yy, xx, :3]) != tuple(key(C['c'])[:3]) for yy, xx in nb): add.append((y, x))
         for y, x in add: h[y, x] = O
     m = op(h); b[m] = h[m]; return b
-Lu, Ld = tidy(profile(-40), True), tidy(profile(40), True)
+# i 45° (becco in su / in giù) disegnati a mano sul profilo già abbassato, perché la rotazione automatica staccava la testa dal collo
+LU = {14: {10: '0'}, 15: {9: '0', 10: 'l', 11: '0', 15: '0', 16: '0', 17: '0', 18: '0'},
+      16: {10: '0', 11: 'l', 12: 'c', 13: '0', 14: '0', 15: '1', 16: '2', 17: '2', 18: '2', 19: '0'},
+      17: {11: '0', 12: 'c', 13: 'c', 14: '7', 15: '9', 16: '6', 17: '6', 18: '7', 19: '2', 20: '0'},
+      18: {12: '0', 13: '7', 14: '7', 15: '7', 16: '7', 17: '7', 18: '7', 19: '7', 20: '2', 21: '0'},
+      19: {13: '0', 14: '7', 15: 'd', 16: 'a', 17: 'b', 18: 'b', 19: 'b', 20: '7', 21: '2', 22: '0'},
+      20: {14: '0', 15: 'b', 16: 'd', 17: 'a', 18: 'a', 19: 'b', 20: '7', 21: '7', 22: '0'}}
+LD = {15: {15: '0', 16: '0', 17: '0', 18: '0'}, 16: {14: '0', 15: '1', 16: '2', 17: '2', 18: '2', 19: '0'},
+      17: {12: '0', 13: '0', 14: '3', 15: '5', 16: '6', 17: '6', 18: '7', 19: '2', 20: '0'},
+      18: {11: '0', 12: '7', 13: '7', 14: '7', 15: '9', 16: '7', 17: '7', 18: '7', 19: '7', 20: '2', 21: '0'},
+      19: {11: '0', 12: 'c', 13: 'c', 14: '7', 15: 'd', 16: 'a', 17: 'b', 18: 'b', 19: 'b', 20: '7', 21: '2', 22: '0'},
+      20: {10: '0', 11: 'l', 12: 'c', 13: '0', 14: 'b', 15: 'd', 16: 'a', 17: 'a', 18: 'b', 19: '7', 20: '7', 21: '7', 22: '0'},
+      21: {9: '0', 10: 'l', 11: '0'}, 22: {10: '0'}}
+C['l'] = '#9092a9'
+def drawn(rows, mirror=False):
+    b = bare(); b[20, 5:32] = 0
+    for y, row in rows.items():
+        for x, ch in row.items(): b[y, 36 - x if mirror else x] = key(C[ch])
+    return b
+Lu, Ld = drawn(LU), drawn(LD)
 Pl, Q3 = tidy(fr('fproL'), False), tidy(fr('fq3L'), False)
-out = np.concatenate([im, Lu, Ld, mirhead(Lu), mirhead(Ld), up, down], axis=1)
+out = np.concatenate([im, Lu, Ld, drawn(LU, True), drawn(LD, True), up, down], axis=1)
 # il profilo e il tre quarti già presenti: abbassati di un pixel e raccordati al collo
 for n, a in (('fproL', Pl), ('fq3L', Q3)):
     out[:, POSES.index(n) * FW:(POSES.index(n) + 1) * FW] = a
