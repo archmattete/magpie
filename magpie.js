@@ -523,7 +523,7 @@ const Magpie = (() => {
   function nestLive(box) {
     cancelAnimationFrame(nestRaf);
     const nb = box.querySelector('.nest-bird'); nb.width = NB.w; nb.height = NB.h; nb.style.width = NB.w * NZ + 'px'; nb.style.height = NB.h * NZ + 'px';
-    const g = nb.getContext('2d'), im = new Image(); let pose = '', hold = 0, cur = 'front', tw = 0, glint = null;
+    const g = nb.getContext('2d'), im = new Image(); let pose = '', hold = 0, cur = 'front', tw = 1;
     const show = p => { if (p === pose || !im.complete) return; pose = p; g.clearRect(0, 0, NB.w, NB.h); g.drawImage(im, POSES.indexOf(p) * FW + NB.x, NB.y, NB.w, NB.h, 0, 0, NB.w, NB.h); };
     im.onload = () => show('front'); im.src = 'magpie-sprites.png';
     if (nestTap) removeEventListener('pointerdown', nestTap, true);
@@ -533,6 +533,15 @@ const Magpie = (() => {
     };
     addEventListener('pointerdown', nestTap, true);
     const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
+    const tws = [], z = 3;
+    const twinkle = c => { const st = document.createElement('i'); st.className = 'nest-tw'; st.style.width = st.style.height = z + 'px';
+      const r = c.getBoundingClientRect(), pr = c.parentElement.getBoundingClientRect();
+      st.style.left = Math.round((r.left - pr.left + rnd(.1, .9) * r.width) / z) * z + 'px'; st.style.top = Math.round((r.top - pr.top + rnd(.1, .8) * r.height) / z) * z + 'px';
+      c.parentElement.appendChild(st); tws.push({ st, age: 0, life: rnd(.45, .8), c: ['#ffffff', '#ffe08a', '#9ad7ff', '#ff9adf'][Math.floor(rnd(0, 4))] }); };
+    function twTick(dt) { for (let i = tws.length - 1; i >= 0; i--) { const q = tws[i]; q.age += dt;
+      if (q.age > q.life) { q.st.remove(); tws.splice(i, 1); continue; }
+      const big = q.age < q.life * .5 && Math.floor(q.age * 15) % 2 === 0;
+      q.st.style.background = q.c; q.st.style.boxShadow = big ? `${z}px 0 ${q.c},-${z}px 0 ${q.c},0 ${z}px ${q.c},0 -${z}px ${q.c}` : 'none'; } }
     let last = performance.now(), next = 1.2;
     (function loop(now) {
       if (!nb.isConnected || !nb.offsetParent) { removeEventListener('pointerdown', nestTap, true); nestTap = null; return; }   // pagina chiusa
@@ -543,14 +552,12 @@ const Magpie = (() => {
         hold = cur === 'fblink' ? .14 : rnd(.6, 1.3); next = rnd(1.2, 3.2) + hold;
       }
       show(hold > 0 ? cur : 'front');
-      // luccichio: ogni tanto un tesoro si illumina e gli spunta una stellina a pixel
-      if ((tw -= dt) <= 0) { const cs = cells(); tw = rnd(.9, 2.2);
-        if (cs.length) { const c = cs[Math.floor(rnd(0, cs.length))], st = document.createElement('i'); st.className = 'nest-tw';
-          st.style.left = rnd(10, 90) + '%'; st.style.top = rnd(5, 60) + '%'; c.parentElement.appendChild(st); setTimeout(() => st.remove(), 900);
-          glint = { c, t: 0 }; } }
-      if (glint) { glint.t += dt; const a = Math.max(0, Math.sin(Math.PI * Math.min(1, glint.t / .8)));
-        glint.c.style.filter = `drop-shadow(0 0 ${6 + 6 * a}px rgba(255,214,110,${.45 + .45 * a})) brightness(${1 + .35 * a})`;
-        if (glint.t > .8) { glint.c.style.filter = ''; glint = null; } }
+      // luccichio calmo: ogni tanto, su un tesoro a caso, spuntano poche scintille a pixel a forma di stellina,
+      // le stesse della cifra che Maggie ruba (lampeggiano a scatti, grandi e piccole, e si spengono)
+      if ((tw -= dt) <= 0) { const cs = cells(); tw = rnd(1.4, 3.6);
+        if (cs.length) { const c = cs[Math.floor(rnd(0, cs.length))], n = Math.random() < .6 ? 1 : 2;
+          for (let i = 0; i < n; i++) setTimeout(() => twinkle(c), i * rnd(150, 400)); } }
+      twTick(dt);
       nestRaf = requestAnimationFrame(loop);
     })(last);
   }
