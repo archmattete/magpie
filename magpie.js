@@ -530,7 +530,7 @@ const Magpie = (() => {
     if (nestTap) removeEventListener('pointerdown', nestTap, true);
     nestTap = e => {   // gira la testa verso il dito
       if (!nb.isConnected) return; const r = nb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2);
-      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { purr = 2.6; hold = 0; return; }   // toccata lei: compiaciuta
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { if (purr <= 0) sound('pet'); purr = 2.6; hold = 0; return; }   // toccata lei: compiaciuta, con un piccolo chime
       // guarda verso il dito in tutte le direzioni: otto settori di 45° attorno alla testa (destra, su a destra, su, su a sinistra…)
       const dy = e.clientY - (r.top + r.height * .17), sec = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4));
       cur = { 0: 'fproR', 1: 'fproRu', 2: 'fup', 3: 'fproLu', 4: 'fproL', '-4': 'fproL', '-3': 'fproLd', '-2': 'fdown', '-1': 'fproRd' }[sec]; hold = 1.6;
