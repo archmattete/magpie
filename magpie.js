@@ -541,6 +541,22 @@ const Magpie = (() => {
     N.seen = Date.now(); localStorage.setItem(NEST_KEY, JSON.stringify(N));
     nestLive(box);
   }
+  // 🎵 i dodici tesori sono i dodici semitoni: toccandoli in ordine suonano la scala cromatica, da Mi a Re♯.
+  // Il timbro è quello del suono treasure (nota pura + ottava e dodicesima leggere, stessa dissolvenza), creato al momento:
+  // le note si possono sovrapporre e non servono file. Segue l'interruttore dei suoni dell'app.
+  let actx = null;
+  function note(i) {
+    if (localStorage.getItem('sound:add') === '0') return;
+    try {
+      actx ||= new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+      const t = actx.currentTime + .005, f = 659.26 * 2 ** (i / 12);
+      for (const [m, v] of [[1, .3], [2, .075], [3, .024]]) {
+        const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f * m;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.setTargetAtTime(0, t + .006, .42);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 2.2);
+      }
+    } catch { }
+  }
   // nel nido Maggie è viva: il corpo resta fermo e si muove solo la testa (sbatte le palpebre, la inclina, si guarda intorno),
   // e la gira verso il punto in cui tocchi lo schermo, in tutte le direzioni: di profilo (anche col becco in su o in giù), in alto o in basso; se tocchi lei,
   // chiude gli occhi e dondola la testa, compiaciuta; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
@@ -563,6 +579,11 @@ const Magpie = (() => {
     };
     addEventListener('pointerdown', nestTap, true);
     const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
+    box.onclick = e => {   // un tesoro trovato suona la sua nota, con un saltello e una stellina
+      const c = e.target.closest('.nest-cell:not(.off)')?.querySelector('canvas[data-k]'); if (!c) return;
+      note(Object.keys(GIFTS).indexOf(c.dataset.k)); twinkle(c);
+      if (!reduced()) c.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }], { duration: 220, easing: 'steps(4)' });
+    };
     const tws = [], z = 5;   // lato di un pixel della stellina
     const twinkle = c => { const st = document.createElement('i'); st.className = 'nest-tw'; st.style.width = st.style.height = z + 'px';
       const r = c.getBoundingClientRect(), pr = c.parentElement.getBoundingClientRect();

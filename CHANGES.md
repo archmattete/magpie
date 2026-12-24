@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-24 · Grafica, avvio e animazioni · ramo claude/nest-scale — nel nido ogni tesoro trovato suona una nota: i 12 in ordine fanno la scala cromatica col timbro treasure (Web Audio, nessun file) (magpie.js, style.css)
 - 2026-12-24 · Grafica, avvio e animazioni · v136 — la barra in alto cerca anche online ciò che non hai, per categoria (nuovo explore.js): carte di 4 giochi con ♡ diretto, visore sul resto del set (SetsView.show/wish), altre categorie con Lookup.search/pick; 🎤 ricerca vocale (explore.js, app.js, lookup.js, sets.js, index.html, style.css, sw.js)
 - 2026-12-24 · Grafica, avvio e animazioni · v135 — il mucchio di piume è scartato e tolto dal codice; al quarto tocco una piuma nuova si prende (i doppioni esplodono e si contano) e va nell'album delle piume nel Maggie's nest (5 forme × 4 colori, nuova chiave localStorage 'magpie:feathers') (magpie.js, style.css, sw.js)
 - 2026-12-24 · Grafica, avvio e animazioni · v134 — piume col bordino in 5 forme e 4 colori a caso (magpie-feathers.png sostituisce magpie-feather.png, anche in FILES di sw.js); la piuma dritta scende sdraiata; il mucchio di piume da fermi è nel codice ma spento (PILE_ON = false in magpie.js), in attesa dell'ok (magpie.js, style.css, sw.js, magpie-feathers.png)
