@@ -579,9 +579,15 @@ const Magpie = (() => {
     };
     addEventListener('pointerdown', nestTap, true);
     const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
+    let step = 0;
     box.onclick = e => {   // un tesoro trovato suona la sua nota, con un saltello e una stellina
       const c = e.target.closest('.nest-cell:not(.off)')?.querySelector('canvas[data-k]'); if (!c) return;
-      note(Object.keys(GIFTS).indexOf(c.dataset.k)); twinkle(c);
+      const keys = Object.keys(GIFTS), i = keys.indexOf(c.dataset.k); note(i); twinkle(c);
+      step = i === step ? step + 1 : i === 0 ? 1 : 0;   // un tesoro fuori ordine: si ricomincia dal primo
+      if (step === keys.length) {   // tutti in ordine: Maggie chiude la scala col treasure (che riparte dal Mi), compiaciuta, e il nido luccica
+        step = 0;
+        setTimeout(() => { if (!nb.isConnected || !nb.offsetParent) return; sound('treasure'); purr = PURR; hold = 0; cells().filter(x => x.dataset.k).forEach((x, n) => setTimeout(() => twinkle(x), n * 60)); }, 420);
+      }
       if (!reduced()) c.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }], { duration: 220, easing: 'steps(4)' });
     };
     const tws = [], z = 5;   // lato di un pixel della stellina
