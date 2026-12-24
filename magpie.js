@@ -645,46 +645,66 @@ const Magpie = (() => {
   function arm(ms = IDLE_MS) { clearTimeout(timer); if (enabled()) timer = setTimeout(() => { if (!play()) arm(5000); }, ms); }
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
+    lastTouch = performance.now(); popPile();
     if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
     if (on) flee();
     if (!on) arm();
   }
-  // ---------- la piuma: ogni tanto, anche mentre usi l'app, scende una piuma lenta che ondeggia e svanisce ----------
-  // magpie-feather.png: turnaround della piuma, 16 viste 21×21 mentre ruota su se stessa (0°, 22,5°, … 337,5°)
-  const FN = 16, FS = 21;
-  let featherOn = false, featherPx = null;
-  function featherPixels(cb) {   // i pixel di ogni vista (posizione e colore), per farla esplodere
+  // ---------- le piume: ogni tanto, anche mentre usi l'app, scende una piuma lenta che ondeggia; sul fondo esplode in pixel ----------
+  // Se però lo schermo non viene toccato da più di un minuto, ne scendono di più e si ammassano sul fondo: al primo tocco esplodono tutte insieme.
+  // magpie-feathers.png: 20 piume (righe: 5 forme × 4 colori) in 16 viste 34×34 mentre ruotano su se stesse (tools/magpie-pixel/feather-sheet.py)
+  const FN = 16, FS = 34, SHAPES = 5, COLORS = 4, STRAIGHT = 4;
+  const PILE_MS = 60000, PILE_MAX = 90, BIN = 4;
+  let flying = 0, featherPx = null, lastTouch = performance.now(), nextIdle = 0;
+  const pile = []; let heap = [];                        // le piume posate e l'altezza del mucchio, a colonne di BIN px
+  const still = () => enabled() && performance.now() - lastTouch > PILE_MS;
+  const r3 = a => Math.round(a / 3) * 3;
+  function featherPixels(cb) {   // i pixel di ogni vista (posizione e colore), per farla esplodere e per posarla
     if (featherPx) return cb(featherPx);
     const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
-      const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; featherPx = [];
-      for (let n = 0; n < FN; n++) { const L = []; featherPx.push(L);
-        for (let j = 0; j < FS; j++) for (let i = 0; i < FS; i++) { const k = (j * c.width + n * FS + i) * 4; if (d[k + 3] > 128) L.push([i - FS / 2, j - FS / 2, `rgb(${d[k]},${d[k + 1]},${d[k + 2]})`]); } }
-      cb(featherPx); };
-    im.src = 'magpie-feather.png';
+      const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, all = [];
+      for (let r = 0; r < SHAPES * COLORS; r++) for (let n = 0; n < FN; n++) { const L = []; all.push(L);
+        for (let j = 0; j < FS; j++) for (let i = 0; i < FS; i++) { const k = ((r * FS + j) * c.width + n * FS + i) * 4; if (d[k + 3] > 128) L.push([i - FS / 2, j - FS / 2, `rgb(${d[k]},${d[k + 1]},${d[k + 2]})`]); } }
+      featherPx = all; cb(all); };
+    im.src = 'magpie-feathers.png';
   }
+  function foot(p) {   // quanto scende sotto il suo centro, com'è girata adesso
+    const L = featherPx?.[p.row * FN + p.fr]; if (!L) return FS * p.K * .35;
+    const a = p.ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); let m = 0;
+    for (const [i, j] of L) m = Math.max(m, i * sa + j * ca);
+    return (m + 1) * p.K;
+  }
+  function place(p) {
+    p.f.style.backgroundPosition = `${-p.fr * p.size}px ${-p.row * p.size}px`;
+    p.f.style.transform = `translate(${Math.round(p.x - p.size / 2)}px,${Math.round(p.y - p.size / 2)}px) rotate(${p.ang}deg)`;
+  }
+  const heapAt = x => heap[Math.max(0, Math.min(heap.length - 1, Math.floor(x / BIN)))] || 0;
   function feather() {
-    if (featherOn || reduced()) return false;
-    featherOn = true;
-    const K = innerWidth > 900 ? 3 : 2, size = FS * K;
+    if (reduced() || flying >= (still() ? 3 : 1)) return false;
+    flying++;
+    const K = innerWidth > 900 ? 3 : 2, size = FS * K, shape = Math.floor(rnd(0, SHAPES)), row = shape * COLORS + Math.floor(rnd(0, COLORS));
+    const base = shape === STRAIGHT ? 52 : 0;            // la piuma dritta scende quasi sdraiata, con lo stelo un po' più basso
     const f = document.createElement('div'); f.className = 'mpx-feather'; f.setAttribute('aria-hidden', 'true');
-    f.style.width = f.style.height = size + 'px'; f.style.backgroundSize = `${FN * size}px ${size}px`;
+    f.style.width = f.style.height = size + 'px'; f.style.backgroundSize = `${FN * size}px ${SHAPES * COLORS * size}px`;
     f.style.transform = `translate(-999px,-999px)`; document.body.appendChild(f);
     featherPixels(() => {});
     // moto morbido e calmo: la deriva di lato è la somma di onde lente con periodi diversi (mai uguale, mai ritmata);
     // la piuma ruota su se stessa con una velocità che cambia piano: a volte quasi ferma, a volte una girata lenta
-    const H = innerHeight, W = innerWidth, mid = W / 2, A = Math.min(W * .34, 260);
+    const H = innerHeight, W = innerWidth, mid = W / 2, A = Math.min(W * .34, 260), wide = still() ? .32 : .15;
     const wv = [[rnd(.10, .14), .55], [rnd(.19, .26), .3], [rnd(.33, .45), .15]].map(([fq, a]) => [2 * Math.PI * fq, a, rnd(0, 6.28)]);
     const sp = [[rnd(.05, .08), rnd(0, 6.28)], [rnd(.11, .16), rnd(0, 6.28)]];
-    const v0 = (H + size) / rnd(20, 24), x0 = mid + rnd(-.15, .15) * W;
+    const v0 = (H + size) / rnd(20, 24), x0 = mid + rnd(-wide, wide) * W, edge = 21 * K * .6;
     const X = t => x0 + A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(w * t + p), 0) - A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(p), 0) * Math.exp(-t / 3);
-    let t = 0, y = -size, last = performance.now(), phi = rnd(0, 1), ang = 0, px = X(0), x = px, fr = 0;
+    const p = { f, row, K, size, shape, x: X(0), y: -size / 2, ang: base, fr: 0 };
+    let t = 0, last = performance.now(), phi = rnd(0, 1), ang = 0, px = p.x;
     // se provi a toccarla scivola via; al quarto tentativo la prendi ed esplode
     let ox = 0, ovx = 0, ovy = 0, extraSpin = 0, tries = 0, gone = false;
+    const end = () => { gone = true; f.remove(); burst([p], () => flying--); };
     f.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (gone) return;
-      if (++tries >= 4) { gone = true; burst(x, y + size / 2, Math.round(ang / 3) * 3, K, fr); f.remove(); return; }
-      const away = x >= e.clientX ? 1 : -1, room = away > 0 ? W - size * .6 - x : x - size * .6;
+      if (++tries >= 4) { end(); return; }
+      const away = p.x >= e.clientX ? 1 : -1, room = away > 0 ? W - edge - p.x : p.x - edge;
       ovx = away * Math.min(room * 2.2, rnd(240, 320) * (K / 2)) + rnd(-20, 20);   // uno sbuffo d'aria la spinge via
       ovy = -rnd(70, 110);                                                         // e la solleva un poco
       extraSpin = away * rnd(1.2, 1.8);                                            // girandosi su se stessa
@@ -692,52 +712,87 @@ const Magpie = (() => {
     f.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
     function tick(now) {
       if (gone) return;
+      if (!document.body.contains(f)) { flying--; return; }
       const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
       const damp = Math.exp(-2.4 * dt); ox += ovx * dt; ovx *= damp; ovy *= damp; extraSpin *= Math.exp(-1.6 * dt);
-      x = X(t) + ox;
-      if (x < size * .6 || x > W - size * .6) { const c = Math.max(size * .6, Math.min(W - size * .6, x)); ox += c - x; x = c; ovx = -ovx * .3; }
-      const vx = (x - px) / Math.max(dt, 1e-3); px = x;
+      let x = X(t) + ox;
+      if (x < edge || x > W - edge) { const c = Math.max(edge, Math.min(W - edge, x)); ox += c - x; x = c; ovx = -ovx * .3; }
+      const vx = (x - px) / Math.max(dt, 1e-3); px = p.x = x;
       const spin = .16 * (Math.sin(sp[0][0] * 6.28 * t + sp[0][1]) + .6 * Math.sin(sp[1][0] * 6.28 * t + sp[1][1])) + extraSpin;   // giri al secondo, lenti e variabili
       phi = (phi + spin * dt + 1) % 1;
-      y += (v0 * (.8 + .35 * Math.min(1, Math.abs(vx) / 60)) + ovy) * dt;  // scivolando di lato scende un filo più svelta
+      p.y += (v0 * (.8 + .35 * Math.min(1, Math.abs(vx) / 60)) + ovy) * dt;  // scivolando di lato scende un filo più svelta
       ang += (Math.max(-20, Math.min(20, vx * .35)) - ang) * Math.min(1, dt * 1.5);   // si inclina dolcemente nel verso in cui va
-      fr = Math.floor(phi * FN) % FN;
-      f.style.backgroundPosition = `${-fr * size}px 0`;
-      f.style.transform = `translate(${Math.round(x - size / 2)}px,${Math.round(y)}px) rotate(${Math.round(ang / 3) * 3}deg)`;
-      if (y + size * .85 >= H) { burst(x, y + size / 2, Math.round(ang / 3) * 3, K, fr); f.remove(); return; }   // tocca il fondo: esplode in pixel
-      if (!document.body.contains(f)) { featherOn = false; return; }
+      p.fr = Math.floor(phi * FN) % FN; p.ang = base + r3(ang);
+      place(p);
+      const rest = still(), floor = H - (rest ? heapAt(x) : 0);
+      if (p.y + size > floor && p.y + foot(p) >= floor) {   // tocca il fondo: esplode in pixel, oppure si posa sul mucchio
+        if (rest && pile.length < PILE_MAX) { gone = true; flying--; settle(p); } else end();
+        return;
+      }
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
     return true;
   }
-  function burst(cx, cy, ang, K, fr) {
-    featherPixels(all => { const px = all[fr || 0];
-      const R = 220, c = document.createElement('canvas'); c.className = 'mpx-burst'; c.width = c.height = 2 * R; c.setAttribute('aria-hidden', 'true');
-      c.style.transform = `translate(${Math.round(cx - R)}px,${Math.round(cy - R)}px)`; document.body.appendChild(c);
-      const g = c.getContext('2d'), a = ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
-      const P = px.map(([i, j, col]) => { const x = (i * ca - j * sa) * K, y = (i * sa + j * ca) * K, d = Math.hypot(x, y) + 1;
-        return { x, y, vx: x / d * rnd(30, 150) + rnd(-25, 25), vy: y / d * rnd(20, 90) - rnd(70, 190), col, life: rnd(.45, 1.05) }; });
+  function settle(p) {   // scivola nel punto più basso lì vicino e si adagia seguendo la pendenza del mucchio
+    const n = Math.ceil(innerWidth / BIN); if (heap.length !== n) heap = Array(n).fill(0);
+    let x = p.x; for (const d of [-36, -24, -12, 12, 24, 36]) { const q = p.x + d; if (q > 21 * p.K * .5 && q < innerWidth - 21 * p.K * .5 && heapAt(q) < heapAt(x) - 1) x = q; }
+    const slope = Math.atan2(heapAt(x - 24) - heapAt(x + 24), 48) * 180 / Math.PI;
+    const flat = p.shape === STRAIGHT ? 72 : 0, to = { x, ang: r3(flat + Math.max(-24, Math.min(24, slope)) + rnd(-12, 12)) };
+    const near = [0, 1, 7, 8, 9, 15].map(v => { const d = ((v - p.fr + 24) % 16) - 8; return d; }).sort((a, b) => Math.abs(a) - Math.abs(b))[0];   // verso una vista larga, non di taglio
+    const from = { x: p.x, y: p.y, ang: p.ang, fr: p.fr };
+    p.fr = (from.fr + near + 16) % 16; p.ang = to.ang; to.y = innerHeight - heapAt(x) + rnd(0, 3) * p.K - foot(p);
+    const half = (p.shape === STRAIGHT ? 14 : 10) * p.K;  // il mucchio cresce, più basso ai lati, senza pareti ripide
+    for (let i = 0; i < n; i++) { const u = ((i + .5) * BIN - x) / half; if (Math.abs(u) < 1) heap[i] += 5 * p.K * Math.sqrt(1 - u * u); }
+    for (let k = 0; k < 3; k++) for (let i = 1; i < n; i++) for (const [a, b] of [[i - 1, i], [n - i, n - i - 1]]) {
+      const over = heap[a] - heap[b], max = BIN * .5; if (Math.abs(over) > max) { const m = (Math.abs(over) - max) / 2 * Math.sign(over); heap[a] -= m; heap[b] += m; } }
+    p.f.classList.add('rest'); pile.push(p);
+    let t = 0, last = performance.now();
+    (function step(now) {
+      if (p.dead) return;
+      t = Math.min(1, t + Math.min(.05, (now - last) / 1000) / .7); last = now; const u = sm(t);
+      p.x = lerp(from.x, to.x, u); p.y = lerp(from.y, to.y, u); p.ang = r3(lerp(from.ang, to.ang, u)); p.fr = (from.fr + Math.round(near * u) + 16) % 16;
+      place(p); if (t < 1) requestAnimationFrame(step);
+    })(last);
+  }
+  function popPile() {   // sei tornato: le piume ammassate esplodono tutte insieme
+    if (!pile.length) return;
+    const L = pile.splice(0); heap = []; L.forEach(p => { p.dead = true; p.f.remove(); }); burst(L);
+  }
+  function burst(list, done) {
+    featherPixels(all => {
+      const c = document.createElement('canvas'), W = c.width = innerWidth, H = c.height = innerHeight; c.className = 'mpx-burst'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
+      const g = c.getContext('2d'), P = [], many = list.length > 1;
+      const keep = Math.min(1, 6000 / list.reduce((s, p) => s + all[p.row * FN + p.fr].length, 0));   // con tante piume bastano una parte dei pixel
+      for (const p of list) { const a = p.ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), K = p.K;
+        for (const [i, j, col] of all[p.row * FN + p.fr]) { if (keep < 1 && Math.random() > keep) continue;
+          const x = (i * ca - j * sa) * K, y = (i * sa + j * ca) * K, d = Math.hypot(x, y) + 1;
+          P.push({ x: p.x + x, y: p.y + y, K, vx: x / d * rnd(30, 150) + rnd(-25, 25), vy: y / d * rnd(20, 90) - rnd(70, many ? 330 : 190), col, life: rnd(.45, many ? 1.3 : 1.05) }); } }
       let t = 0, last = performance.now();
       (function step(now) {
-        const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; g.clearRect(0, 0, 2 * R, 2 * R);
+        const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; g.clearRect(0, 0, W, H);
         let alive = 0;
         for (const p of P) { if (t > p.life) continue; alive++; p.vy += 480 * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt;
           g.globalAlpha = Math.ceil((1 - t / p.life) * 4) / 4; g.fillStyle = p.col;
-          g.fillRect(Math.round((R + p.x) / K) * K, Math.round((R + p.y) / K) * K, K, K); }
-        if (alive) requestAnimationFrame(step); else { c.remove(); featherOn = false; }
+          g.fillRect(Math.round(p.x / p.K) * p.K, Math.round(p.y / p.K) * p.K, p.K, p.K); }
+        if (alive) requestAnimationFrame(step); else { c.remove(); done?.(); }
       })(last);
     });
   }
   function featherTimer() {   // la prima piuma dopo un minuto e mezzo; poi a intervalli a caso, di solito tra 2 e 6 minuti, a volte molto di più
     const next = () => Math.random() < .7 ? rnd(120, 360) : rnd(360, 900);
+    const free = () => document.visibilityState === 'visible' && !document.querySelector('dialog[open]');
     const fire = () => {
-      if (enabled() && document.visibilityState === 'visible' && !on && !document.querySelector('dialog[open]') && feather()) setTimeout(fire, next() * 1000);
+      if (enabled() && free() && !on && feather()) setTimeout(fire, next() * 1000);
       else setTimeout(fire, 20000);                  // non è il momento giusto (app nascosta, gazza in scena…): riprova fra poco
     };
     setTimeout(fire, 90000);
+    setInterval(() => {                              // schermo fermo da più di un minuto: una piuma ogni 6-12 secondi, per il mucchio
+      const now = performance.now();
+      if (now >= nextIdle && still() && free() && pile.length + flying < PILE_MAX && feather()) nextIdle = now + rnd(6000, 12000);
+    }, 1000);
+    addEventListener('resize', popPile);
   }
-
 
   function init() {
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'])
@@ -746,6 +801,6 @@ const Magpie = (() => {
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm(); featherTimer();
   }
-  return { init, play, flee, feather, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
+  return { init, play, flee, feather, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v) { popPile(); if (on) flee(); } arm(); } };
 })();
 Magpie.init();

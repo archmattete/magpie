@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-24 · Grafica, avvio e animazioni · ramo claude/feather-variants — piume col bordino in 5 forme e 4 colori a caso (magpie-feathers.png sostituisce magpie-feather.png, anche in FILES di sw.js); la piuma dritta scende sdraiata; dopo un minuto senza toccare lo schermo le piume si ammassano sul fondo ed esplodono insieme al primo tocco (magpie.js, style.css, sw.js, magpie-feathers.png)
 - 2026-12-24 · MAGPIE · v133 — scheda della carta: riquadro compatto con gli attributi di gioco (Magic da Scryfall, Pokémon da TCGdex anche giapponesi via item.pref, Yu-Gi-Oh! da YGOPRODeck) e «More details»; nuovo file cardattrs.js (CardAttrs.render, sezione #item-attrs); dati salvati in localStorage 'attrs:…', fuori da backup e sync (cardattrs.js, app.js, index.html, style.css, sw.js)
 - 2026-12-24 · Grafica, avvio e animazioni · v132 — visore carte a schermo intero: un "tin" più grave (nuovo suono sounds/magpie-tin.mp3, campanellina in Sol#) a ogni tocco sul − del contatore; una sola riga in sets.js (handler data-cv="minus"), suono aggiunto a FILES di sw.js (sets.js, sw.js, sounds/magpie-tin.mp3)
 - 2026-12-24 · Grafica, avvio e animazioni · v131 — visore carte a schermo intero: un "ding" delicato (nuovo suono sounds/magpie-ding.mp3, campanellina in Mi acuto) a ogni tocco sul + del contatore; una sola riga in sets.js (handler data-cv="plus"), suono aggiunto a FILES di sw.js (sets.js, sw.js, sounds/magpie-ding.mp3)
