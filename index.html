@@ -53,8 +53,10 @@
     </div>
     <div class="search-row">
       <select id="portfolio" aria-label="Portfolio"></select>
-      <input type="search" id="search" placeholder="Search name, set, number…" autocomplete="off">
+      <div class="search-box"><input type="search" id="search" placeholder="Search name, set, number…" autocomplete="off" enterkeyhint="search">
+        <button type="button" id="btn-mic" aria-label="Search by voice" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button></div>
     </div>
+    <div class="voice" id="voice" role="status" hidden><i></i><span id="voice-t"></span><button type="button" data-vl="en-US">EN</button><button type="button" data-vl="it-IT">IT</button><button type="button" aria-label="Stop">✕</button></div>
     <nav class="tabs" id="tabs"></nav>
    </div>
   </header>
@@ -80,8 +82,10 @@
         <option value="year">Year</option>
       </select>
     </div>
+    <button type="button" class="btn sm" id="online-jump" hidden></button>
     <div id="list" class="grid"></div>
     <p id="empty" class="empty" hidden>Nothing here yet.<br>Tap <b>+</b> to add something.</p>
+    <section class="online" id="online" hidden></section>
   </main>
 
   <button class="fab" id="btn-add" aria-label="Add">+</button>
@@ -500,6 +504,7 @@
   <script src="photoid.js"></script>
   <script src="lookup.js"></script>
   <script src="cardattrs.js"></script>
+  <script src="explore.js"></script>
   <script src="app.js"></script>
   <script src="magpie.js"></script>
 </body>
