@@ -554,7 +554,7 @@ const Magpie = (() => {
     const box = document.getElementById('nest'); if (!box) return;
     const N = nest(), keys = Object.keys(GIFTS), got = keys.filter(k => N.c[k]).length;
     const fresh = N.last && N.last.at > (N.seen || 0) ? N.last.k : null;
-    box.innerHTML = `<div class="nest-head"><canvas class="nest-bird" width="${FW}" height="${FH}"></canvas><div class="nest-sum"><b>${got} of ${keys.length} treasures</b>
+    box.innerHTML = `<div class="nest-card"><div class="nest-scene"><div class="nest-stage"><canvas class="nest-bird" width="${FW}" height="${FH}"></canvas><canvas class="nest-front" width="${NW}" height="${NH}"></canvas></div></div><div class="nest-sum"><b>${got} of ${keys.length} treasures</b>
       <small>${N.n ? `${N.n} ${N.n === 1 ? 'gift' : 'gifts'} so far · last: ${NAMES[N.last.k].toLowerCase()}, ${when(N.last.at)}` : 'No gifts yet'}</small>
       <div class="nest-bar"><i style="width:${Math.round(got / keys.length * 100)}%"></i></div></div></div>
       <div class="nest-grid">${keys.map(k => `<div class="nest-cell${N.c[k] ? '' : ' off'}${k === fresh ? ' new' : ''}"><div class="slot"><canvas data-k="${k}"></canvas></div>
@@ -563,6 +563,56 @@ const Magpie = (() => {
     box.querySelectorAll('canvas[data-k]').forEach(c => paint(c, c.dataset.k, 5)); paintPlumes(box);
     N.seen = Date.now(); localStorage.setItem(NEST_KEY, JSON.stringify(N));
     nestLive(box);
+  }
+  // 🪺 il nido sul palo (disegni di tools/magpie-pixel/nest-scene.py): i tesori trovati pendono da sinistra a destra nell'ordine della scala,
+  // ognuno con la sua catenella (i doppioni diventano perline), le piume trovate spuntano dal bordo, e più regali arrivano più il nido si riempie
+  const NW = 200, NH = 150;                                                  // pixel d'arte
+  const HANG = [[53, 54, 92], [61, 58, 112], [70, 62, 84], [78, 56, 122], [87, 64, 99], [95, 58, 86], [104, 62, 114], [113, 66, 93], [121, 57, 125], [130, 62, 102], [139, 58, 116], [148, 53, 88]];   // x, attacco, ciondolo
+  const TINT = { glass: '#d8f4ff', green: '#6cc98d', cobalt: '#5b8cf0', shard: '#a8d8ea', marble: '#ff8a3a', cap: '#e2262f', coin: '#ffcf5a', button: '#c77dff', key: '#f2c04a', foil: '#e8ecf2', pearl: '#f3ecf2', ring: '#5ab8ff' };
+  const METAL = [['#f4dc9a', '#b07c30'], ['#e8ecf6', '#8b93ab']];           // catenelle d'oro e d'argento
+  const GARLAND = [[58, 61, 86, 76, 26, 1, '#c77dff'], [112, 74, 143, 60, 22, 0, '#5ab8ff'], [66, 68, 103, 80, 40, 0, '#ff9adf'], [98, 78, 136, 66, 42, 1, '#6cc98d']];   // da, a, quanto pende, metallo, perline
+  const PLUME_C = [['#f2f5fb', '#c3cbe0'], ['#5b8cf0', '#2f5fc4'], ['#a67ce8', '#6d45b0'], ['#5fce98', '#2f8a62']];
+  function nestFront(box, N) {
+    const cv = box.querySelector('.nest-front'), g = cv.getContext('2d'), im = new Image(), keys = Object.keys(GIFTS), own = keys.filter(k => N.c[k]);
+    im.src = 'magpie-nest.png';
+    const px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+    const got = Object.keys(plumes().c).map(Number), stars = [], push = {}, spr = {}, at = {};
+    for (const k of own) { const c = spr[k] = document.createElement('canvas'); paint(c, k, 1); }
+    const seed = i => { const v = Math.sin(i * 91.7 + 3) * 43758.5; return v - Math.floor(v); };   // caso fisso: ogni gemma resta al suo posto
+    function plume(r) {   // piccola piuma infilata nel bordo: colore della collezione, forma e posto fissi
+      const n = got.indexOf(r), side = n % 2 ? 1 : -1, j = n >> 1, x0 = 100 + side * (17 + j * 3.2), a = -Math.PI / 2 + side * (.1 + j * .11), L = 18 + (r * 7) % 6 - j * .4, [c, d] = PLUME_C[r % 4];
+      const nx = -Math.sin(a), ny = Math.cos(a), P = (i, w, col) => px(Math.round(x0 + Math.cos(a) * i + nx * w), Math.round(53 + Math.sin(a) * i + ny * w), col);
+      for (let i = 3; i < L; i += .4) { const w = i > L - 1.5 ? .5 : i > L - 4 ? 1.5 : 2.5; for (let q = -w; q <= w; q += .5) P(i, q, Math.abs(q) === w ? '#2e344a' : q > 0 ? d : c); }
+      for (let i = 0; i < L - 4; i += .5) P(i, 0, r % 4 ? '#e9ecff' : '#9aa5c4');
+    }
+    function draw(t) {
+      g.clearRect(0, 0, NW, NH);
+      for (let i = got.length - 1; i >= 0; i--) plume(got[i]); g.drawImage(im, 0, 0);
+      const gems = Math.min(36, N.n * 2), cols = Object.values(TINT);
+      for (let i = 0; i < gems; i++) { const v = seed(i), y = Math.round(51 + v * v * 24), x = Math.round(100 + (seed(i + 50) * 2 - 1) * (38 - (y - 51) * .9)), c = cols[i % 12]; px(x, y + 1, '#1f1519'); px(x + 1, y + 1, '#1f1519'); px(x, y, c); px(x + 1, y, c); px(x, y, '#ffffff'); }
+      GARLAND.slice(0, Math.min(4, Math.floor(N.n / 4))).forEach(([x0, y0, x1, y1, sag, m, bead], q) => { const n = 90, sw = Math.sin(t * 1.1 + q * 2) * 1.2; let lx, ly, i = 0;
+        for (let k = 0; k <= n; k++) { const u = k / n, b = 4 * u * (1 - u), x = Math.round(x0 + (x1 - x0) * u + sw * b), y = Math.round(y0 + (y1 - y0) * u + sag * b); if (x === lx && y === ly) continue; lx = x; ly = y; i++;
+          px(x, y, i % 9 === 0 ? bead : METAL[m][i % 2]); if (i % 9 === 0) { px(x + 1, y, bead); px(x, y + 1, bead); px(x + 1, y + 1, '#2e2440'); } } });
+      for (const k of own) {
+        const q = keys.indexOf(k), [x, y0, y1] = HANG[q], L = y1 - y0, p = push[k], M = METAL[q % 2], c = spr[k];
+        let A = Math.sin(t * 1.3 + q * .9) * (L > 40 ? 1.4 : .9);   // brezza
+        if (p !== undefined) { const u = t - p; if (u > 2.4) delete push[k]; else A += Math.sin(u * 8.5) * 5 * Math.exp(-u * 1.7); }
+        const dx = j => Math.round(A * (j / L) ** 1.4), n = Math.min(6, N.c[k] - 1);
+        for (let j = 0; j < L; j++) px(x + dx(j), y0 + j, M[j % 2]);
+        for (let i = 0; i < n; i++) { const j = L - 5 - i * 4; if (j < 2) break; g.fillStyle = TINT[k]; g.fillRect(x + dx(j) - 1, y0 + j, 3, 2); px(x + dx(j) + 1, y0 + j + 1, '#2e2440'); }
+        const X = x + dx(L) - (c.width >> 1); g.drawImage(c, X, y1); at[k] = [X, y1, c.width, c.height];
+      }
+      for (let i = stars.length - 1; i >= 0; i--) { const q = stars[i], u = t - q.t; if (u > .6) { stars.splice(i, 1); continue; } if (u < 0) continue; const b = at[q.k], x = b[0] + q.x, y = b[1] + q.y;
+        px(x, y, q.c); if (u < .4 && Math.floor(u * 15) % 2 === 0) { px(x + 1, y, q.c); px(x - 1, y, q.c); px(x, y + 1, q.c); px(x, y - 1, q.c); } }
+    }
+    let T = 0, last = -1; im.onload = () => draw(T);
+    return {
+      tick(dt) { T += dt; const f = Math.floor(T * 15); if (f !== last && im.complete) { last = f; draw(reduced() ? 0 : T); } },
+      star(k) { if (at[k] && !reduced()) stars.push({ k, t: T, x: Math.floor(rnd(0, at[k][2])), y: Math.floor(rnd(0, at[k][3])), c: ['#ffffff', '#ffe08a', '#9ad7ff', '#ff9adf'][Math.floor(rnd(0, 4))] }); },
+      pluck(k) { push[k] = T; this.star(k); },
+      hit(e) { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * NW, y = (e.clientY - r.top) / r.height * NH; let best = null, bd = 9;   // il ciondolo più vicino al dito
+        for (const k of own) { const b = at[k]; if (!b) continue; const d = Math.hypot(x - b[0] - b[2] / 2, y - b[1] - b[3] / 2); if (d < bd) { bd = d; best = k; } } return best; },
+    };
   }
   // 🎵 i dodici tesori sono i dodici semitoni: toccandoli in ordine suonano la scala cromatica, da Mi a Re♯.
   // Il timbro è quello del suono treasure (nota pura + ottava e dodicesima leggere, stessa dissolvenza), creato al momento:
@@ -583,7 +633,7 @@ const Magpie = (() => {
   // nel nido Maggie è viva: il corpo resta fermo e si muove solo la testa (sbatte le palpebre, la inclina, si guarda intorno),
   // e la gira verso il punto in cui tocchi lo schermo, in tutte le direzioni: di profilo (anche col becco in su o in giù), in alto o in basso; se tocchi lei,
   // chiude gli occhi e dondola la testa, compiaciuta; i tesori raccolti ogni tanto luccicano, come la cifra della ladra
-  const NB = { x: 8, y: 12, w: 22, h: 28 }, NZ = 4;                         // il ritaglio della posa di fronte, ingrandito 4 volte
+  const NB = { x: 8, y: 12, w: 22, h: 28 }, NZ = 6;                         // il ritaglio della posa di fronte, grande il doppio dei pixel del nido: è lei la protagonista
   let nestRaf = 0, nestTap = null;
   const PURR = .9;                                                           // le coccole durano quanto il chime (sounds/magpie-pet.mp3)
   function nestLive(box) {
@@ -602,14 +652,15 @@ const Magpie = (() => {
     };
     addEventListener('pointerdown', nestTap, true);
     const cells = () => [...box.querySelectorAll('.nest-cell:not(.off) canvas')];
+    const front = nestFront(box, nest());
     let step = 0;
     box.onclick = e => {   // un tesoro trovato suona la sua nota, con un saltello e una stellina
-      const c = e.target.closest('.nest-cell:not(.off)')?.querySelector('canvas[data-k]'); if (!c) return;
-      const keys = Object.keys(GIFTS), i = keys.indexOf(c.dataset.k); note(i); twinkle(c);
+      const hung = e.target.closest('.nest-scene') && front.hit(e), c = hung ? box.querySelector(`.nest-cell canvas[data-k="${hung}"]`) : e.target.closest('.nest-cell:not(.off)')?.querySelector('canvas[data-k]'); if (!c) return;
+      const keys = Object.keys(GIFTS), i = keys.indexOf(c.dataset.k); note(i); twinkle(c); front.pluck(c.dataset.k);
       step = i === step ? step + 1 : i === 0 ? 1 : 0;   // un tesoro fuori ordine: si ricomincia dal primo
       if (step === keys.length) {   // tutti in ordine: Maggie chiude la scala col treasure (che riparte dal Mi), compiaciuta, e il nido luccica
         step = 0;
-        setTimeout(() => { if (!nb.isConnected || !nb.offsetParent) return; sound('treasure'); purr = PURR; hold = 0; cells().filter(x => x.dataset.k).forEach((x, n) => setTimeout(() => twinkle(x), n * 60)); }, 420);
+        setTimeout(() => { if (!nb.isConnected || !nb.offsetParent) return; sound('treasure'); purr = PURR; hold = 0; cells().filter(x => x.dataset.k).forEach((x, n) => setTimeout(() => { twinkle(x); front.pluck(x.dataset.k); }, n * 60)); }, 420);
       }
       if (!reduced()) c.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }], { duration: 220, easing: 'steps(4)' });
     };
@@ -625,7 +676,7 @@ const Magpie = (() => {
     let last = performance.now(), next = 1.2;
     (function loop(now) {
       if (!nb.isConnected || !nb.offsetParent) { removeEventListener('pointerdown', nestTap, true); nestTap = null; return; }   // pagina chiusa
-      const dt = Math.min(.1, (now - last) / 1000); last = now;
+      const dt = Math.min(.1, (now - last) / 1000); last = now; front.tick(dt);
       if (hold > 0) hold -= dt;
       else if ((next -= dt) <= 0) {   // da sola: quasi sempre ti guarda, ogni tanto sbatte le palpebre o inclina la testa
         const r = Math.random(); cur = r < .3 ? 'fblink' : r < .42 ? 'ftiltL' : r < .54 ? 'ftiltR' : r < .62 ? 'ftiltR2' : r < .74 ? 'fq3L' : r < .86 ? 'fq3R' : r < .93 ? 'fproL' : 'fproR';
@@ -646,7 +697,7 @@ const Magpie = (() => {
       // le stesse della cifra che Maggie ruba (lampeggiano a scatti, grandi e piccole, e si spengono)
       if ((tw -= dt) <= 0) { const cs = cells(); tw = rnd(1.4, 3.6);
         if (cs.length) { const c = cs[Math.floor(rnd(0, cs.length))], n = Math.random() < .6 ? 1 : 2;
-          for (let i = 0; i < n; i++) setTimeout(() => twinkle(c), i * rnd(150, 400)); } }
+          for (let i = 0; i < n; i++) setTimeout(() => { twinkle(c); if (c.dataset.k) front.star(c.dataset.k); }, i * rnd(150, 400)); } }
       twTick(dt);
       nestRaf = requestAnimationFrame(loop);
     })(last);

@@ -1030,10 +1030,13 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .mpx-gift { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform-origin: 50% 100%; }
 .mpx-gift.tap { pointer-events: auto; cursor: pointer; }
 /* il nido della gazza (Menu → Play) */
-.nest-head, .nest-grid { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* niente selezione del testo */
-.nest-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-.nest-bird { width: 88px; height: 112px; image-rendering: pixelated; flex: none; }
-.nest-sum { flex: 1; min-width: 0; } .nest-sum b { font-size: 1.02rem; } .nest-sum small { display: block; color: var(--muted); margin-top: 2px; }
+.nest-card, .nest-grid { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* niente selezione del testo */
+.nest-card { overflow: hidden; margin-bottom: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.nest-scene { position: relative; height: 450px; overflow: hidden; background: #1d2547; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }   /* 200x150 pixel d'arte a 3x, centrati e tagliati ai lati */
+.nest-stage { position: absolute; left: 50%; top: 0; width: 600px; height: 450px; margin-left: -300px; background: url(magpie-nest-sky.png) 0 0 / 600px 450px; image-rendering: pixelated; }
+.nest-bird { position: absolute; left: 234px; top: 27px; image-rendering: pixelated; }
+.nest-front { position: absolute; inset: 0; width: 600px; height: 450px; image-rendering: pixelated; }
+.nest-sum { padding: 12px 14px 14px; } .nest-sum b { font-size: 1.02rem; } .nest-sum small { display: block; color: var(--muted); margin-top: 2px; }
 .nest-bar { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
 .nest-bar i { display: block; height: 100%; background: linear-gradient(90deg, #2a7fa6, #4caf7a); }
 .nest-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

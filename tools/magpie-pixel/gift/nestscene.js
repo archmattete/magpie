@@ -1,0 +1,6 @@
+const {chromium}=require('playwright');require('../3d/srv.js')(8291,'/home/user/collezioni');
+const K=['glass','green','cobalt','shard','marble','cap','coin','button','key','foil','pearl','ring'];
+const full={c:Object.fromEntries(K.map((k,i)=>[k,1+i*5%4])),n:30,last:{k:'ring',at:1},seen:2},half={c:{glass:1,shard:2,coin:1,key:1,ring:1},n:6,last:{k:'key',at:1},seen:2};
+(async()=>{const b=await chromium.launch();await Promise.all([['full',full,Array.from({length:14},(_,i)=>i),412],['half',half,[0,5,14],412],['empty',null,[],412],['pc',full,[0,5,9,14,19],1280]].map(async([n,N,F,w])=>{const p=await(await b.newContext({viewport:{width:w,height:915},serviceWorkers:'block'})).newPage();p.on('pageerror',e=>console.log('ERR',n,e.message));await p.route(/supabase/,r=>r.abort());
+await p.addInitScript(([N,F])=>{localStorage.setItem('magpie:idle','0');if(N)localStorage.setItem('magpie:nest',JSON.stringify(N));localStorage.setItem('magpie:feathers',JSON.stringify({c:Object.fromEntries(F.map(r=>[r,1])),last:null,seen:1}))},[N,F]);
+await p.goto('http://localhost:8291/');await p.waitForTimeout(3000);await p.evaluate(()=>Magpie.openNest());await p.waitForTimeout(1200);await p.screenshot({path:`ns-${n}.png`});}));process.exit(0)})();

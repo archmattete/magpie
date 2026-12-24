@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-24 · Grafica, avvio e animazioni · ramo claude/nest-scene — in Maggie's nest una scena in pixel art: nido sul palo con Maggie, i 12 tesori appesi alle catenelle (dondolano e suonano), piume nel bordo, gemme e collane che crescono coi regali (nuovi magpie-nest.png, magpie-nest-sky.png; magpie.js, style.css, sw.js)
 - 2026-12-24 · Grafica, avvio e animazioni · v137 — tesori e piume del nido nella sincronizzazione (settings.data.maggie, conteggi per dispositivo che si uniscono senza perdite né doppi) e nei backup; nuove Magpie.share/absorb; nessuna modifica al database (magpie.js, sync.js, backup.js, app.js)
 - 2026-12-24 · Grafica, avvio e animazioni · v137 — nel nido ogni tesoro trovato suona una nota: i 12 in ordine fanno la scala cromatica col timbro treasure (Web Audio, nessun file); toccati tutti in ordine, Maggie chiude col treasure (magpie.js, style.css)
 - 2026-12-24 · Grafica, avvio e animazioni · v136 — la barra in alto cerca anche online ciò che non hai, per categoria (nuovo explore.js): carte di 4 giochi con ♡ diretto, visore sul resto del set (SetsView.show/wish), altre categorie con Lookup.search/pick; 🎤 ricerca vocale (explore.js, app.js, lookup.js, sets.js, index.html, style.css, sw.js)
