@@ -657,7 +657,7 @@ const Magpie = (() => {
   const PILE_MS = 60000, PILE_MAX = 90, BIN = 4;
   let flying = 0, featherPx = null, lastTouch = performance.now(), nextIdle = 0;
   const pile = []; let heap = [];                        // le piume posate e l'altezza del mucchio, a colonne di BIN px
-  const PILE_ON = false;                                 // il mucchio è in prova: spento finché non viene approvato
+  const PILE_ON = true;                                  // il mucchio è in prova: spento finché non viene approvato
   const still = () => PILE_ON && enabled() && performance.now() - lastTouch > PILE_MS;
   const r3 = a => Math.round(a / 3) * 3;
   function featherPixels(cb) {   // i pixel di ogni vista (posizione e colore), per farla esplodere e per posarla
