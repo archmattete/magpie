@@ -660,7 +660,7 @@ const SetsView = (() => {
       b.disabled = true;
       if (b.dataset.cv === 'own') await addOwned(c.k);
       if (b.dataset.cv === 'wish') await toggleWish(c.k);
-      if (b.dataset.cv === 'plus') await changeQty(c.k, 1);
+      if (b.dataset.cv === 'plus') { if (typeof playTreasure === 'function') playTreasure(false, 'ding'); await changeQty(c.k, 1); }   // un "ding" delicato a ogni copia aggiunta
       if (b.dataset.cv === 'minus') await changeQty(c.k, -1);
       // con un filtro (es. "Missing") la carta può uscire dall'elenco: resta sulla stessa posizione
       const now = cvList().cards, at = now.findIndex(x => x.k === c.k);

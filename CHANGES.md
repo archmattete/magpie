@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-24 · Grafica, avvio e animazioni · v131 — visore carte a schermo intero: un "ding" delicato (nuovo suono sounds/magpie-ding.mp3, campanellina in Mi acuto) a ogni tocco sul + del contatore; una sola riga in sets.js (handler data-cv="plus"), suono aggiunto a FILES di sw.js (sets.js, sw.js, sounds/magpie-ding.mp3)
 - 2026-12-23 · Grafica, avvio e animazioni · v130 — nido: il dondolio delle coccole dura quanto il chime (un solo dondolio, 0,9 s) (magpie.js, sw.js)
 - 2026-12-23 · Grafica, avvio e animazioni · v129 — nido: un chime morbido quando accarezzi Maggie (nuovo suono sounds/magpie-pet.mp3, fatto col suono soft più un tocco di star, in Mi maggiore; aggiunto alla lista FILES di sw.js) (magpie.js, sw.js, sounds/magpie-pet.mp3)
 - 2026-12-23 · Grafica, avvio e animazioni · v128 — nido: Maggie guarda il dito in 8 direzioni (anche in alto e in basso, teste girate raccordate al collo); toccandola chiude gli occhi e dondola la testa; niente selezione del testo nel nido; nuove pose fpurr*, fproLu/Ld/Ru/Rd, fup, fdown in magpie-sprites.png (35 pose), da tools/magpie-pixel/add-purr.py e add-look.py (magpie.js, style.css, magpie-sprites.png, sw.js)
