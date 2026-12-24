@@ -497,7 +497,32 @@ const Magpie = (() => {
   const nest = () => { try { return Object.assign({ c: {}, n: 0, last: null, seen: 0 }, JSON.parse(localStorage.getItem(NEST_KEY) || '{}')); } catch { return { c: {}, n: 0, last: null, seen: 0 }; } };
   function nestAdd(k) { const N = nest(); N.c[k] = (N.c[k] || 0) + 1; N.n++; N.last = { k, at: Date.now() }; localStorage.setItem(NEST_KEY, JSON.stringify(N)); }
   function nestSummary() { const N = nest(), got = Object.keys(GIFTS).filter(k => N.c[k]).length, tot = Object.keys(GIFTS).length;
-    return N.n ? `${got} of ${tot} treasures · ${N.n} ${N.n === 1 ? 'gift' : 'gifts'} so far` : 'No gifts yet · leave MAGPIE idle or tap the logo'; }
+    return N.n ? `${got} of ${tot} treasures · ${N.n} ${N.n === 1 ? 'gift' : 'gifts'} so far${plumeSum()}` : 'No gifts yet · leave MAGPIE idle or tap the logo' + plumeSum(); }
+  const plumeSum = () => { const n = Object.keys(plumes().c).length; return n ? ` · ${n} ${n === 1 ? 'feather' : 'feathers'}` : ''; };
+  // l'album delle piume: 5 forme × 4 colori; le verdi e la penna viola sono più rare. Chiave: la riga in magpie-feathers.png
+  const PLUME_KEY = 'magpie:feathers', PSHAPE = ['curl', 'swirl', 'crescent', 'tuft', 'quill'], PCOLOR = ['White', 'Wing blue', 'Violet', 'Green'];
+  const SHAPE_P = [.225, .225, .225, .225, .1], COLOR_P = [.4, .3, .2, .1], RARE = r => SHAPE_P[Math.floor(r / 4)] * COLOR_P[r % 4] < .025;
+  const plumeName = r => `${PCOLOR[r % 4]} ${PSHAPE[Math.floor(r / 4)]}`;
+  const plumes = () => { try { return Object.assign({ c: {}, last: null, seen: 0 }, JSON.parse(localStorage.getItem(PLUME_KEY) || '{}')); } catch { return { c: {}, last: null, seen: 0 }; } };
+  function plumeAdd(r) { const A = plumes(); A.c[r] = (A.c[r] || 0) + 1; A.last = { r, at: Date.now() }; localStorage.setItem(PLUME_KEY, JSON.stringify(A)); return A; }
+  function album() {
+    const A = plumes(), got = Object.keys(A.c).length, tot = PSHAPE.length * PCOLOR.length, fresh = A.last && A.last.at > A.seen ? A.last.r : -1;
+    A.seen = Date.now(); localStorage.setItem(PLUME_KEY, JSON.stringify(A));
+    return `<div class="plume-head"><b>🪶 Feather album</b><small>${got} of ${tot}</small></div>
+      <p class="hint">Now and then a feather drifts down. Tap it: it slips away three times, then it's yours.</p>
+      <div class="plume-page">${Array.from({ length: tot }, (_, r) => `<div class="nest-cell plume${A.c[r] ? '' : ' off'}${r === fresh ? ' new' : ''}${RARE(r) ? ' rare' : ''}"><div class="slot"><canvas data-f="${r}"></canvas></div>
+        <span>${A.c[r] ? plumeName(r) : '???'}</span>${A.c[r] > 1 ? `<em>×${A.c[r]}</em>` : ''}</div>`).join('')}</div>`;
+  }
+  function paintPlumes(box) {
+    const im = new Image(); im.onload = () => box.querySelectorAll('canvas[data-f]').forEach(c => { c.width = c.height = 34; c.style.width = c.style.height = '68px'; c.getContext('2d').drawImage(im, 0, c.dataset.f * 34, 34, 34, 0, 0, 34, 34); });
+    im.src = 'magpie-feathers.png';
+    const c = box.querySelector('.plume.new canvas'); if (!c) return;   // la nuova arriva dondolando e si posa al suo posto
+    c.parentElement.classList.add('drop');   // il nastro arriva solo quando si è posata
+    let t = -.5, last = performance.now();
+    (function step(now) { t += Math.min(.05, (now - last) / 1000); last = now; const u = clamp(t / 1.3), e = 1 - sm(u);
+      c.style.transform = `translate(${Math.round(Math.sin(u * 9) * 14 * e / 2) * 2}px,${Math.round(-70 * e / 2) * 2}px) rotate(${Math.round(Math.sin(u * 9 + 1) * 24 * e / 3) * 3}deg)`; c.style.opacity = t < 0 ? 0 : 1;
+      if (u < 1 && c.isConnected) requestAnimationFrame(step); else { c.style.transform = ''; c.parentElement.classList.remove('drop'); } })(last);
+  }
   function paint(c, k, z) { const g = GIFTS[k], h = g.map.length, w = g.map[0].length; c.width = w; c.height = h; const x = c.getContext('2d');
     g.map.forEach((row, j) => [...row].forEach((ch, i) => { if (g.pal[ch]) { x.fillStyle = g.pal[ch]; x.fillRect(i, j, 1, 1); } })); c.style.width = w * z + 'px'; c.style.height = h * z + 'px'; }
   function when(t) { const d = new Date(t), today = new Date(); const days = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 864e5);
@@ -511,8 +536,8 @@ const Magpie = (() => {
       <div class="nest-bar"><i style="width:${Math.round(got / keys.length * 100)}%"></i></div></div></div>
       <div class="nest-grid">${keys.map(k => `<div class="nest-cell${N.c[k] ? '' : ' off'}${k === fresh ? ' new' : ''}"><div class="slot"><canvas data-k="${k}"></canvas></div>
         <span>${N.c[k] ? NAMES[k] : '???'}</span>${N.c[k] > 1 ? `<em>×${N.c[k]}</em>` : ''}</div>`).join('')}</div>
-      ${got === keys.length ? '<p class="nest-done">✨ Nest complete! Maggie keeps bringing gifts.</p>' : ''}`;
-    box.querySelectorAll('canvas[data-k]').forEach(c => paint(c, c.dataset.k, 5));
+      ${got === keys.length ? '<p class="nest-done">✨ Nest complete! Maggie keeps bringing gifts.</p>' : ''}${album()}`;
+    box.querySelectorAll('canvas[data-k]').forEach(c => paint(c, c.dataset.k, 5)); paintPlumes(box);
     N.seen = Date.now(); localStorage.setItem(NEST_KEY, JSON.stringify(N));
     nestLive(box);
   }
@@ -645,22 +670,17 @@ const Magpie = (() => {
   function arm(ms = IDLE_MS) { clearTimeout(timer); if (enabled()) timer = setTimeout(() => { if (!play()) arm(5000); }, ms); }
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
-    lastTouch = performance.now(); popPile();
     if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
     if (on) flee();
     if (!on) arm();
   }
   // ---------- le piume: ogni tanto, anche mentre usi l'app, scende una piuma lenta che ondeggia; sul fondo esplode in pixel ----------
-  // Se però lo schermo non viene toccato da più di un minuto, ne scendono di più e si ammassano sul fondo: al primo tocco esplodono tutte insieme.
+  // Se la tocchi scivola via; al quarto tocco la prendi e finisce nell'album delle piume, nel nido di Maggie.
   // magpie-feathers.png: 20 piume (righe: 5 forme × 4 colori) in 16 viste 34×34 mentre ruotano su se stesse (tools/magpie-pixel/feather-sheet.py)
   const FN = 16, FS = 34, SHAPES = 5, COLORS = 4, STRAIGHT = 4;
-  const PILE_MS = 60000, PILE_MAX = 90, BIN = 4;
-  let flying = 0, featherPx = null, lastTouch = performance.now(), nextIdle = 0;
-  const pile = []; let heap = [];                        // le piume posate e l'altezza del mucchio, a colonne di BIN px
-  const PILE_ON = false;                                 // il mucchio è in prova: spento finché non viene approvato
-  const still = () => PILE_ON && enabled() && performance.now() - lastTouch > PILE_MS;
+  let featherOn = false, featherPx = null;
   const r3 = a => Math.round(a / 3) * 3;
-  function featherPixels(cb) {   // i pixel di ogni vista (posizione e colore), per farla esplodere e per posarla
+  function featherPixels(cb) {   // i pixel di ogni vista (posizione e colore), per farla esplodere
     if (featherPx) return cb(featherPx);
     const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
       const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, all = [];
@@ -675,15 +695,15 @@ const Magpie = (() => {
     for (const [i, j] of L) m = Math.max(m, i * sa + j * ca);
     return (m + 1) * p.K;
   }
-  function place(p) {
+  function place(p, z = 1) {
     p.f.style.backgroundPosition = `${-p.fr * p.size}px ${-p.row * p.size}px`;
-    p.f.style.transform = `translate(${Math.round(p.x - p.size / 2)}px,${Math.round(p.y - p.size / 2)}px) rotate(${p.ang}deg)`;
+    p.f.style.transform = `translate(${Math.round(p.x - p.size / 2)}px,${Math.round(p.y - p.size / 2)}px) rotate(${p.ang}deg) scale(${z})`;
   }
-  const heapAt = x => heap[Math.max(0, Math.min(heap.length - 1, Math.floor(x / BIN)))] || 0;
-  function feather() {
-    if (reduced() || flying >= (still() ? 3 : 1)) return false;
-    flying++;
-    const K = innerWidth > 900 ? 3 : 2, size = FS * K, shape = Math.floor(rnd(0, SHAPES)), row = shape * COLORS + Math.floor(rnd(0, COLORS));
+  const pick = w => { let r = Math.random(); return Math.max(0, w.findIndex(p => (r -= p) < 0)); };
+  function feather(which) {
+    if (reduced() || featherOn) return false;
+    featherOn = true;
+    const K = innerWidth > 900 ? 3 : 2, size = FS * K, row = which ?? pick(SHAPE_P) * COLORS + pick(COLOR_P), shape = Math.floor(row / COLORS);
     const base = shape === STRAIGHT ? 52 : 0;            // la piuma dritta scende quasi sdraiata, con lo stelo un po' più basso
     const f = document.createElement('div'); f.className = 'mpx-feather'; f.setAttribute('aria-hidden', 'true');
     f.style.width = f.style.height = size + 'px'; f.style.backgroundSize = `${FN * size}px ${SHAPES * COLORS * size}px`;
@@ -691,20 +711,20 @@ const Magpie = (() => {
     featherPixels(() => {});
     // moto morbido e calmo: la deriva di lato è la somma di onde lente con periodi diversi (mai uguale, mai ritmata);
     // la piuma ruota su se stessa con una velocità che cambia piano: a volte quasi ferma, a volte una girata lenta
-    const H = innerHeight, W = innerWidth, mid = W / 2, A = Math.min(W * .34, 260), wide = still() ? .32 : .15;
+    const H = innerHeight, W = innerWidth, mid = W / 2, A = Math.min(W * .34, 260);
     const wv = [[rnd(.10, .14), .55], [rnd(.19, .26), .3], [rnd(.33, .45), .15]].map(([fq, a]) => [2 * Math.PI * fq, a, rnd(0, 6.28)]);
     const sp = [[rnd(.05, .08), rnd(0, 6.28)], [rnd(.11, .16), rnd(0, 6.28)]];
-    const v0 = (H + size) / rnd(20, 24), x0 = mid + rnd(-wide, wide) * W, edge = 21 * K * .6;
+    const v0 = (H + size) / rnd(20, 24), x0 = mid + rnd(-.15, .15) * W, edge = 21 * K * .6;
     const X = t => x0 + A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(w * t + p), 0) - A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(p), 0) * Math.exp(-t / 3);
     const p = { f, row, K, size, shape, x: X(0), y: -size / 2, ang: base, fr: 0 };
     let t = 0, last = performance.now(), phi = rnd(0, 1), ang = 0, px = p.x;
-    // se provi a toccarla scivola via; al quarto tentativo la prendi ed esplode
+    // se provi a toccarla scivola via; al quarto tentativo la prendi
     let ox = 0, ovx = 0, ovy = 0, extraSpin = 0, tries = 0, gone = false;
-    const end = () => { gone = true; f.remove(); burst([p], () => flying--); };
+    const end = () => { gone = true; f.remove(); burst(p); };
     f.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (gone) return;
-      if (++tries >= 4) { end(); return; }
+      if (++tries >= 4) { gone = true; caught(p); return; }
       const away = p.x >= e.clientX ? 1 : -1, room = away > 0 ? W - edge - p.x : p.x - edge;
       ovx = away * Math.min(room * 2.2, rnd(240, 320) * (K / 2)) + rnd(-20, 20);   // uno sbuffo d'aria la spinge via
       ovy = -rnd(70, 110);                                                         // e la solleva un poco
@@ -713,7 +733,7 @@ const Magpie = (() => {
     f.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
     function tick(now) {
       if (gone) return;
-      if (!document.body.contains(f)) { flying--; return; }
+      if (!document.body.contains(f)) { featherOn = false; return; }
       const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
       const damp = Math.exp(-2.4 * dt); ox += ovx * dt; ovx *= damp; ovy *= damp; extraSpin *= Math.exp(-1.6 * dt);
       let x = X(t) + ox;
@@ -725,74 +745,71 @@ const Magpie = (() => {
       ang += (Math.max(-20, Math.min(20, vx * .35)) - ang) * Math.min(1, dt * 1.5);   // si inclina dolcemente nel verso in cui va
       p.fr = Math.floor(phi * FN) % FN; p.ang = base + r3(ang);
       place(p);
-      const rest = still(), floor = H - (rest ? heapAt(x) : 0);
-      if (p.y + size > floor && p.y + foot(p) >= floor) {   // tocca il fondo: esplode in pixel, oppure si posa sul mucchio
-        if (rest && pile.length < PILE_MAX) { gone = true; flying--; settle(p); } else end();
-        return;
-      }
+      if (p.y + size > H && p.y + foot(p) >= H) { end(); return; }   // tocca il fondo: esplode in pixel
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
     return true;
   }
-  function settle(p) {   // scivola nel punto più basso lì vicino e si adagia seguendo la pendenza del mucchio
-    const n = Math.ceil(innerWidth / BIN); if (heap.length !== n) heap = Array(n).fill(0);
-    let x = p.x; for (const d of [-36, -24, -12, 12, 24, 36]) { const q = p.x + d; if (q > 21 * p.K * .5 && q < innerWidth - 21 * p.K * .5 && heapAt(q) < heapAt(x) - 1) x = q; }
-    const slope = Math.atan2(heapAt(x - 24) - heapAt(x + 24), 48) * 180 / Math.PI;
-    const flat = p.shape === STRAIGHT ? 72 : 0, to = { x, ang: r3(flat + Math.max(-24, Math.min(24, slope)) + rnd(-12, 12)) };
-    const near = [0, 1, 7, 8, 9, 15].map(v => { const d = ((v - p.fr + 24) % 16) - 8; return d; }).sort((a, b) => Math.abs(a) - Math.abs(b))[0];   // verso una vista larga, non di taglio
-    const from = { x: p.x, y: p.y, ang: p.ang, fr: p.fr };
-    p.fr = (from.fr + near + 16) % 16; p.ang = to.ang; to.y = innerHeight - heapAt(x) + rnd(0, 3) * p.K - foot(p);
-    const half = (p.shape === STRAIGHT ? 14 : 10) * p.K;  // il mucchio cresce, più basso ai lati, senza pareti ripide
-    for (let i = 0; i < n; i++) { const u = ((i + .5) * BIN - x) / half; if (Math.abs(u) < 1) heap[i] += 5 * p.K * Math.sqrt(1 - u * u); }
-    for (let k = 0; k < 3; k++) for (let i = 1; i < n; i++) for (const [a, b] of [[i - 1, i], [n - i, n - i - 1]]) {
-      const over = heap[a] - heap[b], max = BIN * .5; if (Math.abs(over) > max) { const m = (Math.abs(over) - max) / 2 * Math.sign(over); heap[a] -= m; heap[b] += m; } }
-    p.f.classList.add('rest'); pile.push(p);
-    let t = 0, last = performance.now();
-    (function step(now) {
-      if (p.dead) return;
-      t = Math.min(1, t + Math.min(.05, (now - last) / 1000) / .7); last = now; const u = sm(t);
-      p.x = lerp(from.x, to.x, u); p.y = lerp(from.y, to.y, u); p.ang = r3(lerp(from.ang, to.ang, u)); p.fr = (from.fr + Math.round(near * u) + 16) % 16;
-      place(p); if (t < 1) requestAnimationFrame(step);
-    })(last);
-  }
-  function popPile() {   // sei tornato: le piume ammassate esplodono tutte insieme
-    if (!pile.length) return;
-    const L = pile.splice(0); heap = []; L.forEach(p => { p.dead = true; p.f.remove(); }); burst(L);
-  }
-  function burst(list, done) {
+  function burst(p) {
     featherPixels(all => {
-      const c = document.createElement('canvas'), W = c.width = innerWidth, H = c.height = innerHeight; c.className = 'mpx-burst'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
-      const g = c.getContext('2d'), P = [], many = list.length > 1;
-      const keep = Math.min(1, 6000 / list.reduce((s, p) => s + all[p.row * FN + p.fr].length, 0));   // con tante piume bastano una parte dei pixel
-      for (const p of list) { const a = p.ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), K = p.K;
-        for (const [i, j, col] of all[p.row * FN + p.fr]) { if (keep < 1 && Math.random() > keep) continue;
-          const x = (i * ca - j * sa) * K, y = (i * sa + j * ca) * K, d = Math.hypot(x, y) + 1;
-          P.push({ x: p.x + x, y: p.y + y, K, vx: x / d * rnd(30, 150) + rnd(-25, 25), vy: y / d * rnd(20, 90) - rnd(70, many ? 330 : 190), col, life: rnd(.45, many ? 1.3 : 1.05) }); } }
+      const R = 220, K = p.K, c = document.createElement('canvas'); c.className = 'mpx-burst'; c.width = c.height = 2 * R; c.setAttribute('aria-hidden', 'true');
+      c.style.transform = `translate(${Math.round(p.x - R)}px,${Math.round(p.y - R)}px)`; document.body.appendChild(c);
+      const g = c.getContext('2d'), a = p.ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const P = all[p.row * FN + p.fr].map(([i, j, col]) => { const x = (i * ca - j * sa) * K, y = (i * sa + j * ca) * K, d = Math.hypot(x, y) + 1;
+        return { x, y, vx: x / d * rnd(30, 150) + rnd(-25, 25), vy: y / d * rnd(20, 90) - rnd(70, 190), col, life: rnd(.45, 1.05) }; });
       let t = 0, last = performance.now();
       (function step(now) {
-        const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; g.clearRect(0, 0, W, H);
+        const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; g.clearRect(0, 0, 2 * R, 2 * R);
         let alive = 0;
-        for (const p of P) { if (t > p.life) continue; alive++; p.vy += 480 * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt;
-          g.globalAlpha = Math.ceil((1 - t / p.life) * 4) / 4; g.fillStyle = p.col;
-          g.fillRect(Math.round(p.x / p.K) * p.K, Math.round(p.y / p.K) * p.K, p.K, p.K); }
-        if (alive) requestAnimationFrame(step); else { c.remove(); done?.(); }
+        for (const q of P) { if (t > q.life) continue; alive++; q.vy += 480 * dt; q.vx *= .985; q.x += q.vx * dt; q.y += q.vy * dt;
+          g.globalAlpha = Math.ceil((1 - t / q.life) * 4) / 4; g.fillStyle = q.col;
+          g.fillRect(Math.round((R + q.x) / K) * K, Math.round((R + q.y) / K) * K, K, K); }
+        if (alive) requestAnimationFrame(step); else { c.remove(); featherOn = false; }
       })(last);
     });
   }
+  // presa! si raddrizza, cresce facendo un giro su se stessa tra le stelline, dice chi è, e vola nel logo (cioè nel nido)
+  function caught(p) {
+    const isNew = !plumes().c[p.row], A = plumeAdd(p.row), n = Object.keys(A.c).length, W = innerWidth;
+    sound('star');
+    p.f.classList.add('got');
+    const tag = document.createElement('div'); tag.className = 'mpx-got'; tag.setAttribute('role', 'status');
+    tag.innerHTML = `<b>${isNew ? 'New feather!' : 'Feather caught'}</b><span>${plumeName(p.row)}${RARE(p.row) ? ' ✦' : ''}</span><small>${isNew ? `${n} of ${SHAPES * COLORS}` : `×${A.c[p.row]}`}</small>`;
+    document.body.appendChild(tag);
+    const x0 = p.x, y0 = p.y, a0 = p.ang, half = p.size * 1.25, th = tag.offsetHeight, tw = tag.offsetWidth;
+    const x1 = Math.max(Math.max(half, tw / 2 + 8), Math.min(W - Math.max(half, tw / 2 + 8), x0)), y1 = Math.max(150 + half, Math.min(innerHeight - half - th - 24, y0 - 30));
+    const lg = document.querySelector('header .logo')?.getBoundingClientRect(), x2 = lg ? lg.left + 20 : 30, y2 = lg ? lg.top + lg.height / 2 : 30;
+    tag.style.left = Math.round(x1 - tw / 2) + 'px'; tag.style.top = Math.round(y1 + half * .8) + 'px';
+    const stars = [], z = p.K + 1, cols = ['#ffffff', '#ffe08a', '#9ad7ff', '#ff9adf'];
+    const star = (x, y, vx, vy, life) => { const d = document.createElement('div'); d.className = 'mpx-star'; d.style.width = d.style.height = z + 'px'; document.body.appendChild(d); stars.push({ d, x, y, vx, vy, life, age: 0, c: cols[Math.floor(rnd(0, 4))] }); };
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + rnd(-.2, .2); star(x0, y0, Math.cos(a) * rnd(90, 170), Math.sin(a) * rnd(90, 170), rnd(.5, .9)); }
+    const f0 = p.fr, T1 = .8, T2 = 2.1, T3 = 2.65; let t = 0, last = performance.now(), next = 1, landed = false;
+    (function step(now) {
+      const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+      if (t < T3) {
+        const u = sm(t / T1), v = clamp((t - T2) / (T3 - T2)), w = v * v;
+        p.x = lerp(lerp(x0, x1, u), x2, w); p.y = lerp(lerp(y0, y1, u) + (t > T1 ? Math.sin((t - T1) * 4) * 4 : 0), y2, w);
+        p.ang = r3(lerp(a0, 0, u)); p.fr = t < T1 ? (f0 + Math.round(((16 - f0) % 16 + 16) * u)) % 16 : 0;   // un giro e resta di faccia
+        place(p, v ? lerp(2.5, .5, w) : [1, 1.5, 2, 2.5][Math.min(3, Math.floor(u * 4))]);                    // cresce a scatti, come uno sprite
+        tag.classList.toggle('on', t > .35 && t < T2);
+        if (t > next && t < T2) { next = t + rnd(.15, .35); star(p.x + rnd(-half, half) * .7, p.y + rnd(-half, half) * .8, 0, 0, rnd(.35, .6)); }
+      } else if (!landed) { landed = true; p.f.remove(); tag.remove(); for (let i = 0; i < 7; i++) star(x2, y2, rnd(-70, 90), rnd(-40, 90), rnd(.35, .7)); }
+      for (let i = stars.length - 1; i >= 0; i--) { const q = stars[i]; q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .95; q.vy *= .95;
+        if (q.age > q.life) { q.d.remove(); stars.splice(i, 1); continue; }
+        const big = q.age < q.life * .5 && Math.floor(q.age * 15) % 2 === 0;
+        q.d.style.background = q.c; q.d.style.boxShadow = big ? `${z}px 0 ${q.c},-${z}px 0 ${q.c},0 ${z}px ${q.c},0 -${z}px ${q.c}` : 'none';
+        q.d.style.transform = `translate(${Math.round(q.x)}px,${Math.round(q.y)}px)`; }
+      if (!landed || stars.length) requestAnimationFrame(step); else featherOn = false;
+    })(last);
+  }
   function featherTimer() {   // la prima piuma dopo un minuto e mezzo; poi a intervalli a caso, di solito tra 2 e 6 minuti, a volte molto di più
     const next = () => Math.random() < .7 ? rnd(120, 360) : rnd(360, 900);
-    const free = () => document.visibilityState === 'visible' && !document.querySelector('dialog[open]');
     const fire = () => {
-      if (enabled() && free() && !on && feather()) setTimeout(fire, next() * 1000);
+      if (enabled() && document.visibilityState === 'visible' && !on && !document.querySelector('dialog[open]') && feather()) setTimeout(fire, next() * 1000);
       else setTimeout(fire, 20000);                  // non è il momento giusto (app nascosta, gazza in scena…): riprova fra poco
     };
     setTimeout(fire, 90000);
-    setInterval(() => {                              // schermo fermo da più di un minuto: una piuma ogni 6-12 secondi, per il mucchio
-      const now = performance.now();
-      if (now >= nextIdle && still() && free() && pile.length + flying < PILE_MAX && feather()) nextIdle = now + rnd(6000, 12000);
-    }, 1000);
-    addEventListener('resize', popPile);
   }
 
   function init() {
@@ -802,6 +819,6 @@ const Magpie = (() => {
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm(); featherTimer();
   }
-  return { init, play, flee, feather, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v) { popPile(); if (on) flee(); } arm(); } };
+  return { init, play, flee, feather, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
 })();
 Magpie.init();
