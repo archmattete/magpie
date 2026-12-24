@@ -5,7 +5,7 @@
 # Proiezione prospettica, z-buffer e luce in base alla normale, poi riduzione a pixel 21×21 con la palette gazza.
 import math, sys, numpy as np
 ROT, PITCH, MIR, NAME = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-cr, sr = math.cos(math.radians(ROT)), math.sin(math.radians(ROT)); cp, spp = math.cos(math.radians(PITCH)), math.sin(math.radians(PITCH)); SC = .9
+cr, sr = math.cos(math.radians(ROT)), math.sin(math.radians(ROT)); cp, spp = math.cos(math.radians(PITCH)), math.sin(math.radians(PITCH)); SC = .84
 from PIL import Image, ImageDraw, ImageFont
 src=Image.open('feather_magpie.png').convert('RGBA'); SW,SH=src.size
 def hx(h): return np.array([int(h[i:i+2],16) for i in (1,3,5)])
