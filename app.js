@@ -807,6 +807,7 @@ function openItem(item) {
   // carta senza prezzi di mercato (es. aggiunta da un set) o con prezzi vecchi: li prende adesso
   if (item?.type === 'carte' && item.imageUrl && !gone(item) && (!item.market || Date.now() - (item.market.at || 0) > 20 * 3600e3)) priceOne(item);
   Wish.renderSheet(item);
+  CardAttrs.render(item);
   Where.render(item);
   Lookup.show(!item);
   coverBtn();
