@@ -1,10 +1,12 @@
 # varianti della piuma in angolature diverse: lo stesso turnaround di feather-turn.py, ma con la piuma ruotata nel piano (ROT),
 # inclinata verso la camera (PITCH) o specchiata (MIR). Uso: python3 feather-variants.py ROT PITCH MIR nome
+# (quinto argomento 'straight': la stessa piuma ma dritta)
 # turnaround 3D della piuma: ruota attorno al proprio rachide (l'asse lungo), come fa una piuma vera.
 # Le barbe sono incurvate a coppa ai due lati del rachide: di taglio si vede il loro arco, non una linea piatta.
 # Proiezione prospettica, z-buffer e luce in base alla normale, poi riduzione a pixel 21×21 con la palette gazza.
 import math, sys, numpy as np
 ROT, PITCH, MIR, NAME = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+STRAIGHT = len(sys.argv) > 5 and sys.argv[5] == 'straight'   # piuma dritta: il rachide diventa una linea, senza la curva
 cr, sr = math.cos(math.radians(ROT)), math.sin(math.radians(ROT)); cp, spp = math.cos(math.radians(PITCH)), math.sin(math.radians(PITCH)); SC = .84
 from PIL import Image, ImageDraw, ImageFont
 src=Image.open('feather_magpie.png').convert('RGBA'); SW,SH=src.size
@@ -39,7 +41,7 @@ for k in range(N):
                 dz=2*CUP*r/hw                                    # pendenza della coppa
                 # rotazione attorno all'asse u (il rachide resta al suo posto)
                 r2=r*ct-z*st; z2=r*st+z*ct
-                bb2=s0+r2
+                bb2=(0 if STRAIGHT else s0)+r2
                 aa2=aa*cp; zz=z2+aa*spp                           # inclinata verso la camera
                 p2=c0+aa2*u+bb2*n
                 f=D/(D-zz)                                       # prospettiva
