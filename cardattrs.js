@@ -19,7 +19,9 @@ const CardAttrs = (() => {
     let m = u.match(/cards\.scryfall\.io\/[^?]*\/([0-9a-f-]{36})\./i);
     if (m) return { g: 'mtg', key: m[1], url: `https://api.scryfall.com/cards/${m[1]}` };
     m = u.match(/assets\.tcgdex\.net\/(\w+)\/[^/]+\/([^/]+)\/([^/]+)\//i);
-    if (m) return { g: 'pkm', key: `${m[1]}:${m[2]}-${m[3]}`, url: `https://api.tcgdex.net/v2/${m[1] === 'ja' ? 'en' : m[1]}/cards/${m[2]}-${m[3]}`, alt: m[1] === 'ja' ? `https://api.tcgdex.net/v2/ja/cards/${m[2]}-${m[3]}` : null };
+    // immagine di un'altra fonte (es. set giapponesi, da TCGplayer): set e numero salvati sulla carta
+    if (!m && item?.pref?.set && item.pref.n) m = [0, item.pref.lang || 'en', item.pref.set, item.pref.n];
+    if (m) return { g: 'pkm', key: `${m[1]}:${m[2]}-${m[3]}`, url: `https://api.tcgdex.net/v2/${m[1]}/cards/${m[2]}-${m[3]}` };
     m = u.match(/images\.ygoprodeck\.com\/images\/cards(?:_small|_cropped)?\/(\d+)\./i);
     if (m) return { g: 'ygo', key: m[1], url: `https://db.ygoprodeck.com/api/v7/cardinfo.php?id=${m[1]}` };
     return null;
@@ -33,7 +35,7 @@ const CardAttrs = (() => {
         loyalty: j.loyalty ?? f.loyalty ?? null, ci: j.color_identity || [], kw: j.keywords || [], text: j.oracle_text ?? (j.card_faces || []).map(x => x.oracle_text).join('\n—\n'),
         leg: Object.fromEntries(MTG_FMT.map(([k]) => [k, j.legalities?.[k]])), artist: j.artist || '' };
     }
-    if (g === 'pkm') return { g, cat: j.category, hp: j.hp, types: j.types || [], stage: j.stage, from: j.evolveFrom, trainer: j.trainerType, energy: j.energyType,
+    if (g === 'pkm') return { g, cat: j.category === 'Pokémon' ? 'Pokemon' : j.category, hp: j.hp, types: j.types || [], stage: j.stage, from: j.evolveFrom, trainer: j.trainerType, energy: j.energyType,
       abilities: (j.abilities || []).map(a => ({ name: a.name, text: a.effect })), attacks: (j.attacks || []).map(a => ({ name: a.name, cost: a.cost || [], dmg: a.damage ?? '', text: a.effect || '' })),
       weak: (j.weaknesses || []).map(w => [w.type, w.value]), res: (j.resistances || []).map(w => [w.type, w.value]), retreat: j.retreat ?? null, reg: j.regulationMark, artist: j.illustrator || '', text: j.effect || '' };
     const c = j.data?.[0] || {};
@@ -43,8 +45,7 @@ const CardAttrs = (() => {
   async function get(src) {
     if (mem.has(src.key)) return mem.get(src.key);
     try { const c = JSON.parse(localStorage.getItem('attrs:' + src.key) || 'null'); if (c) { mem.set(src.key, c); return c; } } catch { }
-    let r = await fetch(src.url, { headers: { Accept: 'application/json' } });
-    if (!r.ok && src.alt) r = await fetch(src.alt, { headers: { Accept: 'application/json' } });
+    const r = await fetch(src.url, { headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = slim(src.g, await r.json());
     mem.set(src.key, d);
