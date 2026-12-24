@@ -397,6 +397,10 @@ function sorted(list) {
 }
 
 function render() {
+  renderAll();
+  Explore.update($('#search').value);   // sotto l'elenco: i risultati online
+}
+function renderAll() {
   applyPrivacy();
   renderTabs();
   const q = norm($('#search').value);
@@ -1674,6 +1678,7 @@ function bindEvents() {
     if (b) { currentGame = b.dataset.game; render(); }
   });
   $('#search').addEventListener('input', render);
+  Explore.bind();
   $('#sort').addEventListener('change', () => { localStorage.setItem('sort', $('#sort').value); render(); });
   $('#list').addEventListener('click', e => {
     const d = e.target.closest('[data-done]');

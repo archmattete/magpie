@@ -392,6 +392,22 @@ const SetsView = (() => {
       ...(s.g === 'magic' ? { sref: { set: s.key, cn: c.cn, id: c.k } } : {}),
       ...(s.g === 'pokemon' ? { pref: { set: s.id, n: c.cn, ...(s.ja ? { lang: 'ja' } : {}) } } : {}) };
   }
+  // dalla ricerca online (explore.js): ♡ su una carta senza aprire il set
+  async function wish(g, key, k) {
+    const s = await loadSet(g, key); G_CACHE = await groups();
+    const old = { g: st.g, key: st.key }; st.g = g; st.key = key;
+    const c = s.cards.find(x => String(x.k) === String(k)); if (!c) throw new Error('card');
+    await toggleWish(c.k); Object.assign(st, old);
+  }
+  // … e la carta aperta nel visore, con il resto del set da scorrere; chiudendo il set si torna alla ricerca
+  async function show(g, key, k) {
+    const s = await loadSet(g, key), c = s.cards.find(x => String(x.k) === String(k)); if (!c) throw new Error('card');
+    G_CACHE = await groups();
+    Object.assign(st, { g, key, screen: 'set', view: 'grid', filter: 'all', sort: 'num', from: 'search' });
+    if (!c.main) st.variants = true;   // una rara speciale: si vedono anche le altre (solo per questa volta)
+    $('#dlg-sets').classList.add('found'); $('#dlg-cardview').classList.add('found');
+    $('#dlg-sets').showModal(); await renderSet(); $('#sets-body').scrollTop = 0; openCardView(c.k);
+  }
   async function toggleWish(k) {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
@@ -407,7 +423,7 @@ const SetsView = (() => {
       items.push(it); await DB.put(it); priceOne(it);
       toast(`${c.name} added to the wishlist`);
     }
-    G_CACHE = await groups(); render(); renderSet();
+    G_CACHE = await groups(); render(); if ($('#dlg-sets').open) renderSet();
   }
   // ＋ su una carta mancante: la aggiunge alla collezione (se era in wishlist, la sposta)
   async function addOwned(k) {
@@ -614,7 +630,7 @@ const SetsView = (() => {
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
         ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt, !!own)}</span>` : ''}</div>
       <div class="cv-btns">${own ? `<div class="cv-qty"><button data-cv="minus" aria-label="One less">−</button><b>×${n + f}</b><button data-cv="plus" aria-label="One more">＋</button></div><button class="btn primary" data-cv="open">Open card ›</button>`
-        : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>`;
+        : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>${st.from ? `<button class="btn cv-set" data-cv="set">🗂 More from ${esc(s.name)} · ${s.cards.length} cards</button>` : ''}`;
     // le immagini vicine si caricano in anticipo
     for (const d of [2, -2]) { const x = cards[cv.i + d]; const u = x && imgOf(s, grp, x, true); if (u) new Image().src = u; }
   }
@@ -656,6 +672,7 @@ const SetsView = (() => {
       if (!b) return;
       const { s, grp, cards } = cvList();
       const c = cards[cv.i];
+      if (b.dataset.cv === 'set') { dlg.close(); return; }
       if (b.dataset.cv === 'open') { const own = ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish'); if (own) openCopies(c, own); return; }
       b.disabled = true;
       if (b.dataset.cv === 'own') await addOwned(c.k);
@@ -682,7 +699,8 @@ const SetsView = (() => {
   function rerender() { return st.screen === 'set' ? renderSet() : renderList(); }
 
   function bind() {
-    const toList = () => { st.screen = 'list'; renderList(); $('#sets-body').scrollTop = 0; };
+    $('#dlg-sets').addEventListener('close', () => { if (!st.from) return; st.from = null; st.variants = !!localStorage.getItem('sets:variants'); for (const d of ['#dlg-sets', '#dlg-cardview']) $(d).classList.remove('found'); render(); });
+    const toList = () => { if (st.from) { $('#dlg-sets').close(); return; } st.screen = 'list'; renderList(); $('#sets-body').scrollTop = 0; };
     $('#sets-back').addEventListener('click', toList);
     // Dentro un set, ✕ e il tasto Indietro di Android tornano all'elenco dei set
     $('#dlg-sets').addEventListener('click', e => {
@@ -715,5 +733,5 @@ const SetsView = (() => {
     window.addEventListener('resize', () => { if (!$('#print-view').hidden) fitSheets(); });
   }
 
-  return { open, bind, refFor, cj };
+  return { open, bind, refFor, cj, show, wish };
 })();

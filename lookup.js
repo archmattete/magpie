@@ -1107,7 +1107,7 @@ const Lookup = (() => {
       sq = name; codeNote = `Barcode ${digits}: “${name}”`;
     }
     try {
-      out = t === 'carte' ? await searchCards(sq) : t === 'musica' ? await searchMusic(sq) : t === 'film' ? await searchMovies(sq) : t === 'giochi' ? await searchGames(sq) : t === 'videogiochi' ? await searchVideoGames(sq) : await searchBooks(sq, t);
+      out = t === 'carte' ? await searchCards(sq) : await search(t, sq);
     } catch (e) { if (my === tok) res.innerHTML = `<p class="hint">⚠️ ${esc(errText(e, what))}</p>`; return; }
     if (my !== tok) return;
     results = out.list;
@@ -1177,12 +1177,8 @@ const Lookup = (() => {
     if (ds.lk === 'usev' && vState?.list) { const d = versionData(vState); vState = null; await fill(d); return; }
     if (ds.lkr != null) {
       const r = results[Number(ds.lkr)];
-      if (r.bgg) { openVersions(r); return; }
-      if (r.igdb) { openReleases(r); return; }
-      if (r.cardPick) { openCard(r.cardPick); return; }
-      if (r.book) { openEditions(r); return; }
-      b.classList.add('on');
-      await fill(r.data);
+      if (r.data) b.classList.add('on');
+      await choose(r);
       return;
     }
     if (ds.lkfin != null) { cardState.fin = ds.lkfin; renderPrints(); return; }
@@ -1220,7 +1216,19 @@ const Lookup = (() => {
     }
   }
 
+  // un risultato scelto: apre le stampe, le edizioni… oppure compila subito
+  async function choose(r) {
+    if (r.bgg) return openVersions(r);
+    if (r.igdb) return openReleases(r);
+    if (r.cardPick) return openCard(r.cardPick);
+    if (r.book) return openEditions(r);
+    return fill(r.data);
+  }
+  const search = (t, q) => t === 'musica' ? searchMusic(q) : t === 'film' ? searchMovies(q) : t === 'giochi' ? searchGames(q) : t === 'videogiochi' ? searchVideoGames(q) : searchBooks(q, t);
   return {
+    // per la ricerca dalla barra in alto (explore.js)
+    sim, search, use: fill,
+    pick(r, list, q) { results = list; lastQ = q; $('#lk-q').value = q; showResults({ list }); return choose(r); },
     // nuova scheda: mostra la ricerca; modifica: nascosta
     show(isNew) {
       extra = null; filledFrom = ''; results = []; cardState = null; edState = null; vState = null; rState = null; lastPhoto = ''; lastQ = ''; tok++;
