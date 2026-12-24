@@ -34,7 +34,7 @@ const Backup = (() => {
   function snapshot() {
     let decks = [];
     try { decks = typeof Decks !== 'undefined' ? Decks.all() : JSON.parse(localStorage.getItem('decks') || '[]'); } catch { }
-    return JSON.stringify({ app: 'collezioni', version: 3, exportedAt: new Date().toISOString(), portfolios, items, history, decks });
+    return JSON.stringify({ app: 'collezioni', version: 3, exportedAt: new Date().toISOString(), portfolios, items, history, decks, maggie: typeof Magpie !== 'undefined' ? Magpie.share() : undefined });
   }
   async function make() {
     const name = `magpie-${today()}.json.gz`;
