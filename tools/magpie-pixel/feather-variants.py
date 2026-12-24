@@ -9,7 +9,8 @@ ROT, PITCH, MIR, NAME = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3])
 STRAIGHT = len(sys.argv) > 5 and sys.argv[5] == 'straight'   # piuma dritta: il rachide diventa una linea, senza la curva
 cr, sr = math.cos(math.radians(ROT)), math.sin(math.radians(ROT)); cp, spp = math.cos(math.radians(PITCH)), math.sin(math.radians(PITCH)); SC = .84
 from PIL import Image, ImageDraw, ImageFont
-src=Image.open('feather_magpie.png').convert('RGBA'); SW,SH=src.size
+import os
+src=Image.open(os.environ.get('SRC', 'feather_magpie.png')).convert('RGBA'); SW,SH=src.size   # SRC: un altro disegno di partenza
 def hx(h): return np.array([int(h[i:i+2],16) for i in (1,3,5)])
 RAMP=[hx(c) for c in ['#56596d','#7275a6','#9092a9','#b4b7c6','#d0d3da','#e5e7ed','#ffffff']]
 def idx(c): return int(np.argmin([((r-np.array(c[:3]))**2).sum() for r in RAMP]))
