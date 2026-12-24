@@ -504,7 +504,7 @@ const Magpie = (() => {
   const SHAPE_P = [.225, .225, .225, .225, .1], COLOR_P = [.4, .3, .2, .1], RARE = r => SHAPE_P[Math.floor(r / 4)] * COLOR_P[r % 4] < .025;
   const plumeName = r => `${PCOLOR[r % 4]} ${PSHAPE[Math.floor(r / 4)]}`;
   const plumes = () => { try { return Object.assign({ c: {}, last: null, seen: 0 }, JSON.parse(localStorage.getItem(PLUME_KEY) || '{}')); } catch { return { c: {}, last: null, seen: 0 }; } };
-  function plumeAdd(r) { const A = plumes(); A.c[r] = (A.c[r] || 0) + 1; A.last = { r, at: Date.now() }; localStorage.setItem(PLUME_KEY, JSON.stringify(A)); return A; }
+  function plumeAdd(r) { const A = plumes(); if (!A.c[r]) A.last = { r, at: Date.now() }; A.c[r] = (A.c[r] || 0) + 1; localStorage.setItem(PLUME_KEY, JSON.stringify(A)); return A; }
   function album() {
     const A = plumes(), got = Object.keys(A.c).length, tot = PSHAPE.length * PCOLOR.length, fresh = A.last && A.last.at > A.seen ? A.last.r : -1;
     A.seen = Date.now(); localStorage.setItem(PLUME_KEY, JSON.stringify(A));
@@ -718,13 +718,13 @@ const Magpie = (() => {
     const X = t => x0 + A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(w * t + p), 0) - A * wv.reduce((s, [w, a, p]) => s + a * Math.sin(p), 0) * Math.exp(-t / 3);
     const p = { f, row, K, size, shape, x: X(0), y: -size / 2, ang: base, fr: 0 };
     let t = 0, last = performance.now(), phi = rnd(0, 1), ang = 0, px = p.x;
-    // se provi a toccarla scivola via; al quarto tentativo la prendi
+    // se provi a toccarla scivola via; al quarto tentativo la prendi (nuova: va nell'album; doppione: esplode)
     let ox = 0, ovx = 0, ovy = 0, extraSpin = 0, tries = 0, gone = false;
     const end = () => { gone = true; f.remove(); burst(p); };
     f.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (gone) return;
-      if (++tries >= 4) { gone = true; caught(p); return; }
+      if (++tries >= 4) { if (plumes().c[p.row]) { plumeAdd(p.row); end(); } else { gone = true; caught(p); } return; }   // ce l'hai già: esplode e conta come doppione
       const away = p.x >= e.clientX ? 1 : -1, room = away > 0 ? W - edge - p.x : p.x - edge;
       ovx = away * Math.min(room * 2.2, rnd(240, 320) * (K / 2)) + rnd(-20, 20);   // uno sbuffo d'aria la spinge via
       ovy = -rnd(70, 110);                                                         // e la solleva un poco
@@ -769,13 +769,13 @@ const Magpie = (() => {
       })(last);
     });
   }
-  // presa! si raddrizza, cresce facendo un giro su se stessa tra le stelline, dice chi è, e vola nel logo (cioè nel nido)
+  // una piuma nuova! si raddrizza, cresce facendo un giro su se stessa tra le stelline, dice chi è, e vola nel logo (cioè nel nido)
   function caught(p) {
-    const isNew = !plumes().c[p.row], A = plumeAdd(p.row), n = Object.keys(A.c).length, W = innerWidth;
+    const n = Object.keys(plumeAdd(p.row).c).length, W = innerWidth;
     sound('star');
     p.f.classList.add('got');
     const tag = document.createElement('div'); tag.className = 'mpx-got'; tag.setAttribute('role', 'status');
-    tag.innerHTML = `<b>${isNew ? 'New feather!' : 'Feather caught'}</b><span>${plumeName(p.row)}${RARE(p.row) ? ' ✦' : ''}</span><small>${isNew ? `${n} of ${SHAPES * COLORS}` : `×${A.c[p.row]}`}</small>`;
+    tag.innerHTML = `<b>New feather!</b><span>${plumeName(p.row)}${RARE(p.row) ? ' ✦' : ''}</span><small>${n} of ${SHAPES * COLORS}</small>`;
     document.body.appendChild(tag);
     const x0 = p.x, y0 = p.y, a0 = p.ang, half = p.size * 1.25, th = tag.offsetHeight, tw = tag.offsetWidth;
     const x1 = Math.max(Math.max(half, tw / 2 + 8), Math.min(W - Math.max(half, tw / 2 + 8), x0)), y1 = Math.max(150 + half, Math.min(innerHeight - half - th - 24, y0 - 30));
