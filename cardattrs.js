@@ -57,39 +57,45 @@ const CardAttrs = (() => {
   const mana = cost => String(cost || '').replace(/\{([^}]+)\}/g, (_, s) => ms(s.toLowerCase().replace('/', ''))) || '';
   const sign = ([ic, col], label) => `<span class="ca-sign" style="--c:${col}"><span>${ic}</span>${esc(label)}</span>`;
   const pt = t => (PKM_TYPE[t] || ['•'])[0];
-  const tile = (k, v) => v == null || v === '' ? '' : `<span class="ca-tile"><small>${esc(k)}</small><b>${esc(String(v))}</b></span>`;
-  const tileH = (k, html) => `<span class="ca-tile"><small>${esc(k)}</small><b class="ca-mana">${html}</b></span>`;
-  const more = text => text ? `<details class="ca-more"${text.length < 180 ? ' open' : ''}><summary>Card text</summary><p>${esc(text).replace(/\n/g, '<br>')}</p></details>` : '';
   const foot = artist => artist ? `<div class="ca-foot">🖌 ${esc(artist)}</div>` : '';
 
+  // Ogni gioco: head (segno + tipo), line (statistiche brevi, sempre visibili), more (il resto, chiuso)
+  const line = parts => `<div class="ca-line">${parts.filter(Boolean).join('<i>·</i>')}</div>`;
+  const text = t => t ? `<p class="ca-text">${esc(t).replace(/\n/g, '<br>')}</p>` : '';
   function mtg(d) {
     const legal = MTG_FMT.filter(([k]) => d.leg[k]).map(([k, l]) => `<span class="ca-fmt ${d.leg[k] === 'legal' ? 'ok' : 'no'}">${d.leg[k] === 'legal' ? '✓' : '✗'} ${l}</span>`).join('');
-    return `<div class="ca-head"><span class="ca-mana">${mana(d.mana) || ms('c')}</span><span class="ca-type">${esc(d.type)}</span></div>
-      <div class="ca-tiles">${tile(d.loyalty != null ? 'Loyalty' : 'P/T', d.loyalty ?? d.pt)}${tile('Mana value', d.cmc)}${tileH('Colour identity', (d.ci.length ? d.ci : ['C']).map(c => ms(c.toLowerCase())).join(''))}</div>
-      ${d.kw.length ? `<div class="ca-kw">${d.kw.map(k => `<span>${esc(k)}</span>`).join('')}</div>` : ''}
-      ${more(d.text)}${legal ? `<div class="ca-fmts">${legal}</div>` : ''}${foot(d.artist)}`;
+    return {
+      head: `<span class="ca-mana">${mana(d.mana) || ms('c')}</span><span class="ca-type">${esc(d.type)}</span>`,
+      line: line([d.loyalty != null ? `Loyalty <b>${esc(d.loyalty)}</b>` : d.pt ? `<b>${esc(d.pt)}</b>` : '', `MV <b>${d.cmc}</b>`, d.leg.commander ? `${d.leg.commander === 'legal' ? '✓' : '✗'} Commander` : '']),
+      more: `${d.kw.length ? `<div class="ca-kw">${d.kw.map(k => `<span>${esc(k)}</span>`).join('')}</div>` : ''}${text(d.text)}
+        <div class="ca-row"><small>Colour identity</small><span class="ca-mana">${(d.ci.length ? d.ci : ['C']).map(c => ms(c.toLowerCase())).join('')}</span></div>
+        ${legal ? `<div class="ca-fmts">${legal}</div>` : ''}${foot(d.artist)}`,
+    };
   }
   function pkm(d) {
     const stage = { Basic: 'Basic', Stage1: 'Stage 1', Stage2: 'Stage 2' }[d.stage] || d.stage;
     const isMon = d.cat === 'Pokemon';
-    const head = isMon ? d.types.map(t => sign(PKM_TYPE[t] || ['•', '#888'], t)).join('') : `<span class="ca-sign" style="--c:#8b92a6">${esc(d.cat === 'Trainer' ? 'Trainer' : 'Energy')}</span>`;
-    const typeLine = isMon ? [stage, d.from ? `evolves from ${d.from}` : ''].filter(Boolean).join(' · ') : [d.trainer, d.energy].filter(Boolean).join(' · ') || d.cat;
-    const vs = l => l.length ? l.map(([t, v]) => `${pt(t)} ${esc(v || '')}`).join(' ') : '—';
-    return `<div class="ca-head">${head}<span class="ca-type">${esc(typeLine)}</span>${isMon && d.hp ? `<span class="ca-hp">HP <b>${d.hp}</b></span>` : ''}</div>
-      ${d.abilities.map(a => `<div class="ca-atk"><span class="ca-abil">Ability</span><b>${esc(a.name)}</b><p>${esc(a.text)}</p></div>`).join('')}
-      ${d.attacks.map(a => `<div class="ca-atk"><span class="ca-cost">${a.cost.map(pt).join('') || '—'}</span><b>${esc(a.name)}</b><span class="ca-dmg">${esc(String(a.dmg))}</span>${a.text ? `<p>${esc(a.text)}</p>` : ''}</div>`).join('')}
-      ${isMon ? `<div class="ca-tiles">${tile('Weakness', vs(d.weak))}${tile('Resistance', vs(d.res))}${tile('Retreat', d.retreat ? '⭐'.repeat(d.retreat) : '—')}</div>` : more(d.text)}
-      <div class="ca-foot">${d.reg ? `<span class="ca-reg">${esc(d.reg)}</span> Regulation · ` : ''}${d.artist ? '🖌 ' + esc(d.artist) : ''}</div>`;
+    const vs = l => l.length ? l.map(([t, v]) => `${pt(t)}${esc(v || '')}`).join(' ') : '';
+    return {
+      head: (isMon ? d.types.map(t => sign(PKM_TYPE[t] || ['•', '#888'], t)).join('') : `<span class="ca-sign" style="--c:#8b92a6">${esc(d.cat === 'Trainer' ? 'Trainer' : 'Energy')}</span>`)
+        + `<span class="ca-type">${esc(isMon ? stage + (d.from ? ` · from ${d.from}` : '') : [d.trainer, d.energy].filter(Boolean).join(' · ') || d.cat)}</span>`,
+      line: isMon ? line([d.hp ? `HP <b>${d.hp}</b>` : '', d.weak.length ? `Weak ${vs(d.weak)}` : '', d.retreat ? `Retreat ${'⭐'.repeat(d.retreat)}` : '']) : '',
+      more: `${d.abilities.map(a => `<div class="ca-atk"><span class="ca-abil">Ability</span><b>${esc(a.name)}</b><p>${esc(a.text)}</p></div>`).join('')}
+        ${d.attacks.map(a => `<div class="ca-atk"><span class="ca-cost">${a.cost.map(pt).join('') || '—'}</span><b>${esc(a.name)}</b><span class="ca-dmg">${esc(String(a.dmg))}</span>${a.text ? `<p>${esc(a.text)}</p>` : ''}</div>`).join('')}
+        ${isMon && d.res.length ? `<div class="ca-row"><small>Resistance</small><span>${vs(d.res)}</span></div>` : ''}${isMon ? '' : text(d.text)}
+        <div class="ca-foot">${d.reg ? `<span class="ca-reg">${esc(d.reg)}</span> Regulation · ` : ''}${d.artist ? '🖌 ' + esc(d.artist) : ''}</div>`,
+    };
   }
   function ygo(d) {
     const monster = /Monster/.test(d.type || '');
     const kind = monster ? d.type.replace(/ Monster$/, '') : (d.type || '').replace(/ Card$/, '');
-    const head = monster ? sign(YGO_ATTR[d.attr] || ['•', '#888'], d.attr || '') : `<span class="ca-sign" style="--c:${d.frame === 'trap' ? '#b0457f' : '#1d9a8a'}">${esc(kind)}</span>`;
-    const typeLine = monster ? `${d.race} · ${kind}` : `${d.race} ${kind}`;
-    const lvl = d.link ? ['Link', d.link] : d.frame === 'xyz' ? ['Rank', d.level] : ['Level', d.level ? d.level + ' ★' : null];
-    return `<div class="ca-head">${head}<span class="ca-type">${esc(typeLine)}</span></div>
-      ${monster ? `<div class="ca-tiles">${tile(lvl[0], lvl[1])}${tile('ATK', d.atk)}${d.link ? '' : tile('DEF', d.def)}${tile('Scale', d.scale)}</div>` : ''}
-      ${d.arch ? `<div class="ca-kw"><span>${esc(d.arch)}</span></div>` : ''}${more(d.text)}`;
+    const lvl = d.link ? `Link <b>${d.link}</b>` : d.level ? (d.frame === 'xyz' ? `Rank <b>${d.level}</b>` : `<b>${d.level}</b> ★`) : '';
+    return {
+      head: (monster ? sign(YGO_ATTR[d.attr] || ['•', '#888'], d.attr || '') : `<span class="ca-sign" style="--c:${d.frame === 'trap' ? '#b0457f' : '#1d9a8a'}">${esc(kind)}</span>`)
+        + `<span class="ca-type">${esc(monster ? `${d.race} · ${kind}` : `${d.race} ${kind}`)}</span>`,
+      line: monster ? line([lvl, d.atk != null ? `ATK <b>${d.atk}</b>` : '', !d.link && d.def != null ? `DEF <b>${d.def}</b>` : '', d.scale != null ? `Scale <b>${d.scale}</b>` : '']) : '',
+      more: `${d.arch ? `<div class="ca-kw"><span>${esc(d.arch)}</span></div>` : ''}${text(d.text)}`,
+    };
   }
 
   let token = 0;
@@ -98,13 +104,14 @@ const CardAttrs = (() => {
     const my = ++token;
     if (!src) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
-    box.innerHTML = '<div class="ca-title">Card details</div><p class="hint">Loading…</p>';
+    box.innerHTML = '<p class="hint">Loading card details…</p>';
     try {
       const d = await get(src);
       if (my !== token) return;
-      box.innerHTML = `<div class="ca-title">Card details</div>${({ mtg, pkm, ygo })[src.g](d)}`;
+      const v = ({ mtg, pkm, ygo })[src.g](d);
+      box.innerHTML = `<div class="ca-head">${v.head}</div>${v.line}<details class="ca-more"><summary>More details</summary><div class="ca-body">${v.more}</div></details>`;
     } catch {
-      if (my === token) box.innerHTML = '<div class="ca-title">Card details</div><p class="hint">Not available offline yet: open the card again with a connection.</p>';
+      if (my === token) box.innerHTML = '<p class="hint">Card details: not available offline yet, open the card again with a connection.</p>';
     }
   }
   return { render, source };
