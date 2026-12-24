@@ -1,12 +1,14 @@
 # giro completo (16 viste) della piuma dritta di feather-quill.py, ridisegnata alla grandezza dell'app (32×32):
 # ruota attorno al rachide; le barbe sono a coppa, quindi anche di taglio si vede il loro arco e non una linea piatta.
-# Uso: python3 feather-quill-turn.py blue uscita.png
+# Uso: python3 feather-quill-turn.py blue uscita.png [bare]   (bare: senza contorno, con la punta più chiara perché si veda sul nero)
 import math, sys, numpy as np
 from PIL import Image
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from importlib import import_module
 PAL = import_module('feather-quill').PAL; rgb = import_module('feather-quill').rgb
 FS, N, HR, CUP = 32, 16, 8, .62
+BARE = 'bare' in sys.argv
+if BARE: PAL['blue'] = PAL['blue'][:3] + (('#50537a', '#7275a6'),) + PAL['blue'][4:]
 Q, T = (11.6, 30.0), (20.4, 2.0)
 ux, uy = T[0]-Q[0], T[1]-Q[1]; L = math.hypot(ux, uy); ux /= L; uy /= L; nx, ny = -uy, ux
 B0 = 6.0; VL = L - B0
@@ -64,7 +66,7 @@ def frame(th, pal):
                     if q in px and q not in g: g.add(q); st_.append(q)
         seen |= g; best = g if len(g) > len(best) else best
     im = Image.new('RGBA', (FS, FS), (0, 0, 0, 0))
-    for x, y in best:
+    for x, y in ([] if BARE else best):
         for i, j in ((1,0),(-1,0),(0,1),(0,-1)):
             if (x+i, y+j) not in best and 0 <= x+i < FS and 0 <= y+j < FS: im.putpixel((x+i, y+j), rgb(out))
     for q in best: im.putpixel(q, px[q])

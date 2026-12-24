@@ -5,7 +5,7 @@ const [n,port,FS]=[process.argv[2],+process.argv[3],+process.argv[4]];const s=re
 const errs=[];p.on('pageerror',e=>errs.push(e.message));let hit=0;
 await p.route(/supabase|wsrv|scryfall|tcgdex/,r=>r.abort());
 await p.route(/magpie-feather\.png/,r=>{hit++;r.fulfill({path:`../feather/blue/${n}.png`,contentType:'image/png'});});
-await p.route(/\/magpie\.js/,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('/home/user/collezioni/magpie.js','utf8').replace('FN = 16, FS = 21;',`FN = 16, FS = ${FS};`)}));
+await p.route(/\/magpie\.js/,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('/home/user/collezioni/magpie.js','utf8').replace('FN = 16, FS = 21;',`FN = 16, FS = ${FS};`).replaceAll('Math.round(ang / 3) * 3','(Math.round(ang / 3) * 3 + '+(process.env.OFF||0)+')')}));
 await p.addInitScript(()=>localStorage.setItem('magpie:idle','0'));
 await p.goto(`http://localhost:${port}/`);await p.waitForTimeout(4000);
 await p.evaluate(()=>{let VT=performance.now();const Q=[];performance.now=()=>VT;window.requestAnimationFrame=cb=>{Q.push(cb);return Q.length};window.cancelAnimationFrame=()=>{};
