@@ -1141,7 +1141,7 @@ function bindDateFields() {
 }
 
 function exportJSON() {
-  download(`collections-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 3, exportedAt: new Date().toISOString(), portfolios, items, history }, null, 1), 'application/json');
+  download(`collections-backup-${today()}.json`, JSON.stringify({ app: 'collezioni', version: 3, exportedAt: new Date().toISOString(), portfolios, items, history, maggie: Magpie.share() }, null, 1), 'application/json');
 }
 
 async function applyPatch(data) {
@@ -1339,6 +1339,7 @@ async function importJSON(file) {
   const have = new Set(history.map(e => e.day));
   const newDays = (Array.isArray(data.history) ? data.history : []).filter(e => e?.day && e.v && !have.has(e.day));
   if (newDays.length) { await DB.putDays(newDays); await loadHistory(); }
+  if (data.maggie) { Magpie.absorb(data.maggie); syncSoon(); }   // tesori e piume del nido
   items = await DB.all();
   render();
   toast(`${valid.length} items restored`);

@@ -491,11 +491,34 @@ const Magpie = (() => {
   }
 
   // ---------- il nido: la collezione dei regali della gazza (Menu → Play → Magpie's nest) ----------
+  // Tra telefono e PC (sync.js) e nel backup: ogni dispositivo conta i suoi ritrovamenti in d = { dispositivo: { cosa: quanti } }.
+  // I numeri possono solo crescere, quindi unire due copie vuol dire tenere il più alto per ogni dispositivo; il totale c è la somma:
+  // niente si perde e niente si conta due volte, in qualunque ordine arrivino.
+  const DEV = (() => { let d = localStorage.getItem('magpie:device'); if (!d) { d = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('magpie:device', d); } return d; })();
+  function byDevice(S) { if (!S.d) S.d = Object.keys(S.c).length ? { [DEV]: { ...S.c } } : {}; return S.d; }   // i ritrovamenti di prima della sincronizzazione
+  function count(S, k) { const mine = byDevice(S)[DEV] ||= {}; mine[k] = (mine[k] || 0) + 1; S.c[k] = (S.c[k] || 0) + 1; }
+  const STORES = () => [['nest', NEST_KEY, nest, 'k', k => k in GIFTS], ['feathers', PLUME_KEY, plumes, 'r', k => /^1?\d$/.test(k)]];
+  function share() { return Object.fromEntries(STORES().map(([id, , get]) => { const S = get(); return [id, { d: byDevice(S), last: S.last }]; })); }
+  function absorb(from) {   // unisce una copia arrivata dal cloud o da un backup; dice se è cambiato qualcosa
+    let changed = false;
+    for (const [id, key, get, f, valid] of STORES()) {
+      const R = from?.[id]; if (!R || typeof R.d !== 'object') continue;
+      const S = get(), D = byDevice(S); let more = false;
+      for (const [dev, L] of Object.entries(R.d || {})) for (const [k, v] of Object.entries(L || {})) if (valid(k) && Number.isInteger(v) && v > (D[dev]?.[k] || 0)) { (D[dev] ||= {})[k] = v; more = true; }
+      if (!more) continue;
+      changed = true; S.c = {}; for (const L of Object.values(D)) for (const [k, v] of Object.entries(L)) S.c[k] = (S.c[k] || 0) + v;
+      if (id === 'nest') S.n = Object.values(S.c).reduce((a, b) => a + b, 0);
+      if (R.last && valid(String(R.last[f])) && R.last.at > (S.last?.at || 0)) S.last = { [f]: R.last[f], at: R.last.at };
+      localStorage.setItem(key, JSON.stringify(S));
+    }
+    if (changed && document.getElementById('nest')?.offsetParent) renderNest();   // il nido è aperto: si aggiorna
+    return changed;
+  }
   const NEST_KEY = 'magpie:nest';
   const NAMES = { glass: 'Clear sea glass', green: 'Green sea glass', cobalt: 'Cobalt sea glass', shard: 'Glass shard', marble: 'Marble', cap: 'Crown cap',
     coin: 'Coin', button: 'Button', key: 'Little key', foil: 'Foil ball', pearl: 'Pearl', ring: 'Ring' };
   const nest = () => { try { return Object.assign({ c: {}, n: 0, last: null, seen: 0 }, JSON.parse(localStorage.getItem(NEST_KEY) || '{}')); } catch { return { c: {}, n: 0, last: null, seen: 0 }; } };
-  function nestAdd(k) { const N = nest(); N.c[k] = (N.c[k] || 0) + 1; N.n++; N.last = { k, at: Date.now() }; localStorage.setItem(NEST_KEY, JSON.stringify(N)); }
+  function nestAdd(k) { const N = nest(); count(N, k); N.n++; N.last = { k, at: Date.now() }; localStorage.setItem(NEST_KEY, JSON.stringify(N)); syncSoon(); }
   function nestSummary() { const N = nest(), got = Object.keys(GIFTS).filter(k => N.c[k]).length, tot = Object.keys(GIFTS).length;
     return N.n ? `${got} of ${tot} treasures · ${N.n} ${N.n === 1 ? 'gift' : 'gifts'} so far${plumeSum()}` : 'No gifts yet · leave MAGPIE idle or tap the logo' + plumeSum(); }
   const plumeSum = () => { const n = Object.keys(plumes().c).length; return n ? ` · ${n} ${n === 1 ? 'feather' : 'feathers'}` : ''; };
@@ -504,7 +527,7 @@ const Magpie = (() => {
   const SHAPE_P = [.225, .225, .225, .225, .1], COLOR_P = [.4, .3, .2, .1], RARE = r => SHAPE_P[Math.floor(r / 4)] * COLOR_P[r % 4] < .025;
   const plumeName = r => `${PCOLOR[r % 4]} ${PSHAPE[Math.floor(r / 4)]}`;
   const plumes = () => { try { return Object.assign({ c: {}, last: null, seen: 0 }, JSON.parse(localStorage.getItem(PLUME_KEY) || '{}')); } catch { return { c: {}, last: null, seen: 0 }; } };
-  function plumeAdd(r) { const A = plumes(); if (!A.c[r]) A.last = { r, at: Date.now() }; A.c[r] = (A.c[r] || 0) + 1; localStorage.setItem(PLUME_KEY, JSON.stringify(A)); return A; }
+  function plumeAdd(r) { const A = plumes(); if (!A.c[r]) A.last = { r, at: Date.now() }; count(A, r); localStorage.setItem(PLUME_KEY, JSON.stringify(A)); syncSoon(); return A; }
   function album() {
     const A = plumes(), got = Object.keys(A.c).length, tot = PSHAPE.length * PCOLOR.length, fresh = A.last && A.last.at > A.seen ? A.last.r : -1;
     A.seen = Date.now(); localStorage.setItem(PLUME_KEY, JSON.stringify(A));
@@ -819,6 +842,6 @@ const Magpie = (() => {
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm(); featherTimer();
   }
-  return { init, play, flee, feather, menuPage, openNest, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
+  return { init, play, flee, feather, menuPage, openNest, share, absorb, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
 })();
 Magpie.init();

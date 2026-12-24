@@ -1,0 +1,30 @@
+// telefono e PC con un Supabase finto (stessa riga settings, chiavi riordinate come fa jsonb)
+const {chromium}=require('playwright');require('../3d/srv.js')(8271,'/home/user/collezioni');
+const sortK=v=>Array.isArray(v)?v.map(sortK):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort((a,b)=>a.length-b.length||(a<b?-1:1)).map(k=>[k,sortK(v[k])])):v;
+let row=null,patches=0,upserts=0,race=null,n=0;const ok=(t,v,x='')=>{if(!v)n++;console.log(v?'OK ':'NO ',t,x)};
+(async()=>{const b=await chromium.launch();
+const mk=async(seed,signed=true)=>{const p=await(await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'})).newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
+await p.route(/supabase\.co/,async r=>{const q=r.request(),u=new URL(q.url()),m=q.method(),J=x=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},body:JSON.stringify(x)});
+ if(m==='OPTIONS')return J({});if(!u.pathname.endsWith('/settings'))return J([]);
+ if(m==='GET')return J(row?[row]:[]);const body=q.postDataJSON();
+ if(m==='POST'){upserts++;row={data:sortK(body[0].data),updated_at:body[0].updated_at};return J([]);}
+ if(m==='PATCH'){if(race){const f=race;race=null;f();}patches++;const at=u.searchParams.get('updated_at');if(row&&at==='eq.'+row.updated_at)row.data=sortK(body.data);return J([]);}});
+await p.addInitScript(([s,signed])=>{if(localStorage.getItem('t'))return;localStorage.setItem('t','1');localStorage.setItem('magpie:idle','0');for(const[k,v]of Object.entries(s))localStorage.setItem(k,JSON.stringify(v));if(signed)localStorage.setItem('sync:session',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e9,user:{id:'u',email:'t@t'}}));},[seed,signed]);
+await p.goto('http://localhost:8271/');await p.waitForTimeout(3500);p.sync=()=>p.evaluate(()=>Sync.syncNow(false));p.f=()=>p.evaluate(()=>JSON.stringify(Object.entries(JSON.parse(localStorage.getItem('magpie:feathers')||'{"c":{}}').c)));p.g=()=>p.evaluate(()=>{const N=JSON.parse(localStorage.getItem('magpie:nest')||'{"c":{}}');return JSON.stringify([Object.entries(N.c),N.n])});
+p.take=r=>p.evaluate(async r=>{Magpie.feather(r);await new Promise(f=>setTimeout(f,200));const e=document.querySelector('.mpx-feather');for(let i=0;i<4;i++)e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:200,clientY:100}));await new Promise(f=>setTimeout(f,3900));},r);return p;};
+const T=await mk({'magpie:feathers':{c:{0:2,17:1},last:{r:17,at:100},seen:200},'magpie:nest':{c:{coin:2},n:2,last:{k:'coin',at:100},seen:200}});
+const P=await mk({'magpie:feathers':{c:{0:1,5:1},last:{r:5,at:300},seen:400},'magpie:nest':{c:{coin:1,ring:1},n:2,last:{k:'ring',at:300},seen:400}});
+await T.sync();await P.sync();await T.sync();
+const eF='[["0",3],["5",1],["17",1]]',eG='[[["coin",3],["ring",1]],4]';const g=async p=>JSON.stringify([JSON.parse(await p.g())[0].sort(),JSON.parse(await p.g())[1]]);
+ok('unione di ciò che avevi già',await T.f()===eF&&await P.f()===eF&&await g(T)===eG&&await g(P)===eG,await T.f()+' '+await g(P));
+const c0=patches;for(let i=0;i<3;i++){await T.sync();await P.sync();}ok('ripetere non raddoppia e non riscrive',await T.f()===eF&&await P.f()===eF&&patches===c0,patches-c0);
+await Promise.all([T.take(0),P.take(0)]);await Promise.all([T.sync(),P.sync()]);await T.sync();await P.sync();await T.sync();ok('stessa piuma presa su entrambi: +2',JSON.parse(await T.f())[0][1]===5&&await T.f()===await P.f(),await T.f());
+await T.take(9);await T.waitForTimeout(3200);ok('si salva da sola dopo la presa',JSON.stringify(row.data.maggie).includes('"9":1'));
+const pf=await T.evaluate(()=>{portfolios.push({id:'zz',name:'Prova'});localStorage.setItem('portfolios',JSON.stringify(portfolios));localStorage.setItem('pfAt',String(Date.now()));});await T.sync();await P.sync();ok('portfolio nuovo arriva, nido intatto',await P.evaluate(()=>portfolios.some(x=>x.id==='zz'))&&await P.f()===await T.f());
+const full=await T.f();row={data:{portfolios:row.data.portfolios,decks:[]},updated_at:row.updated_at+5};await P.sync();await T.sync();ok('app vecchia che cancella il nido dal cloud: ricompare',!!row.data.maggie&&await T.f()===full);
+await P.evaluate(()=>{for(const k of['magpie:feathers','magpie:nest','magpie:device'])localStorage.removeItem(k)});await P.reload();await P.waitForTimeout(3500);await P.sync();ok('PC svuotato: recupera tutto',await P.f()===full,await P.f());
+race=()=>{row={data:{...row.data,portfolios:[...row.data.portfolios,{id:'yy',name:'Altro'}]},updated_at:Date.now()+1e5};};await P.take(12);await P.waitForTimeout(800);ok('collisione avvenuta, piuma non ancora scritta',race===null&&!JSON.stringify(row.data.maggie).includes('"12":1'));ok('scrittura contemporanea: non sovrascrive il portfolio',row.data.portfolios.some(x=>x.id==='yy'));await P.sync();ok('…e la piuma arriva al giro dopo',JSON.stringify(row.data.maggie).includes('"12":1'));
+await T.sync();const want=await T.f();const bak=await T.evaluate(()=>JSON.stringify({items:[],portfolios,maggie:Magpie.share()}));
+const N=await mk({},false);N.on('dialog',d=>d.accept());ok('senza account: nessun errore',!N.errs.length);await N.evaluate(t=>importJSON({text:async()=>t}),bak);await N.evaluate(t=>importJSON({text:async()=>t}),bak);ok('ripristino dal backup, anche due volte',await N.f()===want,await N.f());
+await N.evaluate(()=>Magpie.absorb({feathers:{d:{x:{'99':4,'<b>':2,'3':-1,'4':'7'}},last:{r:99,at:9e15}},nest:{d:{x:{boh:3}},last:{k:'boh',at:9e15}}}));await N.evaluate(()=>Magpie.openNest());await N.waitForTimeout(800);ok('dati strani ignorati, nido si apre',await N.f()===want&&await N.locator('.plume').count()===20);
+ok('errori pagina',!T.errs.length&&!P.errs.length&&!N.errs.length,[T.errs,P.errs,N.errs]);console.log(n?n+' falliti':'tutto ok');process.exit(0)})().catch(e=>{console.log('FERMO',e.message.slice(0,400));process.exit(1)});

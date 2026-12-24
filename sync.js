@@ -95,6 +95,9 @@ const Sync = (() => {
     schedule();
   }
 
+  // confronto che non dipende dall'ordine delle chiavi (il database le riordina)
+  const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
+
   /* ---------- Sincronizzazione ---------- */
   async function run() {
     const startedAt = Date.now();
@@ -145,7 +148,19 @@ const Sync = (() => {
       renderPortfolioSelect();
       if (Array.isArray(srows[0].data?.decks) && typeof Decks !== 'undefined') Decks.setAll(srows[0].data.decks);
     } else if (!srows?.[0] || localPfAt > srows[0].updated_at) {
-      await upsert('settings', [{ data: { portfolios, decks: typeof Decks !== 'undefined' ? Decks.all() : JSON.parse(localStorage.getItem('decks') || '[]') }, updated_at: localPfAt || Date.now() }], 'user_id');
+      await upsert('settings', [{ data: { ...(srows?.[0]?.data || {}), portfolios, decks: typeof Decks !== 'undefined' ? Decks.all() : JSON.parse(localStorage.getItem('decks') || '[]') }, updated_at: localPfAt || Date.now() }], 'user_id');
+    }
+
+    // nido di Maggie (tesori e piume): i conteggi dei dispositivi si uniscono, vedi share/absorb in magpie.js.
+    // Si riscrive solo se qui c'è qualcosa in più, e solo se nel frattempo un altro dispositivo non ha cambiato la riga
+    // (portfolio e mazzi restano com'erano, con la loro data); altrimenti ci pensa la prossima sincronizzazione.
+    if (typeof Magpie !== 'undefined') {
+      const row = (await rest('settings?select=data,updated_at'))?.[0];
+      if (row) {
+        Magpie.absorb(row.data?.maggie);
+        const mine = Magpie.share();
+        if (stable(mine) !== stable(row.data?.maggie)) await rest(`settings?updated_at=eq.${encodeURIComponent(row.updated_at)}`, { method: 'PATCH', body: { data: { ...row.data, maggie: mine } }, prefer: 'return=minimal' });
+      }
     }
 
     // 2) carica le modifiche di questo dispositivo
