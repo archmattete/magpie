@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-25 · Grafica, avvio e animazioni · v141 — simbolo Darkness dei Pokémon: mezzaluna nera con la parte concava a destra (cardattrs.js, style.css)
 - 2026-12-25 · Grafica, avvio e animazioni · v140 — simbolo Colorless dei Pokémon: stella a sei punte (cardattrs.js)
 - 2026-12-25 · Grafica, avvio e animazioni · v139 — nuovo simbolo del tipo Dragon nella scheda delle carte Pokémon (cardattrs.js)
 - 2026-12-25 · Grafica, avvio e animazioni · v138 — scheda della carta: simboli di gioco al posto di lettere tra graffe ed emoji (Magic dal font Mana già in vendor, fedeltà compresa; tipi Pokémon in SVG originali; attributi e livelli Yu-Gi-Oh!) (cardattrs.js, style.css)

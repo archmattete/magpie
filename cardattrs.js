@@ -16,7 +16,7 @@ const CardAttrs = (() => {
     Lightning: ['L', '#f7cf2e', '<path d="M14.2 3 6 13.3h4.6L9 21l9-11.3h-4.9z"/>'],
     Psychic: ['P', '#b070cf', '<path fill-rule="evenodd" d="M3 12c2.4-4 5.5-5.9 9-5.9s6.6 1.9 9 5.9c-2.4 4-5.5 5.9-9 5.9S5.4 16 3 12zm9-4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><circle cx="12" cy="12" r="2.2"/>'],
     Fighting: ['F', '#d0753c', '<rect x="5.6" y="6.3" width="2.8" height="6.4" rx="1.3"/><rect x="8.9" y="5.6" width="2.8" height="7" rx="1.3"/><rect x="12.2" y="5.6" width="2.8" height="7" rx="1.3"/><rect x="15.5" y="6.3" width="2.8" height="6.4" rx="1.3"/><path d="M5.6 13.4h7.3c1.6 0 1.6 2.2 0 2.2H9.8v.9h3.3c2.3 0 3-1.9 2.2-3.1h3v1.7c0 2.7-1.9 4.3-4.3 4.3h-4c-2.7 0-4.4-1.7-4.4-4.3z"/>'],
-    Darkness: ['D', '#3f6473', '<path d="M15.6 4.6A8 8 0 1 0 19.7 15.3 6.9 6.9 0 0 1 15.6 4.6z"/>'],
+    Darkness: ['D', '#6493a1', '<path transform="translate(0 -1) rotate(90 12 13)" d="M5 5.5C1.5 11.2 4.3 20.6 12 20.6S22.5 11.2 19 5.5C18.7 9.7 16 12.2 12 12.2S5.3 9.7 5 5.5z"/>'],
     Metal: ['M', '#a3b1bb', '<path fill-rule="evenodd" d="m12 3.5 7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5zm0 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>'],
     Fairy: ['Y', '#e87fb4', '<path d="M10.6 4c1 4.8 2.4 6.2 7.2 7.2-4.8 1-6.2 2.4-7.2 7.2-1-4.8-2.4-6.2-7.2-7.2 4.8-1 6.2-2.4 7.2-7.2zM17.5 14.2c.5 2.1 1.1 2.7 3.2 3.2-2.1.5-2.7 1.1-3.2 3.2-.5-2.1-1.1-2.7-3.2-3.2 2.1-.5 2.7-1.1 3.2-3.2z"/>'],
     Dragon: ['N', '#b9a13c', '<path fill-rule="evenodd" d="M18.8 4.2C13.5 1.7 3.6 4.2 3.6 12.3 3.6 18 8.3 21 13.2 20.6 15.5 20.4 17.5 19.6 19 18.5L20.8 16.8 17.8 13.6 14.3 12.2 15.2 8.3 11.7 11.3 9.3 10 9.9 12.8C8.7 12.6 8 11.7 8 10.3 8 6.5 13 4 18.8 4.2zM13.7 14.7 16.5 16.3 13.4 16.6z"/>'],
@@ -76,7 +76,7 @@ const CardAttrs = (() => {
   const mana = cost => String(cost || '').replace(/\{([^}]{1,6})\}/g, (_, s) => ms(s));
   // abilità dei planeswalker: "+1:", "−2:", "0:" a inizio riga diventano lo scudo con la fedeltà
   const loyal = t => t.replace(/^([+\u2212-]?)(\d+|X):/gm, (m, g, n) => `<i class="ms ms-loyalty-${g === '+' ? 'up' : g ? 'down' : 'zero'} ms-loyalty-${n.toLowerCase()}" role="img" aria-label="${g}${n}"></i>:`);
-  const ic = t => { const p = PKM_TYPE[t]; return p ? `<svg class="ca-ic${t === 'Darkness' ? ' lt' : ''}" viewBox="0 0 24 24" style="--c:${p[1]}" role="img" aria-label="${t}"><circle cx="12" cy="12" r="12" fill="var(--c)"/><g transform="translate(12 12) scale(.86) translate(-12 -12)">${p[2]}</g></svg>` : esc(t || '•'); };
+  const ic = t => { const p = PKM_TYPE[t]; return p ? `<svg class="ca-ic" viewBox="0 0 24 24" style="--c:${p[1]}" role="img" aria-label="${t}"><circle cx="12" cy="12" r="12" fill="var(--c)"/><g transform="translate(12 12) scale(.86) translate(-12 -12)">${p[2]}</g></svg>` : esc(t || '•'); };
   const energy = t => t.replace(/\{([A-Z])\}/g, (m, l) => PKM_LETTER[l] ? ic(PKM_LETTER[l]) : m);
   const attr = a => `<span class="ca-kan" lang="ja" style="--c:${YGO_ATTR[a][1]}" role="img" aria-label="${a}">${YGO_ATTR[a][0]}</span>`;
   const STAR5 = '<path d="m12 3.5 2.5 5.6 6.1.6-4.6 4.1 1.3 6L12 16.7l-5.3 3.1 1.3-6-4.6-4.1 6.1-.6z"/>';   // livelli e ranghi Yu-Gi-Oh!

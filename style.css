@@ -1070,7 +1070,7 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .ca-sign { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 6px; border-radius: 999px; font-size: .8rem; font-weight: 700;
   background: color-mix(in srgb, var(--c) 22%, transparent); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); }
 .ca-ic, .ca-kan { width: 1.3em; height: 1.3em; border-radius: 50%; vertical-align: -.3em; flex: none; }   /* simboli di gioco dentro il testo */
-.ca-ic { fill: #17171c; margin: 0 1px; } .ca-ic.lt { fill: #e6f0f4; } .ca-ic.star { fill: #ffd84a; margin-right: 4px; }
+.ca-ic { fill: #17171c; margin: 0 1px; } .ca-ic.star { fill: #ffd84a; margin-right: 4px; }
 .ca-kan { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--c); color: #fff; font-size: 13px; line-height: 20px; font-weight: 700; }
 .ca-text .ms, .ca-atk .ms { font-size: .92em; vertical-align: baseline; margin: 0 1px; } .ca-text [class*="ms-loyalty-"] { font-size: 1.35em; margin-right: 3px; vertical-align: -.15em; color: #d9dbe4; } .ca-text [class*="ms-loyalty-"]::after { color: #17171c; font-weight: 700; }
 .ca-hp { font-size: .8rem; color: var(--muted); } .ca-hp b { font-size: 1.15rem; color: var(--ink); }
