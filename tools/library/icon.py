@@ -17,3 +17,9 @@ def draw(bg):
     return im
 for k, bg in (('chiara', '#ecebe6'), ('petrolio', '#0d5263'), ('notte', '#0a0c0f')):
     draw(bg).resize((576, 576), 0).convert('RGB').save(f'{O}/icona-{k}.png')
+# icone della paginetta di avvio (fondo petrolio, scelto dall'utente); maskable: più margine, perché Android ritaglia i bordi
+L = 'tools/library/launcher/'
+for z in (192, 512):
+    for name, m in (('icon', 48), ('icon-mask', 56)):
+        a = Image.new('RGBA', (m, m), '#0d5263'); a.alpha_composite(draw('#0d5263'), ((m - 48) // 2,) * 2); k = -(-z // m)
+        a.resize((m * k, m * k), 0).resize((z, z), 1).convert('RGB').quantize(64).save(f'{L}{name}-{z}.png')
