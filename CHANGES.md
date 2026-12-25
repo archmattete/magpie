@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-25 · Grafica, avvio e animazioni · ramo claude/ciao-maggie — «Ciao Maggie» al microfono: Maggie arriva, cinguetta (3 suoni nuovi sounds/magpie-hello1-3.mp3, note del treasure) e sbatte le ali; la ricerca non cambia (magpie.js, explore.js, magpie-sprites.png)
 - 2026-12-25 · Grafica, avvio e animazioni · v141 — simbolo Darkness dei Pokémon: mezzaluna nera con la parte concava a destra (cardattrs.js, style.css)
 - 2026-12-25 · Grafica, avvio e animazioni · v140 — simbolo Colorless dei Pokémon: stella a sei punte (cardattrs.js)
 - 2026-12-25 · Grafica, avvio e animazioni · v139 — nuovo simbolo del tipo Dragon nella scheda delle carte Pokémon (cardattrs.js)

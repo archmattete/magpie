@@ -13,7 +13,7 @@
 // e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
   const IDLE_MS = 30000, FW = 37, FH = 41;
-  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR', 'fproLu', 'fproLd', 'fproRu', 'fproRd', 'fup', 'fdown'];
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR', 'fproLu', 'fproLd', 'fproRu', 'fproRd', 'fup', 'fdown', 'fsing', 'ffA', 'ffB', 'ffAs', 'ffBs'];
   const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
   const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
   let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
@@ -311,6 +311,54 @@ const Magpie = (() => {
       },
       cleanup() { bang?.remove(); },
     };
+  }
+
+  // ---------- "Ciao Maggie!": la chiami col microfono e arriva ----------
+  // entra in volo, grande il doppio, si posa in basso al centro, ti guarda e risponde cinguettando: a ogni nota apre il becco, sbatte le ali e le escono note
+  // a pixel; poi chiude gli occhi contenta e vola via. Tre cinguettii a caso (tools/magpie-pixel/hello-song.py); qui i momenti di ogni nota, in secondi
+  const SONGS = { hello1: [[0,0.09],[0.11,0.18],[0.22,0.31],[0.33,0.43],[0.48,0.78],[0.84,0.91],[0.94,1.01],[1.04,1.31],[1.36,1.4600000000000002],[1.48,1.7600000000000002]], hello2: [[0.0,0.05],[0.06,0.11],[0.12,0.18],[0.19,0.24],[0.25,0.3],[0.31,0.36],[0.37,0.42],[0.43,0.49],[0.5,0.55],[0.56,0.61],[0.72,1.06],[1.12,1.18],[1.21,1.29],[1.31,1.41],[1.46,1.56],[1.58,1.8599999999999999]], hello3: [[0,0.14],[0.15,0.37],[0.47,0.6],[0.62,1.04],[1.12,1.2200000000000002],[1.2400000000000002,1.52]] };
+  let song = null;
+  function hello() {
+    const keys = Object.keys(SONGS); song = song && keys.includes(song.next) ? song.next : keys[Math.floor(rnd(0, keys.length))];
+    const NOTES = SONGS[song], LEN = NOTES[NOTES.length - 1][1], name = song; song = { next: keys[(keys.indexOf(name) + 1) % keys.length] };   // la volta dopo, un altro
+    const X = snap(innerWidth / 2), GY = snap(innerHeight - 9 * PX), FROM = { x: innerWidth + sc(50), y: GY - sc(190) };
+    const T0 = 1.35, T1 = T0 + LEN + .25, T2 = T1 + 1.3, T3 = T2 + .13, END = T3 + 1.1;   // canta, è contenta, vola via
+    const GLYPH = ['..##.', '..#.#', '..#..', '###..', '###..'], out = [];
+    let played = false, last = -1, made = 0;
+    function noteAt(i) {
+      const c = document.createElement('canvas'); c.width = 5; c.height = 5; c.className = 'mpx-z'; const g = c.getContext('2d'); g.fillStyle = ['#ffe08a', '#9ad7ff', '#ff9adf', '#ffffff'][made % 4];
+      GLYPH.forEach((r, y) => [...r].forEach((q, x) => q === '#' && g.fillRect(x, y, 1, 1))); c.style.width = c.style.height = 5 * PX * .75 + 'px'; wrap.appendChild(c);
+      const side = made++ % 2 ? -1 : 1; out.push({ c, x: X + side * sc(16), y: GY - sc(46), vx: side * rnd(30, 75), vy: -rnd(80, 130), age: 0 });
+    }
+    function bird(tb) {
+      if (tb < 1.05) { const u = tb / 1.05, n = Math.round(tb * 15); return { pose: FLAP[n % 4], x: lerp(FROM.x, X, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.7), dir: -1 }; }
+      if (tb < 1.18) return { pose: 'crouch', x: X, y: GY, dir: -1 };
+      if (tb < T0) return { pose: 'front', x: X, y: GY, dir: 0 };
+      if (tb < T1) {
+        const s = tb - T0, on = NOTES.some(([a, b]) => s >= a - .02 && s < Math.max(b, a + .07)), n = Math.floor(tb * 12) % 4, w = ['ffA', 'ffB', 'ffA', 'front'][n];
+        return { pose: on ? { ffA: 'ffAs', ffB: 'ffBs', front: 'fsing' }[w] : w, x: X, y: GY - (w === 'ffB' ? sc(6) : w === 'ffA' ? sc(3) : 0), dir: 0, gy: GY };
+      }
+      if (tb < T2) { const s = tb - T1; return { pose: s < .7 ? ['fpurrL', 'fpurr', 'fpurrR', 'fpurr'][Math.floor(s / .175) % 4] : s < 1 ? 'ftiltR' : 'front', x: X, y: GY, dir: 0 }; }
+      if (tb < T3) return { pose: 'crouch', x: X, y: GY, dir: 1 };
+      const u = (tb - T3) / 1, n = Math.round(tb * 15); if (u > 1) return null;
+      return { pose: FLAP[n % 4], x: lerp(X, innerWidth + sc(60), u ** 1.3), y: GY - sc(200) * u ** 1.2, dir: 1, gy: GY };
+    }
+    return {
+      z: 90, stay: true,
+      render(tt, tb, dt) {
+        if (tt >= T0 && !played) { played = true; sound(name); }
+        const b = bird(tb); if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? GY); else draw(null);
+        const i = NOTES.findLastIndex(([a]) => tt - T0 >= a); if (tt < T1 && i > last) { if (i % 2 === 0 || i > NOTES.length - 3) noteAt(i); last = i; }
+        this.after(tt, dt); return tb < END;
+      },
+      after(tt, dt) { for (let i = out.length - 1; i >= 0; i--) { const q = out[i]; q.age += dt; q.x += (q.vx + Math.sin(q.age * 7) * 30) * dt; q.y += q.vy * dt; if (q.age > 1.3) { q.c.remove(); out.splice(i, 1); continue; }
+        q.c.style.opacity = q.age > .95 && Math.floor(q.age * 15) % 2 ? 0 : 1; q.c.style.transform = `translate(${snap(q.x - sc(6))}px,${snap(q.y)}px)`; } return out.length > 0; },
+      cleanup() { out.forEach(q => q.c.remove()); },
+    };
+  }
+  function call() {   // dal microfono (explore.js); se non può farsi vedere (animazioni ridotte, finestra aperta) risponde solo a voce
+    if (on) stop();
+    if (!play('hello')) sound('hello1');
   }
 
   // ---------- scena 6: il bagnetto ----------
@@ -695,12 +743,12 @@ const Magpie = (() => {
   }
   function play(name) {
     if (on || !canShow()) return false;
-    const can = { steal: !!valueEl(), stroll: true, gift: true, nap: !!napSpot() && (name === 'nap' || Math.random() < .5), mirror: !!logoEl(), bath: !!bathSpot() };   // il pisolino è più raro
+    const can = { steal: !!valueEl(), stroll: true, gift: true, nap: !!napSpot() && (name === 'nap' || Math.random() < .5), mirror: !!logoEl(), bath: !!bathSpot(), hello: name === 'hello' };   // il pisolino è più raro
     if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
       const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
-    PX = innerWidth > 900 ? 4 : 3;                     // un po' più grande sugli schermi larghi
+    PX = (innerWidth > 900 ? 4 : 3) * (name === 'hello' ? 2 : 1);                     // un po' più grande sugli schermi larghi
     lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
-    const make = { steal, stroll, gift, nap, mirror, bath }[name];
+    const make = { steal, stroll, gift, nap, mirror, bath, hello }[name];
     mount(90); scene = make(); wrap.style.zIndex = scene.z;
     t0 = performance.now(); raf = requestAnimationFrame(tick);
     return true;
@@ -721,6 +769,7 @@ const Magpie = (() => {
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
     if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
+    if (on && scene.stay && !/pointerdown|keydown/.test(e.type)) return;   // chiamata da te: resta finché non tocchi
     if (on) flee();
     if (!on) arm();
   }
@@ -869,6 +918,6 @@ const Magpie = (() => {
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm(); featherTimer();
   }
-  return { init, play, flee, feather, menuPage, openNest, share, absorb, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
+  return { init, play, call, flee, feather, menuPage, openNest, share, absorb, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
 })();
 Magpie.init();

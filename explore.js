@@ -154,6 +154,9 @@ const Explore = (() => {
   // i nomi delle carte sono in inglese; per il resto si parte dall'italiano. La scelta resta salvata, una per tipo
   const langKey = () => 'voice:' + (catNow() === 'carte' ? 'cards' : 'other'), lang = () => localStorage.getItem(langKey()) || (catNow() === 'carte' ? 'en-US' : 'it-IT');
   const tidy = s => s.replace(/[.,;!?]+$/g, '').replace(/^(cerca(mi)?|search( for)?|find)\s+/i, '').trim();
+  // "Ciao Maggie": non è una ricerca, è un saluto. In inglese e in italiano il riconoscimento scrive il nome in tanti modi: valgono quelli che suonano uguale
+  const HELLO = /^(?:(?:ciao+|chow|chao|cao|jao|hi|hey|hello|ehi|ei|hei|hola|salve|buongiorno)[\s,!]+)+(?:maggie|maggi|maggy|magie|magi|meggie|meggi|meggy|megghi|meghi|meghy|megi|megy|maghi|mackie|mag[gh]?y)$/i;
+  const isHello = t => HELLO.test(norm(t).replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim());
   function stopVoice() { const r = rec; rec = null; try { r?.abort(); } catch { } $('#btn-mic').classList.remove('on'); $('#voice').hidden = true; }
   function voice() {
     if (rec) { stopVoice(); return; }
@@ -166,6 +169,7 @@ const Explore = (() => {
       if (rec !== r) return;
       const res = ev.results[ev.results.length - 1], l = [...res].map(a => tidy(a.transcript)).filter(Boolean);
       if (!l.length) return; say(l[0]);
+      if (typeof Magpie !== 'undefined' && l.some(isHello)) { done = true; stopVoice(); setTimeout(() => Magpie.call(), 150); return; }
       if (!res.isFinal) return;
       done = true;
       const own = l.find(t => items.some(i => norm(t).split(/\s+/).every(w => searchText(i).includes(w)))), first = own || l[0];   // tra le interpretazioni, prima quella che hai già
@@ -188,5 +192,5 @@ const Explore = (() => {
     if (SR) $('#btn-mic').addEventListener('click', voice);
     $('#voice').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; stopVoice(); if (b.dataset.vl) { localStorage.setItem(langKey(), b.dataset.vl); voice(); } });
   }
-  return { update, bind };
+  return { update, bind, isHello };
 })();
