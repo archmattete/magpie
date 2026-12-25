@@ -20,7 +20,7 @@ const CardAttrs = (() => {
     Metal: ['M', '#a3b1bb', '<path fill-rule="evenodd" d="m12 3.5 7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5zm0 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>'],
     Fairy: ['Y', '#e87fb4', '<path d="M10.6 4c1 4.8 2.4 6.2 7.2 7.2-4.8 1-6.2 2.4-7.2 7.2-1-4.8-2.4-6.2-7.2-7.2 4.8-1 6.2-2.4 7.2-7.2zM17.5 14.2c.5 2.1 1.1 2.7 3.2 3.2-2.1.5-2.7 1.1-3.2 3.2-.5-2.1-1.1-2.7-3.2-3.2 2.1-.5 2.7-1.1 3.2-3.2z"/>'],
     Dragon: ['N', '#b9a13c', '<path fill-rule="evenodd" d="M18.8 4.2C13.5 1.7 3.6 4.2 3.6 12.3 3.6 18 8.3 21 13.2 20.6 15.5 20.4 17.5 19.6 19 18.5L20.8 16.8 17.8 13.6 14.3 12.2 15.2 8.3 11.7 11.3 9.3 10 9.9 12.8C8.7 12.6 8 11.7 8 10.3 8 6.5 13 4 18.8 4.2zM13.7 14.7 16.5 16.3 13.4 16.6z"/>'],
-    Colorless: ['C', '#dcd9d2', '<path d="m12 3.5 2.5 5.6 6.1.6-4.6 4.1 1.3 6L12 16.7l-5.3 3.1 1.3-6-4.6-4.1 6.1-.6z"/>'],
+    Colorless: ['C', '#dcd9d2', '<path d="M12.0 2.2 13.8 8.8 20.5 7.1 15.7 12.0 20.5 16.9 13.8 15.2 12.0 21.8 10.2 15.2 3.5 16.9 8.3 12.0 3.5 7.1 10.1 8.8z"/>'],
   };
   const PKM_LETTER = Object.fromEntries(Object.entries(PKM_TYPE).map(([t, [l]]) => [l, t]));
   // Attributi Yu-Gi-Oh!: come sulla carta, il carattere giapponese nel tondo del suo colore
@@ -79,7 +79,8 @@ const CardAttrs = (() => {
   const ic = t => { const p = PKM_TYPE[t]; return p ? `<svg class="ca-ic${t === 'Darkness' ? ' lt' : ''}" viewBox="0 0 24 24" style="--c:${p[1]}" role="img" aria-label="${t}"><circle cx="12" cy="12" r="12" fill="var(--c)"/><g transform="translate(12 12) scale(.86) translate(-12 -12)">${p[2]}</g></svg>` : esc(t || '•'); };
   const energy = t => t.replace(/\{([A-Z])\}/g, (m, l) => PKM_LETTER[l] ? ic(PKM_LETTER[l]) : m);
   const attr = a => `<span class="ca-kan" lang="ja" style="--c:${YGO_ATTR[a][1]}" role="img" aria-label="${a}">${YGO_ATTR[a][0]}</span>`;
-  const star = xyz => `<svg class="ca-ic star" viewBox="0 0 24 24" style="--c:${xyz ? '#2b2b33' : '#d8442b'}" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--c)"/>${PKM_TYPE.Colorless[2]}</svg>`;
+  const STAR5 = '<path d="m12 3.5 2.5 5.6 6.1.6-4.6 4.1 1.3 6L12 16.7l-5.3 3.1 1.3-6-4.6-4.1 6.1-.6z"/>';   // livelli e ranghi Yu-Gi-Oh!
+  const star = xyz => `<svg class="ca-ic star" viewBox="0 0 24 24" style="--c:${xyz ? '#2b2b33' : '#d8442b'}" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--c)"/>${STAR5}</svg>`;
   const sign = (icon, col, label) => `<span class="ca-sign" style="--c:${col}">${icon}${esc(label)}</span>`;
   const foot = artist => artist ? `<div class="ca-foot">🖌 ${esc(artist)}</div>` : '';
 
