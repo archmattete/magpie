@@ -159,10 +159,12 @@ const Magpie = (() => {
     // passo furtivo: passi lunghi e lenti, senza fermarsi: alza la zampa, la allunga, la posa piano
     const sneak = (to) => { let i = 0; while (x < to) { const w = i++ % 2 ? 'walk2' : 'walk1';
       add(.18, w, 1, sc(8)); add(.14, w, 1, sc(3)); add(.18, 'stand', 1, sc(5)); } };
+    // scoperta! sobbalza col becco aperto, un "!" sopra la testa e un "uìp" (sounds/magpie-oops.mp3), poi si rigira di scatto
+    const oops = () => { S.push({ t, d: 0, pose: 'fsing', x, dir: 0, dx: 0, hy: 0, bang: true });
+      add(4 * F, 'fsing', 0, 0, sc(10)); add(.32, 'front', 0); add(2 * F, 'hop', 1, 0, sc(8)); };
     // fuga: tre balzi verso destra; l'ultimo scavalca il + ed esce proprio dal bordo dello schermo
-    const dash = () => { const L2 = (fr ? fr.left : innerWidth - sc(70)) - sc(40), d = (L2 - x) / 2;   // due balzi fino al +, il terzo lo scavalca
-      add(2 * F, 'crouch', 1); add(6 * F, 'hop', 1, d, Math.min(d * .3, sc(45)));
-      add(F, 'crouch', 1); add(6 * F, 'hop', 1, d, Math.min(d * .3, sc(45)));
+    const dash = () => { const L2 = (fr ? fr.left : innerWidth - sc(70)) - sc(40), n = L2 - x > sc(60) ? 2 : L2 - x > sc(16) ? 1 : 0, d = (L2 - x) / (n || 1);   // due balzi fino al + (uno o nessuno se è già vicina), l'ultimo lo scavalca
+      for (let i = 0; i < n; i++) { add((i ? 1 : 2) * F, 'crouch', 1); add(6 * F, 'hop', 1, d, Math.min(d * .3, sc(45))); }
       add(F, 'crouch', 1); add(7 * F, 'hop', 1, innerWidth + sc(80) - x, sc(95)); };
     sneak(innerWidth * .5 - sc(96));                         // entra piano piano da sinistra, come per non farsi vedere (si ferma un po' prima di metà schermo)
     add(.35, 'stand', 1); add(2 * F, 'blink', 1); add(.3, 'stand', 1);
@@ -170,18 +172,28 @@ const Magpie = (() => {
     add(.45, 'front', 0); add(2 * F, 'fblink', 0); add(.3, 'front', 0);
     add(.6, 'ftiltR', 0); add(.2, 'front', 0); add(.7, 'ftiltL', 0); add(.15, 'front', 0);   // inclina la testa di qua e di là: scoperta!
     add(.2, 'ftiltR2', 0); add(2 * F, 'front', 0); add(.25, 'ftiltR2', 0); add(.3, 'front', 0);
-    add(2 * F, 'hop', 1, 0, sc(8));                                           // si rigira di scatto
-    dash();
-    const END = t;
+    const CAUGHT = t; oops(); dash();
+    let END = t, now = 0, bang = null, rung = false, fled = false;
     return {
       z: 90,                                                                    // sopra il +: con l'ultimo balzo lo scavalca
       render(tt, tb) {
-        if (tb >= END) return false;
+        now = tb; if (tb >= END) return false;
         let s = S[0]; for (const q of S) { if (q.t <= tb + 1e-6) s = q; else break; }
         const u = Math.min(1, (tb - s.t + F) / s.d);
         draw(s.pose, s.x + s.dx * u, GY - (s.hy ? s.hy * 4 * u * (1 - u) : 0), s.dir, GY);
+        const b = S.find(q => q.bang);
+        if (b && tb >= b.t - 1e-6 && !rung) { rung = true; sound('oops');
+          const c = bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z'; const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
+          c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(b.x - PX)}px,${GY - sc(90)}px)`; wrap.appendChild(c); }
+        if (bang && tb > b.t + .62) { bang.remove(); bang = null; }
         return true;
       },
+      dodge() {   // se la tocchi non vola via: "!" e scappa a balzi (se è già stata scoperta, sta già scappando)
+        if (fled || now >= CAUGHT) return true;
+        if (cur.x < sc(14)) return false;                                       // appena entrata: esce volando come nelle altre scene
+        fled = true; S.length = 0; t = now; x = cur.x; oops(); dash(); END = t; return true;
+      },
+      cleanup() { bang?.remove(); },
     };
   }
 
@@ -761,7 +773,7 @@ const Magpie = (() => {
     return true;
   }
   function flee() {
-    if (!on || leaving) return;
+    if (!on || leaving || scene.dodge?.()) return;
     const t = (performance.now() - t0) / 1000, tb = Math.floor(t * 15) / 15;
     scene.flee?.(t);
     const dir = cur.dir !== 0 ? cur.dir : (cur.x > innerWidth / 2 ? 1 : -1);
