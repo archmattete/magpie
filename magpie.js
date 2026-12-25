@@ -321,7 +321,7 @@ const Magpie = (() => {
   const HEAD = { f: ['front', 'fsing'], L: ['ftiltL', 'ftiltLs'], R: ['ftiltR', 'ftiltRs'], l: ['fproL', 'fproLs'], r: ['fproR', 'fproRs'], u: ['fproLu', 'fproLus'], v: ['fproRu', 'fproRus'] };   // becco chiuso, aperto
   let song = null;
   function hello() {
-    const keys = Object.keys(SONGS), name = song || keys[Math.floor(rnd(0, keys.length))], { n: NOTES, fly: FLY } = SONGS[name]; song = keys[(keys.indexOf(name) + 1) % keys.length];   // la volta dopo, un altro
+    const keys = Object.keys(SONGS).filter(k => k !== song), name = song = keys[Math.floor(rnd(0, keys.length))], { n: NOTES, fly: FLY } = SONGS[name];   // a caso, mai lo stesso due volte di fila
     try { if (typeof SOUNDS !== 'undefined' && !SOUNDS[name]) { SOUNDS[name] = new Audio(`sounds/magpie-${name}.mp3`); SOUNDS[name].preload = 'auto'; } } catch { }   // pronto prima che si posi
     const row = document.getElementById('wishseg'), rr = row?.getBoundingClientRect(), perch = rr && rr.width > 0 && rr.top > 34 * PX && rr.bottom < innerHeight;   // serve spazio per lei sotto la barra in alto
     const X = snap(perch ? rr.left + rr.width / 2 : innerWidth / 2), GY = snap(perch ? rr.top + PX : innerHeight - 9 * PX), FROM = { x: innerWidth + sc(50), y: perch ? GY + sc(60) : GY - sc(190) };
