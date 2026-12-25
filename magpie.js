@@ -321,6 +321,7 @@ const Magpie = (() => {
         if (bang && tb >= T.up + .2) bang.style.display = 'none';
         return tb < T.gone;
       },
+      flee() { bang?.remove(); },                                                // il "!" non resta sospeso mentre scappa
       cleanup() { bang?.remove(); },
     };
   }
@@ -458,6 +459,8 @@ const Magpie = (() => {
         ringTick(dt || 0);
         return tb < T.gone || rings.length > 0;
       },
+      flee() { if (Math.abs(cur.x - SPOT.x) < sc(6) && cur.y > GY - sc(8)) { drops(SPOT.x, GY - sc(4), 6); ring(SPOT.x); } },   // se la tocchi nell'acqua: un ultimo schizzo mentre si alza
+      after(t, dt) { ringTick(dt || 0); return rings.length > 0; },                 // e i cerchi continuano ad allargarsi finché l'acqua si calma
       cleanup() { unclip(); rings.splice(0).forEach(q => q.c.remove()); },
     };
   }

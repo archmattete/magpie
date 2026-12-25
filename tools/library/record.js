@@ -4,7 +4,7 @@ const ROOT = path.join(__dirname, '../..'), OUT = path.resolve(process.argv[2]),
 const scene = (name, tap) => ({ start: n => Magpie.play(n), arg: name, tap });
 const LIST = {
   avvio: { splash: true }, ladra: scene('steal'), passeggiata: scene('stroll'), 'passeggiata-tocco': scene('stroll', 80), regalo: scene('gift'), 'regalo-tocco': scene('gift', 235),
-  pisolino: scene('nap'), 'pisolino-tocco': scene('nap', 300), specchio: scene('mirror'), bagnetto: scene('bath'),
+  pisolino: scene('nap'), 'pisolino-tocco': scene('nap', 300), specchio: scene('mirror'), bagnetto: scene('bath'), 'bagnetto-tocco': scene('bath', 130),
   'ciao-1': { hello: 1 }, 'ciao-2': { hello: 2 }, 'ciao-3': { hello: 3 }, piuma: { feather: 5 }, 'piuma-presa': { feather: 17, grab: true }, nido: { nest: true },
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
