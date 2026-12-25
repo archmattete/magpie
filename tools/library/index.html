@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Libreria di Maggie</title>
+<meta name="claude:search" content="Libreria dei media di MAGPIE: tutte le scene animate della gazza Maggie in video, i suoni, le pose a pixel, i tesori, le piume, i loghi e i simboli delle carte. Si sfoglia, si riproduce anche al rallentatore e si ascolta ogni suono. Fondo verde petrolio e nero, titoli a pixel. Catalogo, galleria, media library.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a0c0f;--field:#0d5263;--deep:#083844;--ink:#f6f8f8;--soft:#bcd3d8;--pop:#ff9adf}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2{font:600 clamp(32px,5vw,46px)/1.05 "Pixelify Sans",Figtree,sans-serif;margin:0}h2{font-size:clamp(28px,4vw,38px);margin-bottom:6px}
+h3{font-size:19px;margin:28px 0 10px}p{margin:0;max-width:68ch}.sub{color:var(--soft);margin-bottom:18px}
+#scene{background:var(--field)}
+header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between;margin-bottom:22px}
+nav{display:flex;gap:4px 20px;flex-wrap:wrap}nav a{color:var(--ink);font-weight:600;padding:10px 0;text-underline-offset:5px}
+.stage{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+video{width:100%;aspect-ratio:412/760;background:#000;border-radius:18px;display:block;object-fit:contain}
+video{cursor:pointer}.bar{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:10px}
+#pp{width:48px;height:48px;border-radius:50%;background:var(--ink);display:grid;place-items:center;padding:0}#pp i{border:solid transparent;border-width:9px 0 9px 15px;border-left-color:#0a0c0f;margin-left:4px}#pp.on i{border:solid #0a0c0f;border-width:0 5px;width:15px;height:17px;margin:0}
+#pos{width:100%;height:44px;accent-color:var(--pop);margin:0}#tm{font-variant-numeric:tabular-nums;color:var(--soft)}
+#nome{font:600 32px/1.1 "Pixelify Sans",Figtree,sans-serif;margin:0 0 6px}#nome.old::after{content:"non nell'app";font:600 14px Figtree,sans-serif;background:var(--ink);color:#0a0c0f;border-radius:6px;padding:3px 8px;margin-left:12px;vertical-align:middle;white-space:nowrap}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0}dt{color:var(--soft)}dd{margin:0}
+button{font:600 16px Figtree,system-ui,sans-serif;color:var(--ink);background:none;border:0;cursor:pointer;min-height:44px;text-align:start}
+button:focus-visible,a:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 20px}.ctl button{background:var(--deep);border-radius:10px;padding:0 14px;text-align:center}.ctl [aria-pressed=true]{background:var(--ink);color:#0a0c0f}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 12px;align-items:start}
+.list button{padding:0;font-size:14px;line-height:1.25;display:block}.list img{width:100%;aspect-ratio:412/430;object-fit:cover;border-radius:10px;display:block;margin-bottom:6px;background:#000}
+.list [aria-current=true] img{outline:4px solid var(--pop)}
+.snd{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:4px 40px}
+.snd button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;width:100%;border-bottom:1px solid #26333a}
+.snd i{width:44px;height:44px;border-radius:50%;background:var(--field);display:grid;place-items:center}.snd i::before{content:"";border:solid transparent;border-width:8px 0 8px 13px;border-left-color:#fff;margin-left:4px}
+.snd .on i{background:var(--pop)}.snd .on i::before{border:0;width:13px;height:13px;background:#0a0c0f;margin:0}
+.snd small,.g small{display:block;font-weight:400;font-size:14px;color:var(--soft);line-height:1.35}.snd span:last-child{font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}
+#immagini{background:var(--deep)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 12px;text-align:center;font-size:14px;line-height:1.3}
+.g button{text-align:center;font-size:14px;line-height:1.3;padding:6px 0;border-radius:10px;width:100%}.g .on{background:var(--field)}
+.px{image-rendering:pixelated;margin:0 auto 6px;display:block}.t{height:64px;display:grid;place-items:center}
+.logo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}.logo figure{margin:0}.logo div{height:170px;display:grid;place-items:center;border-radius:14px;background:#060606;padding:18px}.logo .w{background:#ecebe6}.logo img{max-width:100%;max-height:134px}figcaption{font-size:14px;color:var(--soft);margin-top:6px}
+.wide{max-width:100%;height:auto;border-radius:12px;display:block}
+footer{color:var(--soft);font-size:15px}
+@media(max-width:700px){.stage{grid-template-columns:minmax(0,1fr)}.stage video{max-height:66vh;width:auto;max-width:100%;margin:auto}.list{display:flex;overflow-x:auto;padding:6px;margin-inline:-6px}.list button{flex:0 0 104px}}
+</style></head><body>
+<section class="band" id="scene"><div class="in">
+<header><h1>Libreria di Maggie</h1><nav><a href="#suoni">Suoni</a><a href="#immagini">Immagini</a><a href="#simboli">Simboli</a></nav></header>
+<div class="stage"><div class="tv"><video id="v" playsinline preload="metadata"></video><div class="bar"><button id="pp" aria-label="Riproduci o ferma"><i></i></button><input id="pos" type="range" min="0" max="1" step="any" value="0" aria-label="Posizione nel video"><span id="tm"></span></div></div>
+<div><h2 id="nome"></h2><p id="cosa"></p><dl><dt>Quando</dt><dd id="quando"></dd><dt>Suono</dt><dd id="suono"></dd></dl>
+<div class="ctl"><button id="s1" data-r="1">Normale</button><button id="s2" data-r=".5">Metà velocità</button><button id="s4" data-r=".25">Un quarto</button><button id="fb">Fotogramma indietro</button><button id="ff">Fotogramma avanti</button><button id="lp" aria-pressed="false">Ripeti</button></div>
+<h3>Nell'app adesso</h3><div class="list" id="now"></div><h3>Prove passate</h3><div class="list" id="old"></div></div></div>
+</div></section>
+<section class="band" id="suoni"><div class="in"><h2>Suoni</h2><p class="sub">Tocca per ascoltare, tocca di nuovo per fermare.</p><div class="snd" id="snd"></div>
+<h3>Le dodici note dei tesori</h3><p class="sub">Nel nido ogni tesoro suona una nota. Quando li tocchi tutti in ordine, Maggie chiude la scala con Treasure.</p><div class="g" id="notes"></div></div></section>
+<section class="band" id="immagini"><div class="in"><h2>Immagini</h2><p class="sub">Tutto ciò che Maggie può fare nasce da queste pose, disegnate a pixel.</p>
+<h3>Pose di Maggie</h3><div class="g" id="poses"></div><h3>Album delle piume</h3><div class="g" id="plumes"></div>
+<h3>Loghi e icone</h3><div class="logo"><figure><div><img src="icon.svg" alt=""></div><figcaption>Icona dell'app</figcaption></figure><figure><div class="w"><img src="magpie-logo.svg" alt=""></div><figcaption>Logo per fondo chiaro</figcaption></figure><figure><div><img src="magpie-logo-light.svg" alt=""></div><figcaption>Logo per fondo scuro</figcaption></figure><figure><div><img src="magpie-wordmark.svg" alt=""></div><figcaption>Scritta</figcaption></figure><figure><div class="w"><img src="magpie-mascot.svg" alt=""></div><figcaption>Mascotte</figcaption></figure></div></div></section>
+<section class="band" id="simboli"><div class="in"><h2>Simboli delle carte</h2><p class="sub">Compaiono nella scheda della carta, dentro i costi e i testi.</p><h3>Tipi Pokémon</h3><div class="g" id="types"></div><h3>Magic e Yu-Gi-Oh!</h3><img class="wide" src="simboli-magic-yugioh.png" alt="Simboli di Magic e Yu-Gi-Oh! usati nella scheda"></div></section>
+<footer class="band"><div class="in"><p id="ver"></p></div></footer>
+<script src="data.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),D=LIB,esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const IDLE='A caso: app ferma per una trentina di secondi, o tocco sul logo';
+const S=[
+['avvio','Avvio','Il logo, il riflesso iridescente che lo attraversa e l\'app che compare.','All\'apertura dell\'app','Treasure'],
+['ladra','La ladra','Maggie plana sulla scheda del valore, ruba una cifra e scappa. La cifra poi torna al suo posto.',IDLE,'Soft quando arriva, Star quando ruba'],
+['passeggiata','La passeggiata','Entra in punta di zampe sul fondo, si gira a guardarti, fa «!» e scappa a balzi oltre il +.',IDLE,'Uìp insieme al «!»'],
+['passeggiata-tocco','Passeggiata, se la tocchi','Sorpresa mentre cammina: «!», uìp e fuga a balzi.','Toccando lo schermo durante la passeggiata','Uìp'],
+['regalo','Il regalo','Arriva con un tesoro nel becco, lo posa sul +, ti guarda inclinando la testa e vola via. Il tesoro finisce nel nido.',IDLE,'Treasure quando lo posa'],
+['regalo-tocco','Fuga in volo','La fuga comune a quasi tutte le scene: si abbassa e vola via.','Toccando lo schermo durante una scena','Nessuno per la fuga'],
+['pisolino','Il pisolino','Si posa su Collection, si sistema, si addormenta con le «z» e poi si sveglia.',IDLE+' (più rara)','Nessuno'],
+['pisolino-tocco','Pisolino, se la svegli','Si sveglia di soprassalto con un balzo e un «!», poi scappa.','Toccando lo schermo mentre dorme','Nessuno'],
+['specchio','Lo specchio','Si posa davanti al logo, lo studia di schiena, si riconosce con un «!» e vola via.',IDLE,'Star insieme al «!»'],
+['bagnetto','Il bagnetto','Si tuffa in una pozzanghera in basso, schizza e si scrolla.',IDLE,'Nessuno'],
+['ciao-1','Ciao Maggie, canto 1','Due voci: una nota tenuta sotto e un trillo sopra.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 1'],
+['ciao-2','Ciao Maggie, canto 2','Due archi e una salita che si apre in un trillo.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 2'],
+['ciao-3','Ciao Maggie, canto 3','Raffica di colpetti, telefonino e fischi.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 3'],
+['piuma','La piuma','Una piuma scende ondeggiando e sul fondo esplode in pixel.','Ogni tanto, anche mentre usi l\'app','Nessuno'],
+['piuma-presa','La piuma presa','Scivola via tre volte; al quarto tocco è tua e va nell\'album.','Toccando la piuma','Star quando la prendi'],
+['nido','Il nido','La pagina del nido: coccole a Maggie e i dodici tesori suonati in scala.','Menu, Play, Maggie\'s nest','Coccole, dodici note, Treasure'],
+['x-nido-palo','Nido sul palo','Il nido disegnato, con i tesori appesi che dondolano e suonano.','In pausa: si può riprendere','Note dei tesori',1],
+['x-ding','Passeggiata con il ding','La stessa scena con il ding al posto dell\'uìp.','Sostituita dall\'uìp','Ding',1],
+['x-robot','Ciao Maggie, voce robot','La prima versione, con i cinguettii elettronici.','Sostituita dai tre canti','Cinguettio robot',1],
+['x-canto-ding','Ciao Maggie, primi canti','I canti con il ding finale e la vecchia coreografia.','Sostituita dalla coreografia attuale','Canto con ding',1]];
+const v=$('v'),show=(id,go)=>{const s=S.find(x=>x[0]===id)||S[2];$('nome').textContent=s[1];$('nome').className=s[5]?'old':'';$('cosa').textContent=s[2];$('quando').textContent=s[3];$('suono').textContent=s[4];
+ const r=v.playbackRate;v.poster=s[0]+'.jpg';v.src=s[0]+'.mp4';v.defaultPlaybackRate=v.playbackRate=r;document.querySelectorAll('.list button').forEach(b=>b.setAttribute('aria-current',b.dataset.s===s[0]));
+ if(go){stop();v.play().catch(()=>{});if(innerWidth<=700)v.scrollIntoView({block:'start'})}};
+for(const o of[0,1])$(o?'old':'now').innerHTML=S.filter(s=>!!s[5]==!!o).map(s=>`<button data-s="${s[0]}"><img src="${s[0]}.jpg" alt="" style="object-position:0 ${/passeg|regalo|ding$|fondo/.test(s[0])&&!/canto/.test(s[0])?100:/avvio/.test(s[0])?50:0}%">${esc(s[1])}</button>`).join('');
+document.querySelectorAll('.list').forEach(l=>l.onclick=e=>{const b=e.target.closest('button');if(b){history.replaceState(null,'','#'+b.dataset.s);show(b.dataset.s,1)}});
+const rate=r=>{v.defaultPlaybackRate=v.playbackRate=r;document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r))};
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>rate(+b.dataset.r));rate(1);
+const tog=()=>v.paused?(stop(),v.play().catch(()=>{})):v.pause(),num=t=>t.toFixed(1).replace('.',','),tick=()=>{$('pos').value=v.duration?v.currentTime/v.duration:0;$('tm').textContent=num(v.currentTime)+' / '+num(v.duration||0)+' s'};
+v.onclick=$('pp').onclick=tog;v.onplay=v.onpause=()=>{$('pp').classList.toggle('on',!v.paused);(function f(){tick();if(!v.paused)requestAnimationFrame(f)})()};v.onseeked=v.onloadedmetadata=tick;$('pos').oninput=e=>{if(v.duration)v.currentTime=e.target.value*v.duration};
+$('fb').onclick=()=>{v.pause();v.currentTime=Math.max(0,v.currentTime-1/30)};$('ff').onclick=()=>{v.pause();v.currentTime+=1/30};
+$('lp').onclick=()=>{v.loop=!v.loop;$('lp').setAttribute('aria-pressed',v.loop)};
+const A=[['treasure','Treasure','Avvio, aggiunta alla collezione, regalo posato, fine della scala'],['star','Star','Aggiunta alla wishlist, furto della cifra, specchio, piuma presa'],['soft','Soft','Aggiunta alle liste «want to», arrivo della ladra'],['ding','Ding','Tasto + nel visore delle carte'],['tin','Tin','Tasto − nel visore delle carte'],['pet','Coccole','Quando tocchi Maggie nel nido'],['oops','Uìp','Il «!» della passeggiata'],['hello1','Canto 1','Ciao Maggie: due voci'],['hello2','Canto 2','Ciao Maggie: archi e trillo'],['hello3','Canto 3','Ciao Maggie: raffica e telefonino']];
+let au=null,ab=null;const stop=()=>{au?.pause();ab?.classList.remove('on');au=ab=null};
+const play=(b,f)=>{const same=b===ab;stop();if(same)return;v.pause();au=new Audio(f);ab=b;b.classList.add('on');au.onended=stop;au.play().catch(stop)};
+$('snd').innerHTML=A.map(a=>`<button data-f="magpie-${a[0]}.mp3"><i></i><span>${a[1]}<small>${a[2]}</small></span><span>${D.sec[a[0]].toFixed(1).replace('.',',')} s</span></button>`).join('');
+const TN={glass:'Vetro chiaro',green:'Vetro verde',cobalt:'Vetro cobalto',shard:'Scheggia',marble:'Biglia',cap:'Tappo',coin:'Moneta',button:'Bottone',key:'Chiavetta',foil:'Stagnola',pearl:'Perla',ring:'Anellino'},N='Mi Fa Fa♯ Sol Sol♯ La La♯ Si Do Do♯ Re Re♯'.split(' ');
+$('notes').innerHTML=D.treasures.map((k,i)=>`<button data-f="nota-${i}.mp3"><span class="t"><img class="px" src="tesoro-${k}.png" alt="" data-z="6"></span>${TN[k]}<small>${N[i]}</small></button>`).join('');
+document.querySelectorAll('[data-z]').forEach(i=>{const f=()=>i.style.width=i.naturalWidth*i.dataset.z+'px';i.complete&&i.naturalWidth?f():i.onload=f});
+for(const i of['snd','notes'])$(i).onclick=e=>{const b=e.target.closest('button');if(b)play(b,b.dataset.f)};
+const PN={stand:'In piedi',blink:'Occhi chiusi',tail:'Coda alzata',crouch:'Accucciata',hop:'Balzo',peck:'Becca',up:'Volo, ali su',mid:'Volo, ali tese',down:'Volo, ali giù',walk1:'Passo 1',walk2:'Passo 2',front:'Di fronte',fblink:'Di fronte, occhi chiusi',ftiltL:'Testa inclinata a sinistra',ftiltR:'Testa inclinata a destra',ftiltR2:'Testa molto inclinata',sleep:'Dorme',bk146:'Di schiena 1',bk157:'Di schiena 2',bk169:'Di schiena 3',bkflapA:'Di schiena, ali tese',bkflapB:'Di schiena, ali su',fq3L:'Tre quarti a sinistra',fq3R:'Tre quarti a destra',fproL:'Profilo a sinistra',fproR:'Profilo a destra',fpurr:'Fa le fusa',fpurrL:'Fusa a sinistra',fpurrR:'Fusa a destra',fproLu:'Profilo sinistro in su',fproLd:'Profilo sinistro in giù',fproRu:'Profilo destro in su',fproRd:'Profilo destro in giù',fup:'Guarda in su',fdown:'Guarda in giù',fsing:'Canta',ffA:'Ali aperte',ffB:'Ali alzate',ffAs:'Canta, ali aperte',ffBs:'Canta, ali alzate',ftiltLs:'Canta inclinata a sinistra',ftiltRs:'Canta inclinata a destra',fproLs:'Canta a sinistra',fproRs:'Canta a destra',fproLus:'Canta a sinistra in su',fproRus:'Canta a destra in su'};
+$('poses').innerHTML=D.poses.map((p,i)=>`<div><i class="px" style="width:74px;height:82px;background:url(magpie-sprites.png) ${-74*i}px 0/${74*D.poses.length}px 82px"></i>${PN[p]||esc(p)}</div>`).join('');
+const F=['Ricciolo','Voluta','Mezzaluna','Ciuffo','Penna'],C=[['bianco','bianca'],['blu ala','blu ala'],['viola','viola'],['verde','verde']];
+$('plumes').innerHTML=Array.from({length:20},(_,r)=>`<div><i class="px" style="width:68px;height:68px;background:url(magpie-feathers.png) 0 ${-68*r}px/1088px 1360px"></i>${F[r>>2]} ${C[r%4][[0,1,1,0,1][r>>2]]}${r%4===3||r===18?'<small>rara</small>':''}</div>`).join('');
+$('types').innerHTML=D.types.map(t=>`<div><img src="tipo-${t}.png" width="72" height="72" alt="" style="display:block;margin:0 auto 6px">${t}</div>`).join('');
+$('ver').textContent=`Registrata dalla versione v${D.version} di MAGPIE, il ${D.date}. Nei video il valore della collezione e i tesori raccolti sono di esempio.`;
+const route=()=>{const h=location.hash.slice(1);if(S.some(s=>s[0]===h))show(h)};show('passeggiata');route();addEventListener('hashchange',route);
+}
+</script></body></html>

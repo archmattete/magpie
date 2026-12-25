@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-25 · Grafica, avvio e animazioni · ramo claude/media-library — «Libreria di Maggie»: pagina privata con scene, suoni e immagini dell'app; si rigenera con tools/library (images.py, record.js, build.py). L'app non cambia (tools/library)
 - 2026-12-25 · Grafica, avvio e animazioni · v143 — passeggiata di Maggie: quando si gira a guardarti fa un "!" con un suono (nuovo sounds/magpie-oops.mp3) prima dei balzi; se la tocchi in quella scena non vola via ma scappa a balzi (magpie.js)
 - 2026-12-25 · Grafica, avvio e animazioni · v142 — «Ciao Maggie» al microfono: Maggie arriva, canta (3 canti nuovi sounds/magpie-hello1-3.mp3, note del treasure) seguendo l'audio con testa e becco, e vola via; la ricerca non cambia; idee per il futuro in IDEE.md (magpie.js, explore.js, magpie-sprites.png)
 - 2026-12-25 · Grafica, avvio e animazioni · v141 — simbolo Darkness dei Pokémon: mezzaluna nera con la parte concava a destra (cardattrs.js, style.css)
