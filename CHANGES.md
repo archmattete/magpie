@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-25 · Grafica, avvio e animazioni · v144 — l'«uìp» (magpie-oops.mp3) quando Maggie si sveglia di soprassalto, ruba la cifra e si riconosce allo specchio (prima: niente, star, star). Libreria aggiornata (magpie.js, tools/library)
 - 2026-12-25 · Grafica, avvio e animazioni · main, senza nuova versione — paginetta di avvio installabile «Maggie's Library» (icona: Maggie a pixel sui libri, fondo petrolio) nel repository separato archmattete/maggies-library; sorgenti qui. Serve ad aprire dal telefono la «Libreria di Maggie» (pagina privata su claude.ai) con un'icona sua, separata da MAGPIE per scelta dell'utente. Online su archmattete.github.io/maggies-library dal 25 dicembre 2026. Se ne occupa la chat Grafica, avvio e animazioni. L'app non cambia (tools/library/icon.py, tools/library/launcher)
 - 2026-12-25 · Grafica, avvio e animazioni · main, senza nuova versione — «Libreria di Maggie»: pagina privata con scene, suoni e immagini dell'app. Nuova regola in CLAUDE.md: chi pubblica modifiche a scene, suoni o immagini la aggiorna (tools/library/README.md). L'app non cambia (tools/library, CLAUDE.md)
 - 2026-12-25 · Grafica, avvio e animazioni · v143 — passeggiata di Maggie: quando si gira a guardarti fa un "!" con un suono (nuovo sounds/magpie-oops.mp3) prima dei balzi; se la tocchi in quella scena non vola via ma scappa a balzi (magpie.js)

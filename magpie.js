@@ -130,7 +130,7 @@ const Magpie = (() => {
           const ground = b.x > PERCH.x + sc(48) || tb < T.hop2 ? EDGE : TOPTXT;
           draw(b.pose, b.x, b.y, -1, b.air ? ground : null);
           if (t >= T.grab && !back) {   // la cifra nel becco
-            if (!snd2) { snd2 = true; sound('star'); }
+            if (!snd2) { snd2 = true; sound('oops'); }
             const tip = TIP[b.pose] || TIP.stand, k = sm((t - T.grab) / .18);
             const cx = lerp(D.left, cur.x + tip[0] * PX - D.width / 2, k), cy = lerp(D.top, cur.y + tip[1] * PX - sc(8), k);
             carry.style.display = 'inline-block'; dig.style.visibility = 'hidden';
@@ -267,7 +267,7 @@ const Magpie = (() => {
   // ---------- scena 5: lo specchio ----------
   // la gazza è uno dei pochi animali che si riconosce allo specchio: si posa proprio davanti al logo (che è una gazza), si gira
   // di schiena a tre quarti e lo guarda; muove la testa di qua e di là, poi sbatte le ali
-  // guardando il logo, compare un "!" (con il suono "star"), si gira e vola via
+  // guardando il logo, compare un "!" (con il suono "oops"), si gira e vola via
   function logoEl() {
     const l = document.querySelector('header .logo'); if (!l) return null;
     const r = l.getBoundingClientRect(); return r.width && r.top >= 0 && r.top < 80 ? l : null;
@@ -313,7 +313,7 @@ const Magpie = (() => {
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? GY, b.k || 1); else draw(null);
         if (tb >= T.jump + .15 && !bang) {
-          sound('star');   // "!" accanto alla testa
+          sound('oops');   // "!" accanto alla testa
           const c = bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
           const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
           c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(P2.x - sc(22))}px,${snap(Math.max(sc(4), GY - sc(66)))}px)`; wrap.appendChild(c);
@@ -733,7 +733,7 @@ const Magpie = (() => {
     if (leaving.t < 0) { draw(null); return false; }
     let s = tb - leaving.t; const dir = leaving.dir;
     if (leaving.jolt) {   // svegliata di soprassalto: un balzo sul posto con un "!" sopra la testa e poi scappa
-      if (!leaving.bang) { const c = leaving.bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
+      if (!leaving.bang) { sound('oops'); const c = leaving.bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
         const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
         c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(leaving.x + sc(4))}px,${snap(leaving.y - sc(84))}px)`; wrap.appendChild(c); }
       if (s > .7) leaving.bang.remove();
