@@ -130,7 +130,7 @@ const Magpie = (() => {
           const ground = b.x > PERCH.x + sc(48) || tb < T.hop2 ? EDGE : TOPTXT;
           draw(b.pose, b.x, b.y, -1, b.air ? ground : null);
           if (t >= T.grab && !back) {   // la cifra nel becco
-            if (!snd2) { snd2 = true; sound('star'); }
+            if (!snd2) { snd2 = true; sound('oops'); }
             const tip = TIP[b.pose] || TIP.stand, k = sm((t - T.grab) / .18);
             const cx = lerp(D.left, cur.x + tip[0] * PX - D.width / 2, k), cy = lerp(D.top, cur.y + tip[1] * PX - sc(8), k);
             carry.style.display = 'inline-block'; dig.style.visibility = 'hidden';
@@ -267,7 +267,7 @@ const Magpie = (() => {
   // ---------- scena 5: lo specchio ----------
   // la gazza è uno dei pochi animali che si riconosce allo specchio: si posa proprio davanti al logo (che è una gazza), si gira
   // di schiena a tre quarti e lo guarda; muove la testa di qua e di là, poi sbatte le ali
-  // guardando il logo, compare un "!" (con il suono "star"), si gira e vola via
+  // guardando il logo, compare un "!" (con il suono "oops"), si gira e vola via
   function logoEl() {
     const l = document.querySelector('header .logo'); if (!l) return null;
     const r = l.getBoundingClientRect(); return r.width && r.top >= 0 && r.top < 80 ? l : null;
@@ -313,7 +313,7 @@ const Magpie = (() => {
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? GY, b.k || 1); else draw(null);
         if (tb >= T.jump + .15 && !bang) {
-          sound('star');   // "!" accanto alla testa
+          sound('oops');   // "!" accanto alla testa
           const c = bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
           const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
           c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(P2.x - sc(22))}px,${snap(Math.max(sc(4), GY - sc(66)))}px)`; wrap.appendChild(c);
@@ -381,7 +381,7 @@ const Magpie = (() => {
   }
 
   // ---------- scena 6: il bagnetto ----------
-  // si posa in un punto a caso dello schermo e lì nasce una pozzanghera, fatta solo di cerchi concentrici che si allargano
+  // si posa in un punto a caso dello schermo e lì nasce una pozzanghera, fatta solo di cerchi irregolari che si allargano
   // propagandosi; ci sguazza tra gli spruzzi, poi salta fuori, si gira verso di te, si scrolla tutte le piume e vola via
   function bathSpot() { return innerWidth > 280 && innerHeight > 400; }
   function bath() {
@@ -392,15 +392,23 @@ const Magpie = (() => {
     const T = { land: 2.0, inP: 2.0, bath: 2.5, out: 6.0, front: 6.5, shake: 6.8, calm: 8.0, up: 8.8, gone: 10.5 };
     const drops = (x, y, n, sx = 1, up = 1) => { for (let i = 0; i < n; i++) spark(x + rnd(-sc(10), sc(10)), y, rnd(.35, .7), rnd(-90, 90) * sx, -rnd(60, 170) * up, water[Math.floor(rnd(0, water.length))], 520); };
     const rings = [];
-    const ring = x => { const c = document.createElement('canvas'); c.className = 'mpx-z'; wrap.prepend(c); rings.push({ c, x, age: 0 }); };
-    function ringTick(dt) {   // cerchi sull'acqua: ellissi a pixel che si allargano e svaniscono, dentro il pulsante
+    // cerchi sull'acqua come in uno stagno: nascono quasi tondi e, allargandosi, prendono la forma storta della pozzanghera (la stessa per tutti, con piccole differenze),
+    // ondeggiano, rallentano, e il bordo si spezza in archi finché svanisce. Più ampi e chiari verso di te, più schiacciati e scuri dietro
+    const RW = 120, RH = 42, LIFE = 1.9, P = [rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)];
+    const ring = x => { const c = document.createElement('canvas'); c.className = 'mpx-z'; c.width = RW; c.height = RH; c.style.width = RW * PX + 'px'; c.style.height = RH * PX + 'px'; wrap.prepend(c);
+      rings.push({ c, x, age: 0, f: rnd(0, 6.28), e: rnd(.9, 1.1), dx: rnd(-2, 2), step: -1 }); };
+    function ringTick(dt) {
       for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.age += dt;
-        if (q.age > 1.4) { q.c.remove(); rings.splice(i, 1); continue; }
-        const w = Math.round(8 + q.age * 64), h = Math.max(3, Math.round(w / 4)); q.c.width = w; q.c.height = h;   // si allarga propagandosi
-        const g = q.c.getContext('2d'); g.fillStyle = 'rgba(154,215,255,.9)';
-        for (let a = 0; a < 64; a++) { const t = a / 64 * 2 * Math.PI; g.fillRect(Math.round((w - 1) / 2 + (w - 1) / 2 * Math.cos(t)), Math.round((h - 1) / 2 + (h - 1) / 2 * Math.sin(t)), 1, 1); }
-        q.c.style.width = w * PX + 'px'; q.c.style.height = h * PX + 'px'; q.c.style.opacity = Math.ceil((1 - q.age / 1.4) * 4) / 4;
-        q.c.style.transform = `translate(${snap(q.x - w * PX / 2)}px,${snap(GY - PX - h * PX / 2)}px)`; }
+        if (q.age > LIFE) { q.c.remove(); rings.splice(i, 1); continue; }
+        const n = Math.floor(q.age * 15); if (n === q.step) continue; q.step = n;   // a scatti, come il resto della scena
+        const u = q.age / LIFE, R = (4 + 34 * (1 - (1 - u) ** 1.6)) * q.e, wob = .05 + .17 * u, g = q.c.getContext('2d'); g.clearRect(0, 0, RW, RH);
+        for (let k = 0; k < 220; k++) { const t = k / 220 * 6.283, sn = Math.sin(t);
+          const form = .55 * Math.sin(2 * t + P[0]) + .5 * Math.sin(3 * t + P[1] + q.age * .8) + .25 * Math.sin(5 * t + P[2] + q.f * .3 - q.age * 1.4) + .2 * Math.sin(t + q.f);
+          if (Math.sin(2 * t + q.f) + .7 * Math.sin(5 * t + P[3] + q.f) < -1.75 + 2.1 * u) continue;   // il bordo si apre
+          const rr = R * (1 + wob * form), x = RW / 2 + q.dx * u + rr * Math.cos(t), y = RH * .44 + rr * sn * (sn > 0 ? .35 : .23);
+          g.fillStyle = sn > .45 ? '#b9e4ff' : sn > -.35 ? '#86c9f5' : '#4f97cf'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+        q.c.style.opacity = Math.ceil((1 - u) * 5) / 5 * .9;
+        q.c.style.transform = `translate(${snap(q.x - RW * PX / 2)}px,${snap(GY - PX - RH * .44 * PX)}px)`; }
     }
     let done = {}, lastRing = 0; const once = (k, f) => { if (!done[k]) { done[k] = 1; f(); } };
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
@@ -438,7 +446,7 @@ const Magpie = (() => {
       z: 90,
       render(tt, tb, dt) {
         if (tb >= T.land) once('splash', () => { drops(SPOT.x, GY - sc(4), 10); ring(SPOT.x); });
-        if (tb >= T.land && tb < T.out && tt - lastRing > .45) { lastRing = tt; ring(SPOT.x + rnd(-sc(4), sc(4))); }   // la pozzanghera: cerchi concentrici continui
+        if (tb >= T.land && tb < T.out && tt - lastRing > .45) { lastRing = tt; ring(SPOT.x + rnd(-sc(4), sc(4))); }   // la pozzanghera: cerchi continui
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.wet ? GY : GY, b.k || 1); else draw(null);
         // mezza immersa: nasconde la parte della gazza sotto il bordo del pulsante
@@ -733,7 +741,7 @@ const Magpie = (() => {
     if (leaving.t < 0) { draw(null); return false; }
     let s = tb - leaving.t; const dir = leaving.dir;
     if (leaving.jolt) {   // svegliata di soprassalto: un balzo sul posto con un "!" sopra la testa e poi scappa
-      if (!leaving.bang) { const c = leaving.bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
+      if (!leaving.bang) { sound('oops'); const c = leaving.bang = document.createElement('canvas'); c.width = 2; c.height = 7; c.className = 'mpx-z';
         const g = c.getContext('2d'); g.fillStyle = '#ffe08a'; g.fillRect(0, 0, 2, 4); g.fillRect(0, 5, 2, 2);
         c.style.width = 2 * PX + 'px'; c.style.height = 7 * PX + 'px'; c.style.transform = `translate(${snap(leaving.x + sc(4))}px,${snap(leaving.y - sc(84))}px)`; wrap.appendChild(c); }
       if (s > .7) leaving.bang.remove();
