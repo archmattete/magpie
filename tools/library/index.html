@@ -62,14 +62,14 @@ const $=i=>document.getElementById(i),D=LIB,esc=s=>String(s).replace(/[&<>"]/g,c
 const IDLE='A caso: app ferma per una trentina di secondi, o tocco sul logo';
 const S=[
 ['avvio','Avvio','Il logo, il riflesso iridescente che lo attraversa e l\'app che compare.','All\'apertura dell\'app','Treasure'],
-['ladra','La ladra','Maggie plana sulla scheda del valore, ruba una cifra e scappa. La cifra poi torna al suo posto.',IDLE,'Soft quando arriva, Star quando ruba'],
+['ladra','La ladra','Maggie plana sulla scheda del valore, ruba una cifra e scappa. La cifra poi torna al suo posto.',IDLE,'Soft quando la cifra si illumina, Uìp quando la ruba'],
 ['passeggiata','La passeggiata','Entra in punta di zampe sul fondo, si gira a guardarti, fa «!» e scappa a balzi oltre il +.',IDLE,'Uìp insieme al «!»'],
 ['passeggiata-tocco','Passeggiata, se la tocchi','Sorpresa mentre cammina: «!», uìp e fuga a balzi.','Toccando lo schermo durante la passeggiata','Uìp'],
 ['regalo','Il regalo','Arriva con un tesoro nel becco, lo posa sul +, ti guarda inclinando la testa e vola via. Il tesoro finisce nel nido.',IDLE,'Treasure quando lo posa'],
 ['regalo-tocco','Fuga in volo','La fuga comune a quasi tutte le scene: si abbassa e vola via.','Toccando lo schermo durante una scena','Nessuno per la fuga'],
 ['pisolino','Il pisolino','Si posa su Collection, si sistema, si addormenta con le «z» e poi si sveglia.',IDLE+' (più rara)','Nessuno'],
-['pisolino-tocco','Pisolino, se la svegli','Si sveglia di soprassalto con un balzo e un «!», poi scappa.','Toccando lo schermo mentre dorme','Nessuno'],
-['specchio','Lo specchio','Si posa davanti al logo, lo studia di schiena, si riconosce con un «!» e vola via.',IDLE,'Star insieme al «!»'],
+['pisolino-tocco','Pisolino, se la svegli','Si sveglia di soprassalto con un balzo e un «!», poi scappa.','Toccando lo schermo mentre dorme','Uìp insieme al «!»'],
+['specchio','Lo specchio','Si posa davanti al logo, lo studia di schiena, si riconosce con un «!» e vola via.',IDLE,'Uìp insieme al «!»'],
 ['bagnetto','Il bagnetto','Si tuffa in una pozzanghera in basso, schizza e si scrolla.',IDLE,'Nessuno'],
 ['ciao-1','Ciao Maggie, canto 1','Due voci: una nota tenuta sotto e un trillo sopra.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 1'],
 ['ciao-2','Ciao Maggie, canto 2','Due archi e una salita che si apre in un trillo.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 2'],
@@ -92,7 +92,7 @@ const tog=()=>v.paused?(stop(),v.play().catch(()=>{})):v.pause(),num=t=>t.toFixe
 v.onclick=$('pp').onclick=tog;v.onplay=v.onpause=()=>{$('pp').classList.toggle('on',!v.paused);(function f(){tick();if(!v.paused)requestAnimationFrame(f)})()};v.onseeked=v.onloadedmetadata=tick;$('pos').oninput=e=>{if(v.duration)v.currentTime=e.target.value*v.duration};
 $('fb').onclick=()=>{v.pause();v.currentTime=Math.max(0,v.currentTime-1/30)};$('ff').onclick=()=>{v.pause();v.currentTime+=1/30};
 $('lp').onclick=()=>{v.loop=!v.loop;$('lp').setAttribute('aria-pressed',v.loop)};
-const A=[['treasure','Treasure','Avvio, aggiunta alla collezione, regalo posato, fine della scala'],['star','Star','Aggiunta alla wishlist, furto della cifra, specchio, piuma presa'],['soft','Soft','Aggiunta alle liste «want to», arrivo della ladra'],['ding','Ding','Tasto + nel visore delle carte'],['tin','Tin','Tasto − nel visore delle carte'],['pet','Coccole','Quando tocchi Maggie nel nido'],['oops','Uìp','Il «!» della passeggiata'],['hello1','Canto 1','Ciao Maggie: due voci'],['hello2','Canto 2','Ciao Maggie: archi e trillo'],['hello3','Canto 3','Ciao Maggie: raffica e telefonino']];
+const A=[['treasure','Treasure','Avvio, aggiunta alla collezione, regalo posato, fine della scala'],['star','Star','Aggiunta alla wishlist, piuma presa'],['soft','Soft','Aggiunta alle liste «want to», cifra che si illumina nella Ladra'],['ding','Ding','Tasto + nel visore delle carte'],['tin','Tin','Tasto − nel visore delle carte'],['pet','Coccole','Quando tocchi Maggie nel nido'],['oops','Uìp','Il «!» di passeggiata, pisolino e specchio, furto della cifra'],['hello1','Canto 1','Ciao Maggie: due voci'],['hello2','Canto 2','Ciao Maggie: archi e trillo'],['hello3','Canto 3','Ciao Maggie: raffica e telefonino']];
 let au=null,ab=null;const stop=()=>{au?.pause();ab?.classList.remove('on');au=ab=null};
 const play=(b,f)=>{const same=b===ab;stop();if(same)return;v.pause();au=new Audio(f);ab=b;b.classList.add('on');au.onended=stop;au.play().catch(stop)};
 $('snd').innerHTML=A.map(a=>`<button data-f="magpie-${a[0]}.mp3"><i></i><span>${a[1]}<small>${a[2]}</small></span><span>${D.sec[a[0]].toFixed(1).replace('.',',')} s</span></button>`).join('');

@@ -394,21 +394,28 @@ const Magpie = (() => {
     const rings = [];
     // cerchi sull'acqua come in uno stagno: nascono quasi tondi e, allargandosi, prendono la forma storta della pozzanghera (la stessa per tutti, con piccole differenze),
     // ondeggiano, rallentano, e il bordo si spezza in archi finché svanisce. Più ampi e chiari verso di te, più schiacciati e scuri dietro
-    const RW = 120, RH = 42, LIFE = 1.9, P = [rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)];
-    const ring = x => { const c = document.createElement('canvas'); c.className = 'mpx-z'; c.width = RW; c.height = RH; c.style.width = RW * PX + 'px'; c.style.height = RH * PX + 'px'; wrap.prepend(c);
-      rings.push({ c, x, age: 0, f: rnd(0, 6.28), e: rnd(.9, 1.1), dx: rnd(-2, 2), step: -1 }); };
+    // la linea alterna a caso tratti pieni, tratti a pixel e interruzioni; col tempo i pieni diminuiscono e i vuoti crescono
+    const RW = 140, RH = 56, CY = 24, LIFE = 1.9, P = [rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)], SLOTS = 96;
+    const WATER = +(localStorage.getItem('magpie:water') || 1), wind = Math.random() < .5 ? -1 : 1;   // PROVA: 1 forma di prima, 2 «vento», 3 «gocce»
+    const strokes = () => { const L = []; while (L.length < SLOTS) { const v = rnd(), kind = v < .42 ? 0 : v < .8 ? 1 : 2, n = Math.round(kind === 2 ? rnd(2, 5) : rnd(5, 15)), o = rnd(.45, 1); for (let i = 0; i < n; i++) L.push([kind, o]); } return L; };   // 0 pieno, 1 a pixel, 2 vuoto; o: quando svanisce
+    const ring = (x, y = 0, k = 1) => { const c = document.createElement('canvas'); c.className = 'mpx-z'; c.width = RW; c.height = RH; c.style.width = RW * PX + 'px'; c.style.height = RH * PX + 'px'; wrap.prepend(c);
+      rings.push({ c, x, y, k, age: 0, f: rnd(0, 6.28), e: rnd(.9, 1.1), dx: rnd(-2, 2), step: -1, L: strokes() }); };
+    const shape = [
+      (t, q) => .55 * Math.sin(2 * t + P[0]) + .5 * Math.sin(3 * t + P[1] + q.age * .8) + .25 * Math.sin(5 * t + P[2] + q.f * .3 - q.age * 1.4) + .2 * Math.sin(t + q.f),
+      (t, q) => 1.1 * Math.cos(t) * wind + .45 * Math.sin(2 * t + P[0]) + .3 * Math.sin(3 * t + P[1] + q.age),                                  // vento: si allungano a goccia da un lato
+      (t, q) => .45 * Math.sin(2 * t + P[0] + q.f) + .5 * Math.sin(3 * t + P[1] + q.age * 1.6) + .4 * Math.sin(5 * t + P[2] - q.age * 2) + .3 * Math.sin(8 * t + q.f + q.age * 2.5),           // gocce: bordo mosso, tante increspature
+    ][WATER - 1];
     function ringTick(dt) {
-      for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.age += dt;
-        if (q.age > LIFE) { q.c.remove(); rings.splice(i, 1); continue; }
+      for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i], life = LIFE * (q.k < 1 ? .6 : 1); q.age += dt;
+        if (q.age > life) { q.c.remove(); rings.splice(i, 1); continue; }
         const n = Math.floor(q.age * 15); if (n === q.step) continue; q.step = n;   // a scatti, come il resto della scena
-        const u = q.age / LIFE, R = (4 + 34 * (1 - (1 - u) ** 1.6)) * q.e, wob = .05 + .17 * u, g = q.c.getContext('2d'); g.clearRect(0, 0, RW, RH);
-        for (let k = 0; k < 220; k++) { const t = k / 220 * 6.283, sn = Math.sin(t);
-          const form = .55 * Math.sin(2 * t + P[0]) + .5 * Math.sin(3 * t + P[1] + q.age * .8) + .25 * Math.sin(5 * t + P[2] + q.f * .3 - q.age * 1.4) + .2 * Math.sin(t + q.f);
-          if (Math.sin(2 * t + q.f) + .7 * Math.sin(5 * t + P[3] + q.f) < -1.75 + 2.1 * u) continue;   // il bordo si apre
-          const rr = R * (1 + wob * form), x = RW / 2 + q.dx * u + rr * Math.cos(t), y = RH * .44 + rr * sn * (sn > 0 ? .35 : .23);
+        const u = q.age / life, R = (4 + 34 * (1 - (1 - u) ** 1.6)) * q.e * q.k, wob = [.05 + .17 * u, .04 + .26 * u, .05 + .1 * u][WATER - 1], drift = WATER === 2 ? wind * 9 * u : 0, g = q.c.getContext('2d'); g.clearRect(0, 0, RW, RH);
+        for (let k = 0; k < SLOTS * 4; k++) { const t = k / (SLOTS * 4) * 6.283, sn = Math.sin(t), [kind, o] = q.L[k >> 2];
+          if (kind === 2 && u > .12 || u > o || kind === 1 && u > .12 && (k >> 2) % 2) continue;
+          const rr = R * (1 + wob * shape(t, q)), x = RW / 2 + q.dx * u + drift + rr * Math.cos(t), y = CY + rr * sn * (sn > 0 ? .35 : .23) + (WATER === 2 ? .07 * wind * rr * Math.cos(t) : 0);
           g.fillStyle = sn > .45 ? '#b9e4ff' : sn > -.35 ? '#86c9f5' : '#4f97cf'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
         q.c.style.opacity = Math.ceil((1 - u) * 5) / 5 * .9;
-        q.c.style.transform = `translate(${snap(q.x - RW * PX / 2)}px,${snap(GY - PX - RH * .44 * PX)}px)`; }
+        q.c.style.transform = `translate(${snap(q.x - RW * PX / 2)}px,${snap(GY - PX - CY * PX + q.y)}px)`; }
     }
     let done = {}, lastRing = 0; const once = (k, f) => { if (!done[k]) { done[k] = 1; f(); } };
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
@@ -426,7 +433,7 @@ const Magpie = (() => {
       if (tb < T.out) {   // sguazza: si immerge, sbatte le ali, si gira; spruzzi e cerchi a ogni tuffo
         const s = tb - T.bath, n = Math.floor(s * 7.5);
         const seq = ['crouch', 'peck', 'crouch', 'up', 'mid', 'down', 'crouch', 'tail'], pose = s < 0 ? 'crouch' : seq[n % seq.length];
-        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => drops(SPOT.x, GY - sc(4), 5));
+        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => { drops(SPOT.x, GY - sc(4), 5); if (WATER === 3) for (const m of [-1, 1]) ring(SPOT.x + m * sc(rnd(26, 72)), sc(rnd(-8, 14)), rnd(.28, .5)); });   // le gocce ricadono e fanno i loro cerchietti
         return { pose, x: SPOT.x, y: WY + (pose === 'crouch' ? PX : 0), dir: Math.floor(s / 1.2) % 2 ? -1 : 1, wet: true };
       }
       if (tb < T.front) return { pose: tb - T.out < .6 && Math.floor(tb * 15) % 3 === 0 ? 'tail' : 'stand', ...B, dir: side };
