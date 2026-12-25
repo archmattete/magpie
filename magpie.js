@@ -13,7 +13,7 @@
 // e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
   const IDLE_MS = 30000, FW = 37, FH = 41;
-  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR', 'fproLu', 'fproLd', 'fproRu', 'fproRd', 'fup', 'fdown'];
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR', 'fproLu', 'fproLd', 'fproRu', 'fproRd', 'fup', 'fdown', 'fsing', 'ffA', 'ffB', 'ffAs', 'ffBs', 'ftiltLs', 'ftiltRs', 'fproLs', 'fproRs', 'fproLus', 'fproRus'];
   const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
   const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
   let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
@@ -311,6 +311,61 @@ const Magpie = (() => {
       },
       cleanup() { bang?.remove(); },
     };
+  }
+
+  // ---------- "Ciao Maggie!": la chiami col microfono e arriva ----------
+  // entra in volo, grande il doppio, si posa sulla riga Collection/Wishlist, davanti alla scheda del valore (se non si vede: in basso al centro), con un battito d'ali
+  // comincia a cantare: dondola la testa e ogni tanto la gira di lato, col becco aperto esattamente sulle note, che le volano attorno; poi chiude gli occhi contenta,
+  // sbatte le ali e vola via. Tutto segue l'audio: per ogni canto, note e pose arrivano da tools/magpie-pixel/hello-song.py ([inizio, fine, posa]; fly: quando decolla)
+  const SONGS = { hello1: { fly: 3.54, n: [[0,0.07,"w"],[0.11,0.28,"w"],[0.34,0.64,"u"],[0.7,0.83,"L"],[0.88,1.01,"R"],[1.06,1.19,"L"],[1.24,1.37,"R"],[1.42,1.62,"r"],[1.67,2.06,"v"],[2.12,2.22,"L"],[2.26,2.36,"R"],[2.4,2.68,"l"],[2.74,3.16,"c"],[3.22,3.33,"w"],[3.37,3.5,"w"]] }, hello2: { fly: 3.7, n: [[0,0.19,"w"],[0.22,0.41,"w"],[0.46,0.68,"v"],[0.7,0.84,"L"],[0.89,1.02,"R"],[1.07,1.21,"L"],[1.25,1.39,"R"],[1.49,1.69,"f"],[1.74,1.93,"l"],[1.97,2.16,"r"],[2.2,2.38,"u"],[2.4,2.51,"R"],[2.55,2.67,"L"],[2.71,2.82,"R"],[2.9,3.32,"c"],[3.38,3.49,"w"],[3.53,3.66,"w"]] }, hello3: { fly: 3.7, n: [[0.0,0.04,"w"],[0.06,0.1,"w"],[0.12,0.16,"w"],[0.19,0.22,"w"],[0.25,0.29,"w"],[0.31,0.35,"f"],[0.38,0.41,"f"],[0.44,0.47,"f"],[0.5,0.54,"f"],[0.6,0.74,"L"],[0.8,0.94,"R"],[1.0,1.14,"L"],[1.2,1.34,"R"],[1.42,1.78,"l"],[1.82,2.12,"v"],[2.17,2.21,"f"],[2.23,2.27,"f"],[2.29,2.33,"f"],[2.36,2.39,"f"],[2.42,2.46,"f"],[2.5,2.64,"L"],[2.7,2.84,"R"],[2.9,3.32,"c"],[3.38,3.49,"w"],[3.53,3.66,"w"]] } };
+  const HEAD = { f: ['front', 'fsing'], L: ['ftiltL', 'ftiltLs'], R: ['ftiltR', 'ftiltRs'], l: ['fproL', 'fproLs'], r: ['fproR', 'fproRs'], u: ['fproLu', 'fproLus'], v: ['fproRu', 'fproRus'] };   // becco chiuso, aperto
+  let song = null;
+  function hello() {
+    const keys = Object.keys(SONGS).filter(k => k !== song), name = song = keys[Math.floor(rnd(0, keys.length))], { n: NOTES, fly: FLY } = SONGS[name];   // a caso, mai lo stesso due volte di fila
+    try { if (typeof SOUNDS !== 'undefined' && !SOUNDS[name]) { SOUNDS[name] = new Audio(`sounds/magpie-${name}.mp3`); SOUNDS[name].preload = 'auto'; } } catch { }   // pronto prima che si posi
+    const row = document.getElementById('wishseg'), rr = row?.getBoundingClientRect(), perch = rr && rr.width > 0 && rr.top > 34 * PX && rr.bottom < innerHeight;   // serve spazio per lei sotto la barra in alto
+    const X = snap(perch ? rr.left + rr.width / 2 : innerWidth / 2), GY = snap(perch ? rr.top + PX : innerHeight - 9 * PX), FROM = { x: innerWidth + sc(50), y: perch ? GY + sc(60) : GY - sc(190) };
+    const T0 = .9, BYE = NOTES.find(q => q[2] === 'c')[1] + .02, GLYPH = ['..##.', '..#.#', '..#..', '###..', '###..'], out = [];
+    let clock = -1, started = 0, last = -1, made = 0, look = 'f';
+    const off = () => perch && row.isConnected ? row.getBoundingClientRect().top - rr.top : 0;   // se scorri la pagina, resta sulla riga
+    function songTime(tt, dt) {   // l'orologio è l'audio stesso; se è spento o non parte, si va avanti da soli
+      if (clock < 0) { sound(name); clock = 0; started = tt; return 0; }
+      const a = typeof SOUNDS !== 'undefined' && localStorage.getItem('sound:add') !== '0' ? SOUNDS[name] : null, on = a && !a.paused && !a.ended;
+      if (on && a.currentTime === 0 && tt - started < .5) return clock;                       // sta per partire: lo aspetta
+      clock += dt; if (on && a.currentTime > 0) { const e = a.currentTime - clock; clock += Math.abs(e) > .06 ? e : e * .3; }   // piccoli scarti: si riallinea senza scatti
+      return clock;
+    }
+    function noteAt(p) {
+      const c = document.createElement('canvas'); c.width = 5; c.height = 5; c.className = 'mpx-z'; const g = c.getContext('2d'); g.fillStyle = ['#ffe08a', '#9ad7ff', '#ff9adf', '#ffffff'][made % 4];
+      GLYPH.forEach((r, y) => [...r].forEach((q, x) => q === '#' && g.fillRect(x, y, 1, 1))); c.style.width = c.style.height = 5 * PX * .75 + 'px'; wrap.appendChild(c);
+      const side = 'lu'.includes(p) ? -1 : 'rv'.includes(p) ? 1 : made % 2 ? -1 : 1; made++;   // escono dal lato verso cui canta
+      out.push({ c, x: X + side * sc(17), y: GY + off() - sc(44), vx: side * rnd(25, 70), vy: -rnd(70, 120), age: 0 });
+    }
+    function bird(tb, s) {
+      if (tb < T0) { const u = tb / T0, n = Math.round(tb * 15); return { pose: FLAP[n % 4], x: lerp(FROM.x, X, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.7), dir: -1 }; }
+      if (s >= FLY) { const u = s - FLY, n = Math.round(tb * 15); if (u > 1) return null; return { pose: FLAP[n % 4], x: lerp(X, innerWidth + sc(60), u ** 1.3), y: GY - sc(150) * u ** 1.2, dir: 1, gy: GY }; }
+      const q = NOTES.find(([a, b]) => s >= a && s < b), i = NOTES.findLastIndex(([a]) => s >= a), open = !!q; if (i >= 0) look = NOTES[i][2];
+      const w = look === 'w' ? s - (s < 1 ? 0 : BYE) : -1, wing = w < 0 ? null : w < .07 ? 'ffA' : w < .2 ? 'ffB' : w < .32 ? 'ffA' : null;   // un battito solo
+      if (wing) return { pose: wing + (open ? 's' : ''), x: X, y: GY - (wing === 'ffB' ? sc(6) : sc(3)), dir: 0, gy: GY };
+      if (look === 'c') { const u = s - NOTES[i][0]; return { pose: u < .16 ? 'fpurrL' : u < .3 ? 'fpurr' : 'fpurrR', x: X, y: GY, dir: 0 }; }
+      return { pose: (HEAD[look] || HEAD.f)[open ? 1 : 0], x: X, y: GY, dir: 0 };
+    }
+    return {
+      z: 90, stay: true,
+      render(tt, tb, dt) {
+        const s = tt >= T0 ? songTime(tt, dt) : -1, b = bird(tb, s), o = off(); if (b) draw(b.pose, b.x, b.y + o, b.dir, (b.gy ?? GY) + o); else draw(null);
+        const i = s < 0 ? -1 : NOTES.findLastIndex(([a]) => s >= a);
+        if (i > last && s < FLY) { const [a, , p] = NOTES[i]; if (p !== 'c' && !(last >= 0 && a - NOTES[last][0] < .08 && i % 2)) noteAt(p); last = i; }
+        this.after(tt, dt); return s < FLY + 1;
+      },
+      after(tt, dt) { for (let i = out.length - 1; i >= 0; i--) { const q = out[i]; q.age += dt; q.x += (q.vx + Math.sin(q.age * 7) * 30) * dt; q.y += q.vy * dt; if (q.age > 1.3) { q.c.remove(); out.splice(i, 1); continue; }
+        q.c.style.opacity = q.age > .95 && Math.floor(q.age * 15) % 2 ? 0 : 1; q.c.style.transform = `translate(${snap(q.x - sc(6))}px,${snap(q.y)}px)`; } return out.length > 0; },
+      cleanup() { out.forEach(q => q.c.remove()); },
+    };
+  }
+  function call() {   // dal microfono (explore.js); se non può farsi vedere (animazioni ridotte, finestra aperta) risponde solo a voce
+    if (on) stop();
+    if (!play('hello')) sound('hello1');
   }
 
   // ---------- scena 6: il bagnetto ----------
@@ -695,12 +750,12 @@ const Magpie = (() => {
   }
   function play(name) {
     if (on || !canShow()) return false;
-    const can = { steal: !!valueEl(), stroll: true, gift: true, nap: !!napSpot() && (name === 'nap' || Math.random() < .5), mirror: !!logoEl(), bath: !!bathSpot() };   // il pisolino è più raro
+    const can = { steal: !!valueEl(), stroll: true, gift: true, nap: !!napSpot() && (name === 'nap' || Math.random() < .5), mirror: !!logoEl(), bath: !!bathSpot(), hello: name === 'hello' };   // il pisolino è più raro
     if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
       const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
-    PX = innerWidth > 900 ? 4 : 3;                     // un po' più grande sugli schermi larghi
+    PX = (innerWidth > 900 ? 4 : 3) * (name === 'hello' ? 2 : 1);                     // un po' più grande sugli schermi larghi
     lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
-    const make = { steal, stroll, gift, nap, mirror, bath }[name];
+    const make = { steal, stroll, gift, nap, mirror, bath, hello }[name];
     mount(90); scene = make(); wrap.style.zIndex = scene.z;
     t0 = performance.now(); raf = requestAnimationFrame(tick);
     return true;
@@ -721,6 +776,7 @@ const Magpie = (() => {
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
     if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
+    if (on && scene.stay && !/pointerdown|keydown/.test(e.type)) return;   // chiamata da te: resta finché non tocchi
     if (on) flee();
     if (!on) arm();
   }
@@ -869,6 +925,6 @@ const Magpie = (() => {
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm(); featherTimer();
   }
-  return { init, play, flee, feather, menuPage, openNest, share, absorb, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
+  return { init, play, call, flee, feather, menuPage, openNest, share, absorb, setEnabled(v) { localStorage.setItem('magpie:idle', v ? '1' : '0'); if (!v && on) flee(); arm(); } };
 })();
 Magpie.init();
