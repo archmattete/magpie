@@ -1,4 +1,4 @@
-const CACHE = 'magpie-v144';
+const CACHE = 'magpie-v145';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-ink.svg', 'icon-192.png', 'icon-512.png', 'magpie-wordmark.svg', 'magpie-sprites.png', 'magpie-feathers.png', 'magpie.js', 'powered-by-bgg.svg', 'cardimages.js', 'charts.js', 'sync.js', 'cardtrader.js', 'sets.js', 'decks.js', 'scan.js', 'backup.js', 'wish.js', 'where.js', 'notify.js', 'barcode.js', 'photoid.js', 'lookup.js', 'cardattrs.js', 'explore.js', 'sounds/magpie-treasure.mp3', 'sounds/magpie-star.mp3', 'sounds/magpie-soft.mp3', 'sounds/magpie-pet.mp3', 'sounds/magpie-ding.mp3', 'sounds/magpie-tin.mp3', 'vendor/mana/mana.css', 'vendor/mana/mana.woff2', 'vendor/keyrune/keyrune-map.js', 'vendor/keyrune/keyrune.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));

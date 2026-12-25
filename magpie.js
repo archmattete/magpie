@@ -381,7 +381,7 @@ const Magpie = (() => {
   }
 
   // ---------- scena 6: il bagnetto ----------
-  // si posa in un punto a caso dello schermo e lì nasce una pozzanghera, fatta solo di cerchi concentrici che si allargano
+  // si posa in un punto a caso dello schermo e lì nasce una pozzanghera, fatta solo di cerchi irregolari che si allargano
   // propagandosi; ci sguazza tra gli spruzzi, poi salta fuori, si gira verso di te, si scrolla tutte le piume e vola via
   function bathSpot() { return innerWidth > 280 && innerHeight > 400; }
   function bath() {
@@ -392,15 +392,26 @@ const Magpie = (() => {
     const T = { land: 2.0, inP: 2.0, bath: 2.5, out: 6.0, front: 6.5, shake: 6.8, calm: 8.0, up: 8.8, gone: 10.5 };
     const drops = (x, y, n, sx = 1, up = 1) => { for (let i = 0; i < n; i++) spark(x + rnd(-sc(10), sc(10)), y, rnd(.35, .7), rnd(-90, 90) * sx, -rnd(60, 170) * up, water[Math.floor(rnd(0, water.length))], 520); };
     const rings = [];
-    const ring = x => { const c = document.createElement('canvas'); c.className = 'mpx-z'; wrap.prepend(c); rings.push({ c, x, age: 0 }); };
-    function ringTick(dt) {   // cerchi sull'acqua: ellissi a pixel che si allargano e svaniscono, dentro il pulsante
-      for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.age += dt;
-        if (q.age > 1.4) { q.c.remove(); rings.splice(i, 1); continue; }
-        const w = Math.round(8 + q.age * 64), h = Math.max(3, Math.round(w / 4)); q.c.width = w; q.c.height = h;   // si allarga propagandosi
-        const g = q.c.getContext('2d'); g.fillStyle = 'rgba(154,215,255,.9)';
-        for (let a = 0; a < 64; a++) { const t = a / 64 * 2 * Math.PI; g.fillRect(Math.round((w - 1) / 2 + (w - 1) / 2 * Math.cos(t)), Math.round((h - 1) / 2 + (h - 1) / 2 * Math.sin(t)), 1, 1); }
-        q.c.style.width = w * PX + 'px'; q.c.style.height = h * PX + 'px'; q.c.style.opacity = Math.ceil((1 - q.age / 1.4) * 4) / 4;
-        q.c.style.transform = `translate(${snap(q.x - w * PX / 2)}px,${snap(GY - PX - h * PX / 2)}px)`; }
+    // cerchi sull'acqua come in uno stagno: nascono quasi tondi e, allargandosi, prendono la forma storta della pozzanghera (la stessa per tutti, con piccole differenze),
+    // ondeggiano, rallentano, e il bordo si spezza in archi finché svanisce. Più ampi e chiari verso di te, più schiacciati e scuri dietro
+    // la linea alterna a caso tratti pieni, tratti a pixel e interruzioni; col tempo i pieni diminuiscono e i vuoti crescono
+    const RW = 140, RH = 56, CY = 24, LIFE = 1.9, P = [rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)], SLOTS = 96;
+    const strokes = () => { const L = []; while (L.length < SLOTS) { const v = rnd(), kind = v < .42 ? 0 : v < .8 ? 1 : 2, n = Math.round(kind === 2 ? rnd(2, 5) : rnd(5, 15)), o = rnd(.45, 1); for (let i = 0; i < n; i++) L.push([kind, o]); } return L; };   // 0 pieno, 1 a pixel, 2 vuoto; o: quando svanisce
+    const ring = (x, y = 0, k = 1) => { const c = document.createElement('canvas'); c.className = 'mpx-z'; c.width = RW; c.height = RH; c.style.width = RW * PX + 'px'; c.style.height = RH * PX + 'px'; wrap.prepend(c);
+      rings.push({ c, x, y, k, age: 0, f: rnd(0, 6.28), e: rnd(.9, 1.1), dx: rnd(-2, 2), step: -1, L: strokes() }); };
+    const shape = (t, q) => q.k < 1 ? .4 * Math.sin(2 * t + q.f) + .4 * Math.sin(3 * t + P[1] - q.age * 2)   // quelli delle gocce, piccoli e tondeggianti
+        : .5 * Math.sin(2 * t + P[0]) + .5 * Math.sin(3 * t + P[1] + q.age) + .28 * Math.sin(5 * t + P[2] - q.age * 1.7) + .14 * Math.sin(8 * t + q.f + q.age * 2) + .15 * Math.sin(t + q.f);   // i grandi, calmi, appena increspati
+    function ringTick(dt) {
+      for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i], life = LIFE * (q.k < 1 ? .6 : 1); q.age += dt;
+        if (q.age > life) { q.c.remove(); rings.splice(i, 1); continue; }
+        const n = Math.floor(q.age * 15); if (n === q.step) continue; q.step = n;   // a scatti, come il resto della scena
+        const u = q.age / life, R = (4 + 34 * (1 - (1 - u) ** 1.6)) * q.e * q.k, wob = .05 + .15 * u, g = q.c.getContext('2d'); g.clearRect(0, 0, RW, RH);
+        for (let k = 0; k < SLOTS * 4; k++) { const t = k / (SLOTS * 4) * 6.283, sn = Math.sin(t), [kind, o] = q.L[k >> 2];
+          if (kind === 2 && u > .12 || u > o || kind === 1 && u > .12 && (k >> 2) % 2) continue;
+          const rr = R * (1 + wob * shape(t, q)), x = RW / 2 + q.dx * u + rr * Math.cos(t), y = CY + rr * sn * (sn > 0 ? .35 : .23);
+          g.fillStyle = sn > .45 ? '#b9e4ff' : sn > -.35 ? '#86c9f5' : '#4f97cf'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+        q.c.style.opacity = Math.ceil((1 - u) * 5) / 5 * .9;
+        q.c.style.transform = `translate(${snap(q.x - RW * PX / 2)}px,${snap(GY - PX - CY * PX + q.y)}px)`; }
     }
     let done = {}, lastRing = 0; const once = (k, f) => { if (!done[k]) { done[k] = 1; f(); } };
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .13) return null;
@@ -418,7 +429,7 @@ const Magpie = (() => {
       if (tb < T.out) {   // sguazza: si immerge, sbatte le ali, si gira; spruzzi e cerchi a ogni tuffo
         const s = tb - T.bath, n = Math.floor(s * 7.5);
         const seq = ['crouch', 'peck', 'crouch', 'up', 'mid', 'down', 'crouch', 'tail'], pose = s < 0 ? 'crouch' : seq[n % seq.length];
-        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => drops(SPOT.x, GY - sc(4), 5));
+        if (s > 0 && ['peck', 'down'].includes(pose)) once('d' + n, () => { drops(SPOT.x, GY - sc(4), 5); const m = rnd() < .5 ? -1 : 1; ring(SPOT.x + m * sc(rnd(34, 84)), sc(rnd(-8, 16)), rnd(.2, .36)); });   // una goccia ricade lì vicino e fa il suo cerchietto
         return { pose, x: SPOT.x, y: WY + (pose === 'crouch' ? PX : 0), dir: Math.floor(s / 1.2) % 2 ? -1 : 1, wet: true };
       }
       if (tb < T.front) return { pose: tb - T.out < .6 && Math.floor(tb * 15) % 3 === 0 ? 'tail' : 'stand', ...B, dir: side };
@@ -438,7 +449,7 @@ const Magpie = (() => {
       z: 90,
       render(tt, tb, dt) {
         if (tb >= T.land) once('splash', () => { drops(SPOT.x, GY - sc(4), 10); ring(SPOT.x); });
-        if (tb >= T.land && tb < T.out && tt - lastRing > .45) { lastRing = tt; ring(SPOT.x + rnd(-sc(4), sc(4))); }   // la pozzanghera: cerchi concentrici continui
+        if (tb >= T.land && tb < T.out && tt - lastRing > .45) { lastRing = tt; ring(SPOT.x + rnd(-sc(4), sc(4))); }   // la pozzanghera: cerchi continui
         const b = bird(tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.wet ? GY : GY, b.k || 1); else draw(null);
         // mezza immersa: nasconde la parte della gazza sotto il bordo del pulsante

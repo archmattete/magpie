@@ -15,10 +15,11 @@ async function record(id) {
   const L = LIST[id], port = await serve(), D = path.join(OUT, '.fr-' + id); fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 412, height: 760 }, deviceScaleFactor: 2, serviceWorkers: 'block' })).newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message)); await p.route(u => u.hostname !== 'localhost', r => r.abort());
-  await p.addInitScript(() => { localStorage.setItem('magpie:idle', '0');
+  await p.addInitScript(ls => { localStorage.setItem('magpie:idle', '0');
+    for (const k in ls) localStorage.setItem(k, ls[k]);   // LS='{"chiave":"valore"}': per registrare le prove
     const G = ['glass', 'green', 'cobalt', 'shard', 'marble', 'cap', 'coin', 'button', 'key', 'foil', 'pearl', 'ring'];
     localStorage.setItem('magpie:nest', JSON.stringify({ c: Object.fromEntries(G.map((k, i) => [k, 1 + i % 3])), n: 23, last: { k: 'key', at: Date.now() - 9e7 }, seen: Date.now() }));
-    localStorage.setItem('magpie:feathers', JSON.stringify({ c: { 0: 3, 1: 1, 4: 2, 6: 1, 9: 1, 12: 2, 15: 1, 16: 1 }, last: { r: 0, at: 1 }, seen: 2 })); });
+    localStorage.setItem('magpie:feathers', JSON.stringify({ c: { 0: 3, 1: 1, 4: 2, 6: 1, 9: 1, 12: 2, 15: 1, 16: 1 }, last: { r: 0, at: 1 }, seen: 2 })); }, JSON.parse(process.env.LS || '{}'));
   await p.goto(`http://localhost:${port}/`); await p.waitForTimeout(3200);
   await p.evaluate(() => {   // orologio finto: un fotogramma alla volta; i suoni si annotano e si montano dopo
     document.querySelectorAll('.toast,#toast').forEach(t => t.remove());
