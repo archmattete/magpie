@@ -316,7 +316,7 @@ const Magpie = (() => {
   // ---------- "Ciao Maggie!": la chiami col microfono e arriva ----------
   // entra in volo, grande il doppio, si posa sulla riga Collection/Wishlist, davanti alla scheda del valore (se non si vede: in basso al centro), ti guarda e risponde cinguettando: a ogni nota apre il becco, sbatte le ali e le escono note
   // a pixel; poi chiude gli occhi contenta e vola via. Tre cinguettii a caso (tools/magpie-pixel/hello-song.py); qui i momenti di ogni nota, in secondi
-  const SONGS = { hello1: [[0,0.09],[0.11,0.18],[0.22,0.31],[0.33,0.43],[0.48,0.78],[0.84,0.91],[0.94,1.01],[1.04,1.31],[1.36,1.4600000000000002],[1.48,1.7600000000000002]], hello2: [[0.0,0.05],[0.06,0.11],[0.12,0.18],[0.19,0.24],[0.25,0.3],[0.31,0.36],[0.37,0.42],[0.43,0.49],[0.5,0.55],[0.56,0.61],[0.72,1.06],[1.12,1.18],[1.21,1.29],[1.31,1.41],[1.46,1.56],[1.58,1.8599999999999999]], hello3: [[0,0.14],[0.15,0.37],[0.47,0.6],[0.62,1.04],[1.12,1.2200000000000002],[1.2400000000000002,1.52]] };
+  const SONGS = { hello1: [[0,0.07],[0.11,0.28],[0.36,0.66],[0.8,0.93],[0.98,1.1],[1.15,1.28],[1.32,1.45],[1.5,1.72],[1.8,2.14],[2.24,2.34],[2.36,2.64]], hello2: [[0,0.19],[0.24,0.43],[0.56,0.78],[0.79,0.9],[0.94,1.05],[1.09,1.2],[1.24,1.35],[1.39,1.5],[1.64,1.84],[1.94,2.04],[2.06,2.34]], hello3: [[0.0,0.04],[0.06,0.1],[0.12,0.17],[0.19,0.23],[0.25,0.29],[0.31,0.35],[0.38,0.41],[0.44,0.48],[0.5,0.54],[0.56,0.6],[0.76,0.88],[0.96,1.08],[1.16,1.28],[1.36,1.48],[1.66,2.0],[2.1,2.38],[2.5,2.6],[2.62,2.9]] };
   let song = null;
   function hello() {
     const keys = Object.keys(SONGS); song = song && keys.includes(song.next) ? song.next : keys[Math.floor(rnd(0, keys.length))];
