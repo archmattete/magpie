@@ -502,7 +502,7 @@ const Magpie = (() => {
     const FROM = { x: Math.max(-sc(50), H0.x - sc(520)), y: Math.max(sc(60), GY - sc(430)) };   // entra dal bordo sinistro, in alto
     const TIP = { stand: [-12.33, -13.33], peck: [-13.67, .67], crouch: [-12.33, -12.33], blink: [-12.33, -13.33], tail: [-12.33, -13.33], hop: [-12.33, -13.33] };
     const T = { inA: .5, land: 2.6, hop: 3.45, drop: 4.2, nudge: 5.35, back: 6.0, turn: 6.6, look: 7.0, away: 9.6, gone: 11.6, end: 12.6 };
-    let dropped = false, gx = 0, dx0 = 0, dy0 = 0, nudged = false, s1 = false, s2 = false, goneAt = T.gone, puffed = false;
+    let dropped = false, gx = 0, dx0 = 0, dy0 = 0, nudged = false, s1 = false, s2 = false, goneAt = T.gone, puffed = false, purr = 0, lag = 0, calm = null, petAt = -1e9;
     const hop = (tb, t1, a, b, hgt, dur, dir) => { const c = .07; if (tb < t1 || tb >= t1 + c + dur + .14) return null;
       if (tb < t1 + c) return { pose: 'crouch', x: a.x, y: a.y, dir };
       if (tb < t1 + c + dur) { const u = (tb - t1 - c) / dur; return { pose: 'hop', x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) - hgt * 4 * u * (1 - u), dir, air: 1 }; }
@@ -541,7 +541,7 @@ const Magpie = (() => {
       }
       if (!dropped) {
         if (!b) { G.c.style.display = 'none'; return true; }
-        const tip = TIP[b.pose] || TIP.stand, bx = cur.x + (cur.dir > 0 ? -1 : 1) * tip[0] * PX, by = cur.y + tip[1] * PX;
+        const tip = cur.dir === 0 ? [0, -12] : TIP[b.pose] || TIP.stand, bx = cur.x + (cur.dir > 0 ? -1 : 1) * tip[0] * PX, by = cur.y + tip[1] * PX;
         G.c.style.display = ''; G.c.style.transform = `translate(${snap(bx - G.w / 2)}px,${snap(by - PX)}px)`;
         G.c.style.filter = glow(.3);
         if (b.pose === 'peck' && t >= T.drop + .1) { dropped = true; dx0 = bx - G.w / 2; dy0 = by - PX + G.h; gx = snap(fr ? fr.left + fr.width / 2 - G.w / 2 : dx0); if (!s2) { s2 = true; sound('treasure'); } nestAdd(kind); G.c.classList.add('tap'); }
@@ -560,14 +560,18 @@ const Magpie = (() => {
       return true;
     }
     return {
-      z: 90,
-      render(t, tb, dt) {
-        const b = bird(tb);
+      z: 90, tame: true,
+      render(tt, tb, dt) {
+        if (purr > 0) {   // le coccole: la scena si ferma, chiude gli occhi e dondola la testa come nel nido, poi riprende da dov'era
+          purr -= dt; lag += dt; const b = { ...calm, pose: ['fpurrL', 'fpurr', 'fpurrR', 'fpurr'][clamp(Math.floor((PURR - purr) / (PURR / 4)), 0, 3)], dir: 0 };
+          draw(b.pose, b.x, b.y, 0); giftTick(tt - lag, 0, b); return true; }
+        const t = tt - lag, b = calm = bird(lag ? Math.floor(t * 15 + 1e-6) / 15 : tb);
         if (b) draw(b.pose, b.x, b.y, b.dir, b.air ? GY : null); else draw(null);
         return giftTick(t, dt, b) || !!b;
       },
-      flee(t) { if (!dropped) goneAt = -1; else goneAt = Math.min(goneAt, t + 1.2); },   // ancora nel becco: se lo porta via
-      after(t, dt) { return giftTick(t, dt, null); },
+      pet() { if (purr > 0 || performance.now() - petAt < PURR * 1000) return; petAt = performance.now(); sound('pet'); if (!leaving && calm && !calm.air) purr = PURR; },   // in volo: solo il suono, contenta, e prosegue
+      flee(t) { t -= lag; if (!dropped) goneAt = -1; else goneAt = Math.min(goneAt, t + 1.2); },   // ancora nel becco: se lo porta via
+      after(t, dt) { return giftTick(t - lag, dt, null); },
     };
   }
 
@@ -780,18 +784,29 @@ const Magpie = (() => {
     if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
       const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
     PX = (innerWidth > 900 ? 4 : 3) * (name === 'hello' ? 2 : 1);                     // un po' più grande sugli schermi larghi
-    lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
+    lastName = name; on = true; leaving = null; chirped = false; lastT = 0; clearTimeout(timer);
     const make = { steal, stroll, gift, nap, mirror, bath, hello }[name];
     mount(90); scene = make(); wrap.style.zIndex = scene.z;
     t0 = performance.now(); raf = requestAnimationFrame(tick);
     return true;
   }
-  function flee() {
-    if (!on || leaving || scene.dodge?.()) return;
+  // hai toccato proprio lei? (il riquadro della gazza, un po' abbondante; il dono accanto non conta)
+  function touched(e) {
+    if (!on || e.type !== 'pointerdown' || el.style.display === 'none' || e.target?.closest?.('.mpx-gift')) return false;
+    const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top + 8 * PX && e.clientY <= r.bottom;
+  }
+  let chirped = false;
+  const chirp = () => { if (!chirped) { chirped = true; sound('oops'); } };   // il suo verso di sorpresa, una volta per fuga
+  function flee(hit) {   // hit: toccata proprio lei, "uìp"; altrimenti se ne va in silenzio
+    if (hit && scene?.pet) return scene.pet();                                 // il regalo: ti porta un dono, se la tocchi è contenta
+    if (!on || scene.stay) return;                                             // chiamata da te (Ciao Maggie): canta fino alla fine
+    if (leaving) { if (hit && !leaving.jolt) chirp(); return; }                // col mouse scappa appena lo muovi: se la prendi al volo, "uìp" lo stesso
+    if (scene.dodge?.()) return;                                               // la passeggiata ha già il suo "uìp"
     const t = (performance.now() - t0) / 1000, tb = Math.floor(t * 15) / 15;
     scene.flee?.(t);
     const dir = cur.dir !== 0 ? cur.dir : (cur.x > innerWidth / 2 ? 1 : -1);
     leaving = { t: tb, x: cur.x, y: cur.y, gy: cur.gy, dir, jolt: !!scene.jolt && lastPose === 'sleep' };
+    if (hit && !leaving.jolt) chirp();                                         // svegliata di soprassalto ha già il suo
     if (el.style.display === 'none') leaving.t = -9;   // non si vede ancora: niente fuga da mostrare
   }
   function stop() {
@@ -799,10 +814,15 @@ const Magpie = (() => {
     wrap?.remove(); wrap = el = sh = null; scene = null; on = false; leaving = null; arm();
   }
   function arm(ms = IDLE_MS) { clearTimeout(timer); if (enabled()) timer = setTimeout(() => { if (!play()) arm(5000); }, ms); }
+  let onHer = false, cover = false;                                            // l'ultimo tocco è caduto su Maggie; se è posata (non mentre passa in volo) non deve premere quello che le sta sotto
+  function shield(e) { if (cover && e.detail) { cover = false; e.preventDefault(); e.stopPropagation(); } }
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
+    if (e.type === 'touchstart' && onHer) return;                              // lo stesso dito del pointerdown su di lei
+    if (e.type === 'pointerdown') { onHer = touched(e); cover = onHer && !leaving && !['up', 'mid', 'down', 'hop'].includes(lastPose); }
+    if (e.type === 'pointerdown' && onHer) return flee(true);
+    if (on && scene.tame && e.type === 'pointermove') return;                  // il mouse che si avvicina non la spaventa: così puoi accarezzarla anche dal PC
     if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
-    if (on && scene.stay && !/pointerdown|keydown/.test(e.type)) return;   // chiamata da te: resta finché non tocchi
     if (on) flee();
     if (!on) arm();
   }
@@ -947,6 +967,7 @@ const Magpie = (() => {
   function init() {
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'])
       addEventListener(ev, activity, { capture: true, passive: true });
+    addEventListener('click', shield, true);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (on) stop(); clearTimeout(timer); } else arm(); });
     document.querySelector('header .logo')?.addEventListener('click', () => { if (on) flee(); else play(); });
     arm(); featherTimer();

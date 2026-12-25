@@ -66,12 +66,13 @@ const S=[
 ['passeggiata','La passeggiata','Entra in punta di zampe sul fondo, si gira a guardarti, fa «!» e scappa a balzi oltre il +.',IDLE,'Uìp insieme al «!»'],
 ['passeggiata-tocco','Passeggiata, se la tocchi','Sorpresa mentre cammina: «!», uìp e fuga a balzi.','Toccando lo schermo durante la passeggiata','Uìp'],
 ['regalo','Il regalo','Arriva con un tesoro nel becco, lo posa sul +, ti guarda inclinando la testa e vola via. Il tesoro finisce nel nido.',IDLE,'Treasure quando lo posa'],
-['regalo-tocco','Fuga in volo','La fuga comune a quasi tutte le scene: si abbassa e vola via.','Toccando lo schermo durante una scena','Nessuno per la fuga'],
+['regalo-tocco','Regalo, se la tocchi','È contenta: chiude gli occhi e dondola la testa come nel nido, poi riprende la scena.','Toccando Maggie durante il regalo','Coccole'],
+['fuga','Uìp e fuga','La reazione comune alle altre scene: uìp e vola via. Se tocchi altrove se ne va in silenzio. In Ciao Maggie invece continua a cantare.','Toccando Maggie in ladra, specchio, bagnetto e pisolino da sveglia','Uìp'],
 ['pisolino','Il pisolino','Si posa su Collection, si sistema, si addormenta con le «z» e poi si sveglia.',IDLE+' (più rara)','Nessuno'],
 ['pisolino-tocco','Pisolino, se la svegli','Si sveglia di soprassalto con un balzo e un «!», poi scappa.','Toccando lo schermo mentre dorme','Uìp insieme al «!»'],
 ['specchio','Lo specchio','Si posa davanti al logo, lo studia di schiena, si riconosce con un «!» e vola via.',IDLE,'Uìp insieme al «!»'],
 ['bagnetto','Il bagnetto','Nasce una pozzanghera con cerchi da stagno; Maggie ci sguazza, le gocce fanno i loro cerchietti, poi si scrolla e vola via.',IDLE,'Nessuno'],
-['bagnetto-tocco','Bagnetto, se la tocchi','Un ultimo schizzo mentre si alza in volo, poi l\'acqua si calma e sparisce.','Toccando lo schermo durante il bagnetto','Nessuno'],
+['bagnetto-tocco','Bagnetto, se la tocchi','Un ultimo schizzo mentre si alza in volo, poi l\'acqua si calma e sparisce.','Toccando Maggie durante il bagnetto','Uìp (in silenzio se tocchi altrove)'],
 ['ciao-1','Ciao Maggie, canto 1','Due voci: una nota tenuta sotto e un trillo sopra.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 1'],
 ['ciao-2','Ciao Maggie, canto 2','Due archi e una salita che si apre in un trillo.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 2'],
 ['ciao-3','Ciao Maggie, canto 3','Raffica di colpetti, telefonino e fischi.','Dicendo «Ciao Maggie» al microfono, uno dei tre a caso','Canto 3'],
@@ -86,7 +87,7 @@ const S=[
 const v=$('v'),show=(id,go)=>{const s=S.find(x=>x[0]===id)||S[2];$('nome').textContent=s[1];$('nome').className=s[5]?'old':'';$('cosa').textContent=s[2];$('quando').textContent=s[3];$('suono').textContent=s[4];
  const r=v.playbackRate;v.poster=s[0]+'.jpg';v.src=s[0]+'.mp4';v.defaultPlaybackRate=v.playbackRate=r;document.querySelectorAll('.list button').forEach(b=>b.setAttribute('aria-current',b.dataset.s===s[0]));
  if(go){stop();v.play().catch(()=>{});if(innerWidth<=700)v.scrollIntoView({block:'start'})}};
-for(const o of[0,1])$(o?'old':'now').innerHTML=S.filter(s=>!!s[5]==!!o).map(s=>`<button data-s="${s[0]}"><img src="${s[0]}.jpg" alt="" style="object-position:0 ${/passeg|regalo|ding$|fondo/.test(s[0])&&!/canto/.test(s[0])?100:/avvio/.test(s[0])?50:0}%">${esc(s[1])}</button>`).join('');
+for(const o of[0,1])$(o?'old':'now').innerHTML=S.filter(s=>!!s[5]==!!o).map(s=>`<button data-s="${s[0]}"><img src="${s[0]}.jpg" alt="" style="object-position:0 ${/passeg|regalo|ding$/.test(s[0])&&!/canto/.test(s[0])?100:/avvio/.test(s[0])?50:0}%">${esc(s[1])}</button>`).join('');
 document.querySelectorAll('.list').forEach(l=>l.onclick=e=>{const b=e.target.closest('button');if(b){history.replaceState(null,'','#'+b.dataset.s);show(b.dataset.s,1)}});
 const rate=r=>{v.defaultPlaybackRate=v.playbackRate=r;document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r))};
 document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>rate(+b.dataset.r));rate(1);
@@ -94,7 +95,7 @@ const tog=()=>v.paused?(stop(),v.play().catch(()=>{})):v.pause(),num=t=>t.toFixe
 v.onclick=$('pp').onclick=tog;v.onplay=v.onpause=()=>{$('pp').classList.toggle('on',!v.paused);(function f(){tick();if(!v.paused)requestAnimationFrame(f)})()};v.onseeked=v.onloadedmetadata=tick;$('pos').oninput=e=>{if(v.duration)v.currentTime=e.target.value*v.duration};
 $('fb').onclick=()=>{v.pause();v.currentTime=Math.max(0,v.currentTime-1/30)};$('ff').onclick=()=>{v.pause();v.currentTime+=1/30};
 $('lp').onclick=()=>{v.loop=!v.loop;$('lp').setAttribute('aria-pressed',v.loop)};
-const A=[['treasure','Treasure','Avvio, aggiunta alla collezione, regalo posato, fine della scala'],['star','Star','Aggiunta alla wishlist, piuma presa'],['soft','Soft','Aggiunta alle liste «want to», cifra che si illumina nella Ladra'],['ding','Ding','Tasto + nel visore delle carte'],['tin','Tin','Tasto − nel visore delle carte'],['pet','Coccole','Quando tocchi Maggie nel nido'],['oops','Uìp','Il «!» di passeggiata, pisolino e specchio, furto della cifra'],['hello1','Canto 1','Ciao Maggie: due voci'],['hello2','Canto 2','Ciao Maggie: archi e trillo'],['hello3','Canto 3','Ciao Maggie: raffica e telefonino']];
+const A=[['treasure','Treasure','Avvio, aggiunta alla collezione, regalo posato, fine della scala'],['star','Star','Aggiunta alla wishlist, piuma presa'],['soft','Soft','Aggiunta alle liste «want to», cifra che si illumina nella Ladra'],['ding','Ding','Tasto + nel visore delle carte'],['tin','Tin','Tasto − nel visore delle carte'],['pet','Coccole','Quando tocchi Maggie nel nido o durante il regalo'],['oops','Uìp','Il «!» di passeggiata, pisolino e specchio, furto della cifra, quando tocchi Maggie'],['hello1','Canto 1','Ciao Maggie: due voci'],['hello2','Canto 2','Ciao Maggie: archi e trillo'],['hello3','Canto 3','Ciao Maggie: raffica e telefonino']];
 let au=null,ab=null;const stop=()=>{au?.pause();ab?.classList.remove('on');au=ab=null};
 const play=(b,f)=>{const same=b===ab;stop();if(same)return;v.pause();au=new Audio(f);ab=b;b.classList.add('on');au.onended=stop;au.play().catch(stop)};
 $('snd').innerHTML=A.map(a=>`<button data-f="magpie-${a[0]}.mp3"><i></i><span>${a[1]}<small>${a[2]}</small></span><span>${D.sec[a[0]].toFixed(1).replace('.',',')} s</span></button>`).join('');

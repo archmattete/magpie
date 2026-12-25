@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 const ROOT = path.join(__dirname, '../..'), OUT = path.resolve(process.argv[2]), FPS = 30;
 const scene = (name, tap) => ({ start: n => Magpie.play(n), arg: name, tap });
 const LIST = {
-  avvio: { splash: true }, ladra: scene('steal'), passeggiata: scene('stroll'), 'passeggiata-tocco': scene('stroll', 80), regalo: scene('gift'), 'regalo-tocco': scene('gift', 235),
+  avvio: { splash: true }, ladra: scene('steal'), passeggiata: scene('stroll'), 'passeggiata-tocco': scene('stroll', 80), regalo: scene('gift'), 'regalo-tocco': scene('gift', 235), fuga: scene('steal', 150),
   pisolino: scene('nap'), 'pisolino-tocco': scene('nap', 300), specchio: scene('mirror'), bagnetto: scene('bath'), 'bagnetto-tocco': scene('bath', 130),
   'ciao-1': { hello: 1 }, 'ciao-2': { hello: 2 }, 'ciao-3': { hello: 3 }, piuma: { feather: 5 }, 'piuma-presa': { feather: 17, grab: true }, nido: { nest: true },
 };
@@ -57,7 +57,7 @@ async function record(id) {
     const alive = () => p.evaluate(() => !!document.querySelector('.mpx-bird'));
     if (L.hello) await p.evaluate(() => { });
     for (let k = 0; k < 800 && await alive(); k++) {
-      if (k === L.tap) await p.evaluate(() => { const [, x, y] = document.querySelector('.mpx-bird').style.transform.match(/translate\(([-\d.]+)px, ?([-\d.]+)px/).map(Number); __dot(x + 55, y + 75); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); });
+      if (k === L.tap) await p.evaluate(() => { const r = document.querySelector('.mpx-bird').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * .6; __dot(x, y); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: x, clientY: y })); });
       await run(1);
     }
   }
