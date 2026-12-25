@@ -814,12 +814,12 @@ const Magpie = (() => {
     wrap?.remove(); wrap = el = sh = null; scene = null; on = false; leaving = null; arm();
   }
   function arm(ms = IDLE_MS) { clearTimeout(timer); if (enabled()) timer = setTimeout(() => { if (!play()) arm(5000); }, ms); }
-  let onHer = false;                                                           // l'ultimo tocco è caduto su Maggie: non deve premere quello che le sta sotto
-  function shield(e) { if (onHer && e.detail) { onHer = false; e.preventDefault(); e.stopPropagation(); } }
+  let onHer = false, cover = false;                                            // l'ultimo tocco è caduto su Maggie; se è posata (non mentre passa in volo) non deve premere quello che le sta sotto
+  function shield(e) { if (cover && e.detail) { cover = false; e.preventDefault(); e.stopPropagation(); } }
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
     if (e.type === 'touchstart' && onHer) return;                              // lo stesso dito del pointerdown su di lei
-    if (e.type === 'pointerdown') onHer = touched(e);
+    if (e.type === 'pointerdown') { onHer = touched(e); cover = onHer && !leaving && !['up', 'mid', 'down', 'hop'].includes(lastPose); }
     if (e.type === 'pointerdown' && onHer) return flee(true);
     if (on && scene.tame && e.type === 'pointermove') return;                  // il mouse che si avvicina non la spaventa: così puoi accarezzarla anche dal PC
     if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
