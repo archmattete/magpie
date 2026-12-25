@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-25 · Grafica, avvio e animazioni · v139 — nuovo simbolo del tipo Dragon nella scheda delle carte Pokémon (cardattrs.js)
 - 2026-12-25 · Grafica, avvio e animazioni · v138 — scheda della carta: simboli di gioco al posto di lettere tra graffe ed emoji (Magic dal font Mana già in vendor, fedeltà compresa; tipi Pokémon in SVG originali; attributi e livelli Yu-Gi-Oh!) (cardattrs.js, style.css)
 - 2026-12-24 · Grafica, avvio e animazioni · v137 — tesori e piume del nido nella sincronizzazione (settings.data.maggie, conteggi per dispositivo che si uniscono senza perdite né doppi) e nei backup; nuove Magpie.share/absorb; nessuna modifica al database (magpie.js, sync.js, backup.js, app.js)
 - 2026-12-24 · Grafica, avvio e animazioni · v137 — nel nido ogni tesoro trovato suona una nota: i 12 in ordine fanno la scala cromatica col timbro treasure (Web Audio, nessun file); toccati tutti in ordine, Maggie chiude col treasure (magpie.js, style.css)
