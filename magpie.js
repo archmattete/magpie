@@ -13,7 +13,7 @@
 // e non compare con "riduci animazioni" del sistema.
 const Magpie = (() => {
   const IDLE_MS = 30000, FW = 37, FH = 41;
-  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR', 'fproLu', 'fproLd', 'fproRu', 'fproRd', 'fup', 'fdown', 'fsing', 'ffA', 'ffB', 'ffAs', 'ffBs'];
+  const POSES = ['stand', 'blink', 'tail', 'crouch', 'hop', 'peck', 'up', 'mid', 'down', 'walk1', 'walk2', 'front', 'fblink', 'ftiltL', 'ftiltR', 'ftiltR2', 'sleep', 'bk146', 'bk157', 'bk169', 'bkflapA', 'bkflapB', 'fq3L', 'fq3R', 'fproL', 'fproR', 'fpurr', 'fpurrL', 'fpurrR', 'fproLu', 'fproLd', 'fproRu', 'fproRd', 'fup', 'fdown', 'fsing', 'ffA', 'ffB', 'ffAs', 'ffBs', 'ftiltLs', 'ftiltRs', 'fproLs', 'fproRs', 'fproLus', 'fproRus'];
   const AX = 15.33, AXF = 18.33, AY = 32;               // piedi dentro lo sprite (pixel d'arte): di profilo e di fronte
   const FLAP = ['up', 'mid', 'down', 'mid'], F = 1 / 15;
   let PX = 3, on = false, scene = null, raf = 0, timer = 0, t0 = 0, lastT = 0, lastPose = '', leaving = null, lastName = '';
@@ -314,44 +314,49 @@ const Magpie = (() => {
   }
 
   // ---------- "Ciao Maggie!": la chiami col microfono e arriva ----------
-  // entra in volo, grande il doppio, si posa sulla riga Collection/Wishlist, davanti alla scheda del valore (se non si vede: in basso al centro), ti guarda e risponde cinguettando: a ogni nota apre il becco, sbatte le ali e le escono note
-  // a pixel; poi chiude gli occhi contenta e vola via. Tre cinguettii a caso (tools/magpie-pixel/hello-song.py); qui i momenti di ogni nota, in secondi
-  const SONGS = { hello1: [[0,0.07],[0.11,0.28],[0.36,0.66],[0.8,0.93],[0.98,1.1],[1.15,1.28],[1.32,1.45],[1.5,1.72],[1.8,2.14],[2.24,2.34],[2.36,2.64]], hello2: [[0,0.19],[0.24,0.43],[0.56,0.78],[0.79,0.9],[0.94,1.05],[1.09,1.2],[1.24,1.35],[1.39,1.5],[1.64,1.84],[1.94,2.04],[2.06,2.34]], hello3: [[0.0,0.04],[0.06,0.1],[0.12,0.17],[0.19,0.23],[0.25,0.29],[0.31,0.35],[0.38,0.41],[0.44,0.48],[0.5,0.54],[0.56,0.6],[0.76,0.88],[0.96,1.08],[1.16,1.28],[1.36,1.48],[1.66,2.0],[2.1,2.38],[2.5,2.6],[2.62,2.9]] };
+  // entra in volo, grande il doppio, si posa sulla riga Collection/Wishlist, davanti alla scheda del valore (se non si vede: in basso al centro), con un battito d'ali
+  // comincia a cantare: dondola la testa e ogni tanto la gira di lato, col becco aperto esattamente sulle note, che le volano attorno; poi chiude gli occhi contenta,
+  // sbatte le ali e vola via. Tutto segue l'audio: per ogni canto, note e pose arrivano da tools/magpie-pixel/hello-song.py ([inizio, fine, posa]; fly: quando decolla)
+  const SONGS = { hello1: { fly: 3.54, n: [[0,0.07,"w"],[0.11,0.28,"w"],[0.34,0.64,"u"],[0.7,0.83,"L"],[0.88,1.01,"R"],[1.06,1.19,"L"],[1.24,1.37,"R"],[1.42,1.62,"r"],[1.67,2.06,"v"],[2.12,2.22,"L"],[2.26,2.36,"R"],[2.4,2.68,"l"],[2.74,3.16,"c"],[3.22,3.33,"w"],[3.37,3.5,"w"]] }, hello2: { fly: 3.7, n: [[0,0.19,"w"],[0.22,0.41,"w"],[0.46,0.68,"v"],[0.7,0.84,"L"],[0.89,1.02,"R"],[1.07,1.21,"L"],[1.25,1.39,"R"],[1.49,1.69,"f"],[1.74,1.93,"l"],[1.97,2.16,"r"],[2.2,2.38,"u"],[2.4,2.51,"R"],[2.55,2.67,"L"],[2.71,2.82,"R"],[2.9,3.32,"c"],[3.38,3.49,"w"],[3.53,3.66,"w"]] }, hello3: { fly: 3.7, n: [[0.0,0.04,"w"],[0.06,0.1,"w"],[0.12,0.16,"w"],[0.19,0.22,"w"],[0.25,0.29,"w"],[0.31,0.35,"f"],[0.38,0.41,"f"],[0.44,0.47,"f"],[0.5,0.54,"f"],[0.6,0.74,"L"],[0.8,0.94,"R"],[1.0,1.14,"L"],[1.2,1.34,"R"],[1.42,1.78,"l"],[1.82,2.12,"v"],[2.17,2.21,"f"],[2.23,2.27,"f"],[2.29,2.33,"f"],[2.36,2.39,"f"],[2.42,2.46,"f"],[2.5,2.64,"L"],[2.7,2.84,"R"],[2.9,3.32,"c"],[3.38,3.49,"w"],[3.53,3.66,"w"]] } };
+  const HEAD = { f: ['front', 'fsing'], L: ['ftiltL', 'ftiltLs'], R: ['ftiltR', 'ftiltRs'], l: ['fproL', 'fproLs'], r: ['fproR', 'fproRs'], u: ['fproLu', 'fproLus'], v: ['fproRu', 'fproRus'] };   // becco chiuso, aperto
   let song = null;
   function hello() {
-    const keys = Object.keys(SONGS); song = song && keys.includes(song.next) ? song.next : keys[Math.floor(rnd(0, keys.length))];
-    const NOTES = SONGS[song], LEN = NOTES[NOTES.length - 1][1], name = song; song = { next: keys[(keys.indexOf(name) + 1) % keys.length] };   // la volta dopo, un altro
+    const keys = Object.keys(SONGS), name = song || keys[Math.floor(rnd(0, keys.length))], { n: NOTES, fly: FLY } = SONGS[name]; song = keys[(keys.indexOf(name) + 1) % keys.length];   // la volta dopo, un altro
+    try { if (typeof SOUNDS !== 'undefined' && !SOUNDS[name]) { SOUNDS[name] = new Audio(`sounds/magpie-${name}.mp3`); SOUNDS[name].preload = 'auto'; } } catch { }   // pronto prima che si posi
     const row = document.getElementById('wishseg'), rr = row?.getBoundingClientRect(), perch = rr && rr.width > 0 && rr.top > 34 * PX && rr.bottom < innerHeight;   // serve spazio per lei sotto la barra in alto
     const X = snap(perch ? rr.left + rr.width / 2 : innerWidth / 2), GY = snap(perch ? rr.top + PX : innerHeight - 9 * PX), FROM = { x: innerWidth + sc(50), y: perch ? GY + sc(60) : GY - sc(190) };
-    const T0 = 1.35, T1 = T0 + LEN + .25, T2 = T1 + 1.3, T3 = T2 + .13, END = T3 + 1.1;   // canta, è contenta, vola via
-    const GLYPH = ['..##.', '..#.#', '..#..', '###..', '###..'], out = [];
-    let played = false, last = -1, made = 0;
+    const T0 = .9, BYE = NOTES.find(q => q[2] === 'c')[1] + .02, GLYPH = ['..##.', '..#.#', '..#..', '###..', '###..'], out = [];
+    let clock = -1, started = 0, last = -1, made = 0, look = 'f';
     const off = () => perch && row.isConnected ? row.getBoundingClientRect().top - rr.top : 0;   // se scorri la pagina, resta sulla riga
-    function noteAt(i) {
+    function songTime(tt, dt) {   // l'orologio è l'audio stesso; se è spento o non parte, si va avanti da soli
+      if (clock < 0) { sound(name); clock = 0; started = tt; return 0; }
+      const a = typeof SOUNDS !== 'undefined' && localStorage.getItem('sound:add') !== '0' ? SOUNDS[name] : null, on = a && !a.paused && !a.ended;
+      if (on && a.currentTime === 0 && tt - started < .5) return clock;                       // sta per partire: lo aspetta
+      clock += dt; if (on && a.currentTime > 0) { const e = a.currentTime - clock; clock += Math.abs(e) > .06 ? e : e * .3; }   // piccoli scarti: si riallinea senza scatti
+      return clock;
+    }
+    function noteAt(p) {
       const c = document.createElement('canvas'); c.width = 5; c.height = 5; c.className = 'mpx-z'; const g = c.getContext('2d'); g.fillStyle = ['#ffe08a', '#9ad7ff', '#ff9adf', '#ffffff'][made % 4];
       GLYPH.forEach((r, y) => [...r].forEach((q, x) => q === '#' && g.fillRect(x, y, 1, 1))); c.style.width = c.style.height = 5 * PX * .75 + 'px'; wrap.appendChild(c);
-      const side = made++ % 2 ? -1 : 1; out.push({ c, x: X + side * sc(16), y: GY + off() - sc(46), vx: side * rnd(30, 75), vy: -rnd(80, 130), age: 0 });
+      const side = 'lu'.includes(p) ? -1 : 'rv'.includes(p) ? 1 : made % 2 ? -1 : 1; made++;   // escono dal lato verso cui canta
+      out.push({ c, x: X + side * sc(17), y: GY + off() - sc(44), vx: side * rnd(25, 70), vy: -rnd(70, 120), age: 0 });
     }
-    function bird(tb) {
-      if (tb < 1.05) { const u = tb / 1.05, n = Math.round(tb * 15); return { pose: FLAP[n % 4], x: lerp(FROM.x, X, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.7), dir: -1 }; }
-      if (tb < 1.18) return { pose: 'crouch', x: X, y: GY, dir: -1 };
-      if (tb < T0) return { pose: 'front', x: X, y: GY, dir: 0 };
-      if (tb < T1) {
-        const s = tb - T0, on = NOTES.some(([a, b]) => s >= a - .02 && s < Math.max(b, a + .07)), n = Math.floor(tb * 12) % 4, w = ['ffA', 'ffB', 'ffA', 'front'][n];
-        return { pose: on ? { ffA: 'ffAs', ffB: 'ffBs', front: 'fsing' }[w] : w, x: X, y: GY - (w === 'ffB' ? sc(6) : w === 'ffA' ? sc(3) : 0), dir: 0, gy: GY };
-      }
-      if (tb < T2) { const s = tb - T1; return { pose: s < .7 ? ['fpurrL', 'fpurr', 'fpurrR', 'fpurr'][Math.floor(s / .175) % 4] : s < 1 ? 'ftiltR' : 'front', x: X, y: GY, dir: 0 }; }
-      if (tb < T3) return { pose: 'crouch', x: X, y: GY, dir: 1 };
-      const u = (tb - T3) / 1, n = Math.round(tb * 15); if (u > 1) return null;
-      return { pose: FLAP[n % 4], x: lerp(X, innerWidth + sc(60), u ** 1.3), y: GY - sc(200) * u ** 1.2, dir: 1, gy: GY };
+    function bird(tb, s) {
+      if (tb < T0) { const u = tb / T0, n = Math.round(tb * 15); return { pose: FLAP[n % 4], x: lerp(FROM.x, X, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.7), dir: -1 }; }
+      if (s >= FLY) { const u = s - FLY, n = Math.round(tb * 15); if (u > 1) return null; return { pose: FLAP[n % 4], x: lerp(X, innerWidth + sc(60), u ** 1.3), y: GY - sc(150) * u ** 1.2, dir: 1, gy: GY }; }
+      const q = NOTES.find(([a, b]) => s >= a && s < b), i = NOTES.findLastIndex(([a]) => s >= a), open = !!q; if (i >= 0) look = NOTES[i][2];
+      const w = look === 'w' ? s - (s < 1 ? 0 : BYE) : -1, wing = w < 0 ? null : w < .07 ? 'ffA' : w < .2 ? 'ffB' : w < .32 ? 'ffA' : null;   // un battito solo
+      if (wing) return { pose: wing + (open ? 's' : ''), x: X, y: GY - (wing === 'ffB' ? sc(6) : sc(3)), dir: 0, gy: GY };
+      if (look === 'c') { const u = s - NOTES[i][0]; return { pose: u < .16 ? 'fpurrL' : u < .3 ? 'fpurr' : 'fpurrR', x: X, y: GY, dir: 0 }; }
+      return { pose: (HEAD[look] || HEAD.f)[open ? 1 : 0], x: X, y: GY, dir: 0 };
     }
     return {
       z: 90, stay: true,
       render(tt, tb, dt) {
-        if (tt >= T0 && !played) { played = true; sound(name); }
-        const b = bird(tb); const o = off(); if (b) draw(b.pose, b.x, b.y + o, b.dir, (b.gy ?? GY) + o); else draw(null);
-        const i = NOTES.findLastIndex(([a]) => tt - T0 >= a); if (tt < T1 && i > last) { if (i % 2 === 0 || i > NOTES.length - 3) noteAt(i); last = i; }
-        this.after(tt, dt); return tb < END;
+        const s = tt >= T0 ? songTime(tt, dt) : -1, b = bird(tb, s), o = off(); if (b) draw(b.pose, b.x, b.y + o, b.dir, (b.gy ?? GY) + o); else draw(null);
+        const i = s < 0 ? -1 : NOTES.findLastIndex(([a]) => s >= a);
+        if (i > last && s < FLY) { const [a, , p] = NOTES[i]; if (p !== 'c' && !(last >= 0 && a - NOTES[last][0] < .08 && i % 2)) noteAt(p); last = i; }
+        this.after(tt, dt); return s < FLY + 1;
       },
       after(tt, dt) { for (let i = out.length - 1; i >= 0; i--) { const q = out[i]; q.age += dt; q.x += (q.vx + Math.sin(q.age * 7) * 30) * dt; q.y += q.vy * dt; if (q.age > 1.3) { q.c.remove(); out.splice(i, 1); continue; }
         q.c.style.opacity = q.age > .95 && Math.floor(q.age * 15) % 2 ? 0 : 1; q.c.style.transform = `translate(${snap(q.x - sc(6))}px,${snap(q.y)}px)`; } return out.length > 0; },
