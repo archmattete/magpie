@@ -314,21 +314,23 @@ const Magpie = (() => {
   }
 
   // ---------- "Ciao Maggie!": la chiami col microfono e arriva ----------
-  // entra in volo, grande il doppio, si posa in basso al centro, ti guarda e risponde cinguettando: a ogni nota apre il becco, sbatte le ali e le escono note
+  // entra in volo, grande il doppio, si posa sulla riga Collection/Wishlist, davanti alla scheda del valore (se non si vede: in basso al centro), ti guarda e risponde cinguettando: a ogni nota apre il becco, sbatte le ali e le escono note
   // a pixel; poi chiude gli occhi contenta e vola via. Tre cinguettii a caso (tools/magpie-pixel/hello-song.py); qui i momenti di ogni nota, in secondi
   const SONGS = { hello1: [[0,0.09],[0.11,0.18],[0.22,0.31],[0.33,0.43],[0.48,0.78],[0.84,0.91],[0.94,1.01],[1.04,1.31],[1.36,1.4600000000000002],[1.48,1.7600000000000002]], hello2: [[0.0,0.05],[0.06,0.11],[0.12,0.18],[0.19,0.24],[0.25,0.3],[0.31,0.36],[0.37,0.42],[0.43,0.49],[0.5,0.55],[0.56,0.61],[0.72,1.06],[1.12,1.18],[1.21,1.29],[1.31,1.41],[1.46,1.56],[1.58,1.8599999999999999]], hello3: [[0,0.14],[0.15,0.37],[0.47,0.6],[0.62,1.04],[1.12,1.2200000000000002],[1.2400000000000002,1.52]] };
   let song = null;
   function hello() {
     const keys = Object.keys(SONGS); song = song && keys.includes(song.next) ? song.next : keys[Math.floor(rnd(0, keys.length))];
     const NOTES = SONGS[song], LEN = NOTES[NOTES.length - 1][1], name = song; song = { next: keys[(keys.indexOf(name) + 1) % keys.length] };   // la volta dopo, un altro
-    const X = snap(innerWidth / 2), GY = snap(innerHeight - 9 * PX), FROM = { x: innerWidth + sc(50), y: GY - sc(190) };
+    const row = document.getElementById('wishseg'), rr = row?.getBoundingClientRect(), perch = rr && rr.width > 0 && rr.top > 34 * PX && rr.bottom < innerHeight;   // serve spazio per lei sotto la barra in alto
+    const X = snap(perch ? rr.left + rr.width / 2 : innerWidth / 2), GY = snap(perch ? rr.top + PX : innerHeight - 9 * PX), FROM = { x: innerWidth + sc(50), y: perch ? GY + sc(60) : GY - sc(190) };
     const T0 = 1.35, T1 = T0 + LEN + .25, T2 = T1 + 1.3, T3 = T2 + .13, END = T3 + 1.1;   // canta, è contenta, vola via
     const GLYPH = ['..##.', '..#.#', '..#..', '###..', '###..'], out = [];
     let played = false, last = -1, made = 0;
+    const off = () => perch && row.isConnected ? row.getBoundingClientRect().top - rr.top : 0;   // se scorri la pagina, resta sulla riga
     function noteAt(i) {
       const c = document.createElement('canvas'); c.width = 5; c.height = 5; c.className = 'mpx-z'; const g = c.getContext('2d'); g.fillStyle = ['#ffe08a', '#9ad7ff', '#ff9adf', '#ffffff'][made % 4];
       GLYPH.forEach((r, y) => [...r].forEach((q, x) => q === '#' && g.fillRect(x, y, 1, 1))); c.style.width = c.style.height = 5 * PX * .75 + 'px'; wrap.appendChild(c);
-      const side = made++ % 2 ? -1 : 1; out.push({ c, x: X + side * sc(16), y: GY - sc(46), vx: side * rnd(30, 75), vy: -rnd(80, 130), age: 0 });
+      const side = made++ % 2 ? -1 : 1; out.push({ c, x: X + side * sc(16), y: GY + off() - sc(46), vx: side * rnd(30, 75), vy: -rnd(80, 130), age: 0 });
     }
     function bird(tb) {
       if (tb < 1.05) { const u = tb / 1.05, n = Math.round(tb * 15); return { pose: FLAP[n % 4], x: lerp(FROM.x, X, 1 - (1 - u) ** 2), y: lerp(FROM.y, GY, 1 - (1 - u) ** 1.7), dir: -1 }; }
@@ -347,7 +349,7 @@ const Magpie = (() => {
       z: 90, stay: true,
       render(tt, tb, dt) {
         if (tt >= T0 && !played) { played = true; sound(name); }
-        const b = bird(tb); if (b) draw(b.pose, b.x, b.y, b.dir, b.gy ?? GY); else draw(null);
+        const b = bird(tb); const o = off(); if (b) draw(b.pose, b.x, b.y + o, b.dir, (b.gy ?? GY) + o); else draw(null);
         const i = NOTES.findLastIndex(([a]) => tt - T0 >= a); if (tt < T1 && i > last) { if (i % 2 === 0 || i > NOTES.length - 3) noteAt(i); last = i; }
         this.after(tt, dt); return tb < END;
       },
