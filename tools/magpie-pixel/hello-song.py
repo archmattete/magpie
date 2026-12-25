@@ -55,4 +55,9 @@ for k, fn in enumerate((song1, song2, song3), 1):
     wet = wet / np.abs(wet).max() * .6; wet[-800:] *= np.linspace(1, 0, 800)
     w = wave.open(f'{sys.argv[1]}/hello{k}.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((wet * 32767).astype('<i2').tobytes()); w.close()
     out[f'hello{k}'] = {'fly': round(fly, 2), 'n': [[round(a, 2), round(b, 2), p] for a, b, p in L]}
+# "uìp!" della passeggiata, quando si accorge che la guardi: un singhiozzo basso e un fischio che schizza su (Mi → Si)
+y = np.zeros(int(.6 * SR)); voice(y, 0, [(0, B6), (.045, B6)], .7, att=.004, rel=.012); voice(y, .065, [(0, E7), (.07, B7), (.16, B7)], .95, h2=.22, att=.005)
+wet = y.copy()
+for d, g in ((.023, .16), (.041, .13), (.067, .1), (.103, .07)): m = int(d * SR); wet[m:] += g * y[:-m]
+wet = wet / np.abs(wet).max() * .55; w = wave.open(f'{sys.argv[1]}/oops.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((wet * 32767).astype('<i2').tobytes()); w.close()
 print(json.dumps(out))
