@@ -5,6 +5,7 @@ Rispondi sempre in italiano; i testi dell'app restano in inglese.
 ## Regole di lavoro
 - Piccole correzioni chieste esplicitamente: direttamente su `main`. Funzioni nuove o più grandi: ramo `claude/<argomento>`, prova (screenshot, GIF o video) e via libera esplicito dell'utente prima di unire. Mai pubblicare senza che l'utente lo dica.
 - A ogni pubblicazione aumenta `CACHE` in `sw.js` (`magpie-vNN`) e verifica che sia online.
+- A ogni pubblicazione che cambia scene, suoni, pose, piume, tesori, loghi o simboli, aggiorna anche la «Libreria di Maggie» (pagina privata dell'utente, deciso il 25 dicembre 2026): passi in `tools/library/README.md`. Lo fa la chat che pubblica.
 - Commit come `archmattete <archmattete@users.noreply.github.com>`.
 - Mai segreti in chat, nel codice o nelle variabili d'ambiente: le chiavi stanno solo nei secret di Supabase.
 - Prima di lavorare: `git pull --ff-only` su `main` (altre chat possono averlo cambiato).
