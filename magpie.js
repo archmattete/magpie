@@ -780,18 +780,28 @@ const Magpie = (() => {
     if (!name || !can[name]) { const opts = Object.keys(can).filter(k => can[k]), pool = opts.filter(k => k !== lastName);
       const from = pool.length ? pool : opts; name = from[Math.floor(rnd(0, from.length))]; }   // a caso, evitando di ripetere l'ultima
     PX = (innerWidth > 900 ? 4 : 3) * (name === 'hello' ? 2 : 1);                     // un po' più grande sugli schermi larghi
-    lastName = name; on = true; leaving = null; lastT = 0; clearTimeout(timer);
+    lastName = name; on = true; leaving = null; chirped = false; lastT = 0; clearTimeout(timer);
     const make = { steal, stroll, gift, nap, mirror, bath, hello }[name];
     mount(90); scene = make(); wrap.style.zIndex = scene.z;
     t0 = performance.now(); raf = requestAnimationFrame(tick);
     return true;
   }
-  function flee() {
-    if (!on || leaving || scene.dodge?.()) return;
+  // hai toccato proprio lei? (il riquadro della gazza, un po' abbondante; il dono accanto non conta)
+  function touched(e) {
+    if (!on || e.type !== 'pointerdown' || el.style.display === 'none' || e.target?.closest?.('.mpx-gift')) return false;
+    const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top + 8 * PX && e.clientY <= r.bottom;
+  }
+  let chirped = false;
+  const chirp = () => { if (!chirped) { chirped = true; sound('oops'); } };   // il suo verso di sorpresa, una volta per fuga
+  function flee(hit) {   // hit: toccata proprio lei, "uìp"; altrimenti se ne va in silenzio
+    if (!on || scene.stay) return;                                             // chiamata da te (Ciao Maggie): canta fino alla fine
+    if (leaving) { if (hit && !leaving.jolt) chirp(); return; }                // col mouse scappa appena lo muovi: se la prendi al volo, "uìp" lo stesso
+    if (scene.dodge?.()) return;                                               // la passeggiata ha già il suo "uìp"
     const t = (performance.now() - t0) / 1000, tb = Math.floor(t * 15) / 15;
     scene.flee?.(t);
     const dir = cur.dir !== 0 ? cur.dir : (cur.x > innerWidth / 2 ? 1 : -1);
     leaving = { t: tb, x: cur.x, y: cur.y, gy: cur.gy, dir, jolt: !!scene.jolt && lastPose === 'sleep' };
+    if (hit && !leaving.jolt) chirp();                                         // svegliata di soprassalto ha già il suo
     if (el.style.display === 'none') leaving.t = -9;   // non si vede ancora: niente fuga da mostrare
   }
   function stop() {
@@ -801,8 +811,8 @@ const Magpie = (() => {
   function arm(ms = IDLE_MS) { clearTimeout(timer); if (enabled()) timer = setTimeout(() => { if (!play()) arm(5000); }, ms); }
   function activity(e) {
     if (e.type === 'pointermove' && e.pointerType !== 'mouse') return;
+    const hit = touched(e); if (hit) return flee(true);
     if (e.target?.closest?.('header .logo')) return;   // il logo la chiama, non la fa scappare
-    if (on && scene.stay && !/pointerdown|keydown/.test(e.type)) return;   // chiamata da te: resta finché non tocchi
     if (on) flee();
     if (!on) arm();
   }

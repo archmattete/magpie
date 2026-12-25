@@ -57,7 +57,7 @@ async function record(id) {
     const alive = () => p.evaluate(() => !!document.querySelector('.mpx-bird'));
     if (L.hello) await p.evaluate(() => { });
     for (let k = 0; k < 800 && await alive(); k++) {
-      if (k === L.tap) await p.evaluate(() => { const [, x, y] = document.querySelector('.mpx-bird').style.transform.match(/translate\(([-\d.]+)px, ?([-\d.]+)px/).map(Number); __dot(x + 55, y + 75); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); });
+      if (k === L.tap) await p.evaluate(() => { const r = document.querySelector('.mpx-bird').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * .6; __dot(x, y); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: x, clientY: y })); });
       await run(1);
     }
   }
