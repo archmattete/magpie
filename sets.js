@@ -13,7 +13,7 @@ const SetsView = (() => {
   const cleanName = s => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
   const sets = new Map();        // "g:key" → set caricato
   const loading = new Map();
-  let st = { screen: 'list', g: null, key: null, view: 'grid', filter: 'all', sort: 'num', variants: !!localStorage.getItem('sets:variants'), listSort: 'done' };
+  let st = { screen: 'list', g: null, key: null, view: 'grid', filter: 'all', sort: 'num', variants: !!localStorage.getItem('sets:variants'), listSort: 'done', listRev: false };
 
   /* ---------- Rete con cache ---------- */
   async function cj(url) {
@@ -242,8 +242,10 @@ const SetsView = (() => {
       name: (a, b) => (a.s?.name || a.grp.label).localeCompare(b.s?.name || b.grp.label),
       miss: (a, b) => (a.t?.missValue ?? 1e9) - (b.t?.missValue ?? 1e9),
     };
-    rows.sort(sorters[st.listSort]);
-    const chip = (k, l) => `<button class="fchip${st.listSort === k ? ' on' : ''}" data-ls="${k}">${l}</button>`;
+    // toccando di nuovo lo stesso pulsante si inverte il verso; i set senza il dato restano in fondo
+    const none = x => !x.t || (st.listSort === 'date' && !x.s?.date) || (st.listSort === 'miss' && x.t.missValue == null), srt = sorters[st.listSort];
+    rows.sort((a, b) => none(a) - none(b) || (st.listRev ? -1 : 1) * srt(a, b));
+    const chip = (k, l) => `<button class="fchip${st.listSort === k ? ' on' : ''}" data-ls="${k}">${l}${st.listSort === k ? ` <b>${(k === 'done' || k === 'date') !== st.listRev ? '↓' : '↑'}</b>` : ''}</button>`;
     body.innerHTML = `
       <div class="seg">${games.map(g => `<button class="${g === st.g ? 'on' : ''}" data-gg="${g}" data-g="${g}">${G[g].icon} ${G[g].label}</button>`).join('')}</div>
       <div class="fchips">${chip('done', 'Completion')}${chip('date', 'Release date')}${chip('name', 'Name')}${st.g !== 'pokemon' ? chip('miss', 'Cost to complete') : ''}</div>
@@ -775,7 +777,7 @@ const SetsView = (() => {
       const b = e.target.closest('button, .sc');
       if (!b) return;
       if (b.dataset.gg) { st.g = b.dataset.gg; renderList(); return; }
-      if (b.dataset.ls) { st.listSort = b.dataset.ls; renderList(); return; }
+      if (b.dataset.ls) { st.listRev = st.listSort === b.dataset.ls && !st.listRev; st.listSort = b.dataset.ls; renderList(); return; }
       if (b.dataset.set) { st.screen = 'set'; st.key = b.dataset.set; st.g = b.dataset.g; st.filter = 'all'; st.sort = 'num'; renderSet(); $('#sets-body').scrollTop = 0; return; }
       if (b.dataset.bfmt) { localStorage.setItem('binderFmt:' + st.g, b.dataset.bfmt); renderSet(); return; }
       if (b.dataset.view) { st.view = b.dataset.view; renderSet(); return; }

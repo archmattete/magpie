@@ -370,32 +370,56 @@ function renderGames(list) {
     }).join('');
 }
 
+/* Ordine: il menu dice per cosa, la freccia accanto il verso (ricordato per ogni voce). [verso iniziale, ↑, ↓] */
+const SORT_DIR = { set: [1, '1–99', '99–1'], value: [-1, 'Lowest', 'Highest'], updated: [-1, 'Oldest', 'Newest'], title: [1, 'A–Z', 'Z–A'], creator: [1, 'A–Z', 'Z–A'], year: [-1, 'Oldest', 'Newest'] };
+let sortDirs = {};
+try { sortDirs = JSON.parse(localStorage.getItem('sortDir') || '{}') || {}; } catch { }
+const sortDir = by => sortDirs[by] || SORT_DIR[by]?.[0] || 1;
+function sortDirUI() {
+  const by = $('#sort').value, b = $('#sort-dir'), d = SORT_DIR[by];
+  b.hidden = !d;
+  if (!d) return;
+  const up = sortDir(by) > 0;
+  b.innerHTML = `<i>${up ? '↑' : '↓'}</i><span>${up ? d[1] : d[2]}</span>`;
+  b.setAttribute('aria-label', `${up ? d[1] : d[2]} first. Tap to reverse`);
+}
+function flipSort() {
+  const by = $('#sort').value;
+  sortDirs[by] = -sortDir(by);
+  localStorage.setItem('sortDir', JSON.stringify(sortDirs));
+  render();
+}
+// Le voci vecchie avevano il verso nel nome (setDesc, valueAsc, yearAsc)
+function loadSort() {
+  const old = { setAsc: ['set', 1], setDesc: ['set', -1], valueAsc: ['value', 1], yearAsc: ['year', 1] }[localStorage.getItem('sort')];
+  if (old) {
+    localStorage.setItem('sort', old[0]); sortDirs[old[0]] = old[1];
+    localStorage.setItem('sortDir', JSON.stringify(sortDirs));
+  }
+  $('#sort').value = localStorage.getItem('sort') || 'game';
+}
+
 function sorted(list) {
   let by = $('#sort').value;
-  if ((by === 'value' || by === 'valueAsc') && valuesHidden()) by = 'game';   // l'ordine per valore rivelerebbe le carte più care
-  const creator = i => norm(i.fields?.[TYPES[i.type]?.creator]);
+  if (by === 'value' && valuesHidden()) by = 'game';   // l'ordine per valore rivelerebbe le carte più care
+  const dir = sortDir(by);
+  const name = (a, b) => norm(a.title).localeCompare(norm(b.title), 'en');
   // Numero nel set: "013/198" → 13, "LOB-EN001" → 1, "OP15-045" → 45 (senza numero in fondo)
-  const setNo = i => { const m = String(i.fields?.number || '').split('/')[0].match(/(\d+)\D*$/); return m ? Number(m[1]) : Infinity; };
-  const bySet = dir => (a, b) => gameRank(a) - gameRank(b)
-    || norm(a.fields?.set).localeCompare(norm(b.fields?.set), 'en')
-    || (setNo(a) === setNo(b) ? 0 : setNo(a) === Infinity ? 1 : setNo(b) === Infinity ? -1 : dir * (setNo(a) - setNo(b)))
-    || String(a.fields?.number || '').localeCompare(String(b.fields?.number || ''), 'en', { numeric: true })
-    || norm(a.title).localeCompare(norm(b.title), 'en');
-  // chi non ha l'anno va in fondo in tutti e due i versi
-  const yr = i => Number(i.fields?.year) || null;
-  const byYear = dir => (a, b) => (yr(a) == null) - (yr(b) == null) || dir * (yr(a) - yr(b)) || norm(a.title).localeCompare(norm(b.title), 'en');
+  const setNo = i => { const m = String(i.fields?.number || '').split('/')[0].match(/(\d+)\D*$/); return m ? Number(m[1]) : null; };
+  // chi non ha il dato va in fondo in tutti e due i versi
+  const by1 = (get, cmp = (x, y) => x - y) => (a, b) => { const x = get(a), y = get(b); return (x == null) - (y == null) || (x == null ? 0 : dir * cmp(x, y)); };
+  const text = (x, y) => x.localeCompare(y, 'en');
+  const no = by1(setNo), creator = by1(i => norm(i.fields?.[TYPES[i.type]?.creator]) || null, text);
+  const worth = by1(i => (i.value == null || i.value === '' ? null : i.value * (i.quantity || 1))), year = by1(i => Number(i.fields?.year) || null);
   const cmp = {
-    setAsc: bySet(1),
-    setDesc: bySet(-1),
-    updated: (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
-    title: (a, b) => norm(a.title).localeCompare(norm(b.title), 'en'),
-    creator: (a, b) => creator(a).localeCompare(creator(b), 'en') || norm(a.title).localeCompare(norm(b.title), 'en'),
+    set: (a, b) => gameRank(a) - gameRank(b) || norm(a.fields?.set).localeCompare(norm(b.fields?.set), 'en') || no(a, b)
+      || String(a.fields?.number || '').localeCompare(String(b.fields?.number || ''), 'en', { numeric: true }) || name(a, b),
+    updated: (a, b) => dir * ((a.updatedAt || 0) - (b.updatedAt || 0)),
+    title: (a, b) => dir * name(a, b),
+    creator: (a, b) => creator(a, b) || name(a, b),
     game: (a, b) => gameRank(a) - gameRank(b) || (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
-    year: byYear(-1),
-    yearAsc: byYear(1),
-    value: (a, b) => (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
-    // dal più economico; le carte senza valore in fondo
-    valueAsc: (a, b) => (a.value == null || a.value === '') - (b.value == null || b.value === '') || (a.value || 0) * (a.quantity || 1) - (b.value || 0) * (b.quantity || 1),
+    year: (a, b) => year(a, b) || name(a, b),
+    value: worth,
   }[by];
   return [...list].sort(cmp);
 }
@@ -416,10 +440,11 @@ function renderAll() {
   Wish.renderBar(list);
   list = Wish.filter(list);
   if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
+  sortDirUI();
   list = sorted(list);
 
   const qty = list.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
-  $('#count').textContent = `${list.length} ${list.length === 1 ? 'item' : 'items'} · ${qty} ${qty === 1 ? 'copy' : 'copies'}`;
+  $('#count').innerHTML = `<span>${list.length} ${list.length === 1 ? 'item' : 'items'} ·</span> <span>${qty} ${qty === 1 ? 'copy' : 'copies'}</span>`;
   $('#empty').hidden = list.length > 0;
 
   scheduleSnapshot();
@@ -1592,12 +1617,11 @@ function applyPrivacy() {
   eye.hidden = !privacyOn;
   eye.textContent = hidden ? '🙈' : '👁️';
   eye.setAttribute('aria-label', hidden ? 'Show values' : 'Hide values');
-  for (const v of ['value', 'valueAsc']) {
-    const opt = $(`#sort option[value="${v}"]`);
-    opt.hidden = opt.disabled = hidden;
-    if (hidden && $('#sort').value === v) $('#sort').value = 'game';
-    if (!hidden && localStorage.getItem('sort') === v) $('#sort').value = v;
-  }
+  const opt = $('#sort option[value="value"]');
+  opt.hidden = opt.disabled = hidden;
+  if (hidden && $('#sort').value === 'value') $('#sort').value = 'game';
+  if (!hidden && localStorage.getItem('sort') === 'value') $('#sort').value = 'value';
+  sortDirUI();
   $('#privacy-toggle').checked = privacyOn;
 }
 
@@ -1749,6 +1773,7 @@ function bindEvents() {
   $('#search').addEventListener('input', render);
   Explore.bind();
   $('#sort').addEventListener('change', () => { localStorage.setItem('sort', $('#sort').value); render(); });
+  $('#sort-dir').addEventListener('click', flipSort);
   $('#list').addEventListener('click', e => {
     const d = e.target.closest('[data-done]');
     if (d) { openDone(items.find(i => i.id === d.dataset.done)); return; }
@@ -1938,7 +1963,7 @@ async function init() {
     });
   }
   $('#type-select').innerHTML = Object.entries(TYPES).map(([k, d]) => `<option value="${k}">${d.icon} ${esc(d.label)}</option>`).join('');
-  $('#sort').value = localStorage.getItem('sort') || 'game';
+  loadSort();
   savePortfolios();
   renderPortfolioSelect();
   for (const step of [bindEvents, bindDateFields, bindPrivacy]) {
