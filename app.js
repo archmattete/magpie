@@ -377,7 +377,7 @@ try { sortDirs = JSON.parse(localStorage.getItem('sortDir') || '{}') || {}; } ca
 const sortDir = by => sortDirs[by] || SORT_DIR[by]?.[0] || 1;
 // Freccia quasi quadrata, 4 spessori dal più grosso: [braccio, spessore, gambo] su un'altezza di 100
 const ARROWS = [[70.4, 20.8, 25.3], [71.8, 14.7, 14.6], [67.8, 10.1, 10], [62.6, 5.2, 5.3]];
-let arrowNo = 2;
+let arrowNo = 1;
 function arrowSVG(up, n = arrowNo) {
   const [L, w, g] = ARROWS[n], k = Math.SQRT1_2, a = L * k, r = x => +x.toFixed(1);
   const half = [[a, a], [a - w * k, a + w * k], [g / 2, g / 2 + w / k], [g / 2, 100]];
