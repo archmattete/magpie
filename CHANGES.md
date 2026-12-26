@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-26 · MAGPIE · v156 — ordine semplificato: il menu dice solo per cosa, la freccia accanto il verso (localStorage sortDir, ricordato per voce; le vecchie voci setDesc/valueAsc/yearAsc si convertono da sole); menu, freccia e Select senza riquadro, simbolo di Select tondo; nei Sets la freccia sta nel pulsante attivo e ritoccandolo si inverte. SORT_DIR, sortDirUI, flipSort, arrowSVG in app.js (index.html, app.js, sets.js, wish.js, style.css, sw.js)
 - 2026-12-26 · MAGPIE · v155 — ordine per anno diviso in «Year (newest first)» e «Year (oldest first)»; chi non ha l'anno va in fondo (index.html, app.js, sw.js)
 - 2026-12-26 · MAGPIE · v154 — Yu-Gi-Oh!: il valore automatico è il prezzo TCGplayer della stampa convertito in euro (×0,86, market.autoUs); nessun valore se lo stesso codice ha più rarità e la carta non dice quale, o se è giapponese. Stesso cambio in «Where to find it» (cardimages.js, charts.js, where.js, sw.js)
 - 2026-12-26 · MAGPIE · v153 — corretto: le carte di Gym Heroes e Gym Challenge restavano «no value» (TCGdex mette il prezzo Cardmarket solo in variants_detailed); prezzo TCGplayer anche per i set vecchi divisi per edizione (1st/Unlimited); la riga «eBay sold» ora è un link alla ricerca dei venduti su eBay.it, ebaySold() (cardimages.js, charts.js, sw.js)

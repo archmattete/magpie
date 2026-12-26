@@ -375,11 +375,9 @@ const SORT_DIR = { set: [1, '1–99', '99–1'], value: [-1, 'Lowest', 'Highest'
 let sortDirs = {};
 try { sortDirs = JSON.parse(localStorage.getItem('sortDir') || '{}') || {}; } catch { }
 const sortDir = by => sortDirs[by] || SORT_DIR[by]?.[0] || 1;
-// Freccia quasi quadrata, 4 spessori dal più grosso: [braccio, spessore, gambo] su un'altezza di 100
-const ARROWS = [[70.4, 20.8, 25.3], [71.8, 14.7, 14.6], [67.8, 10.1, 10], [62.6, 5.2, 5.3]];
-let arrowNo = 1;
-function arrowSVG(up, n = arrowNo) {
-  const [L, w, g] = ARROWS[n], k = Math.SQRT1_2, a = L * k, r = x => +x.toFixed(1);
+// Freccia quasi quadrata, su un'altezza di 100: L braccio, w spessore, g gambo
+function arrowSVG(up) {
+  const L = 71.8, w = 14.7, g = 14.6, k = Math.SQRT1_2, a = L * k, r = x => +x.toFixed(1);
   const half = [[a, a], [a - w * k, a + w * k], [g / 2, g / 2 + w / k], [g / 2, 100]];
   const pts = [[0, 0], ...half, ...half.slice().reverse().map(([x, y]) => [-x, y])].map(q => q.map(r).join()).join(' ');
   return `<svg class="arr" viewBox="-54 -4 108 108" aria-hidden="true"><polygon points="${pts}"${up ? '' : ' transform="rotate(180 0 50)"'}/></svg>`;
