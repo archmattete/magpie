@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-26 · MAGPIE · v155 — ordine per anno diviso in «Year (newest first)» e «Year (oldest first)»; chi non ha l'anno va in fondo (index.html, app.js, sw.js)
 - 2026-12-26 · MAGPIE · v154 — Yu-Gi-Oh!: il valore automatico è il prezzo TCGplayer della stampa convertito in euro (×0,86, market.autoUs); nessun valore se lo stesso codice ha più rarità e la carta non dice quale, o se è giapponese. Stesso cambio in «Where to find it» (cardimages.js, charts.js, where.js, sw.js)
 - 2026-12-26 · MAGPIE · v153 — corretto: le carte di Gym Heroes e Gym Challenge restavano «no value» (TCGdex mette il prezzo Cardmarket solo in variants_detailed); prezzo TCGplayer anche per i set vecchi divisi per edizione (1st/Unlimited); la riga «eBay sold» ora è un link alla ricerca dei venduti su eBay.it, ebaySold() (cardimages.js, charts.js, sw.js)
 - 2026-12-26 · MAGPIE · v152 — carte mancanti nel visore: nuovo pulsante «Details ›» che apre un foglio dal basso (#dlg-peek) con market value, price alert e where to find, senza metterle in wishlist; impostando l'avviso la carta entra in wishlist. openPeek, drawPeek e setPeekAlert in sets.js; Where.render(item, true) disegna in #peek-where (sets.js, where.js, index.html, style.css, sw.js)

@@ -381,6 +381,9 @@ function sorted(list) {
     || (setNo(a) === setNo(b) ? 0 : setNo(a) === Infinity ? 1 : setNo(b) === Infinity ? -1 : dir * (setNo(a) - setNo(b)))
     || String(a.fields?.number || '').localeCompare(String(b.fields?.number || ''), 'en', { numeric: true })
     || norm(a.title).localeCompare(norm(b.title), 'en');
+  // chi non ha l'anno va in fondo in tutti e due i versi
+  const yr = i => Number(i.fields?.year) || null;
+  const byYear = dir => (a, b) => (yr(a) == null) - (yr(b) == null) || dir * (yr(a) - yr(b)) || norm(a.title).localeCompare(norm(b.title), 'en');
   const cmp = {
     setAsc: bySet(1),
     setDesc: bySet(-1),
@@ -388,7 +391,8 @@ function sorted(list) {
     title: (a, b) => norm(a.title).localeCompare(norm(b.title), 'en'),
     creator: (a, b) => creator(a).localeCompare(creator(b), 'en') || norm(a.title).localeCompare(norm(b.title), 'en'),
     game: (a, b) => gameRank(a) - gameRank(b) || (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
-    year: (a, b) => (Number(b.fields?.year) || 0) - (Number(a.fields?.year) || 0),
+    year: byYear(-1),
+    yearAsc: byYear(1),
     value: (a, b) => (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
     // dal più economico; le carte senza valore in fondo
     valueAsc: (a, b) => (a.value == null || a.value === '') - (b.value == null || b.value === '') || (a.value || 0) * (a.quantity || 1) - (b.value || 0) * (b.quantity || 1),
