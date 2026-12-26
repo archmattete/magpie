@@ -816,6 +816,7 @@ function openItem(item) {
   Lookup.show(!item);
   coverBtn();
   $('#btn-delete').hidden = !item;
+  $('#add-version').hidden = !(item?.type === 'carte' && !item.wishlist && !gone(item) && !jpAllHoloItem(item));
   navUI();
   formAtOpen = item ? JSON.stringify(readForm()) : '';
   $('#locations').innerHTML = [...new Set(items.map(i => i.location).filter(Boolean))].map(l => `<option value="${esc(l)}">`).join('');
@@ -918,6 +919,49 @@ function findDuplicate(data, exceptId) {
   ));
 }
 
+/* ---------- Copie della stessa carta in versioni diverse (normale, foil, reverse) ----------
+   Ogni versione è una voce a sé: finitura, prezzo e quantità propri. */
+const FINISH = { N: ['Normal', 'Normal'], F: ['✦ Foil', 'Foil / Holo'], R: ['✧ Reverse', 'Reverse holo'] };
+const finKey = v => { const f = typeof v === 'string' ? v : v?.fields?.finish || ''; return /reverse/i.test(f) ? 'R' : /foil|holo/i.test(f) ? 'F' : 'N'; };
+const sameCard = (a, b) => a.type === b.type && norm(a.title) === norm(b.title) && ['game', 'set', 'number', 'language'].every(k => norm(a.fields?.[k]) === norm(b.fields?.[k]));
+// Aggiunge una copia nella versione scelta: aumenta la voce che c'è già, altrimenti ne crea una dalla stessa carta
+async function addVersion(base, fk, list) {
+  const now = Date.now();
+  const pool = (list || items.filter(i => sameCard(i, base) && pf(i) === pf(base))).filter(i => !i.wishlist && !gone(i) && finKey(i) === fk);
+  let it = pool[0];
+  if (it) { it.quantity = (Number(it.quantity) || 1) + 1; it.updatedAt = now; }
+  else {
+    it = { id: uid(), createdAt: now, updatedAt: now, type: base.type, title: base.title, quantity: 1, wishlist: false, sold: false, location: '', loanedTo: '', loanedDate: '',
+      portfolio: pf(base), condition: '', value: null, fields: { ...base.fields, finish: FINISH[fk][1] } };
+    for (const k of ['imageUrl', 'imageExact', 'photo', 'noAutoImage', 'sref', 'pref']) if (base[k] !== undefined) it[k] = base[k];
+    items.push(it);
+  }
+  await DB.put(it);
+  if (!it.market) await priceOne(it);
+  return it;
+}
+// Finestra con poche scelte grandi: restituisce il valore scelto, null se si annulla
+function askChoice(title, text, options) {
+  return new Promise(res => {
+    const d = $('#dlg-choice'); let v = null;
+    $('#choice-title').textContent = title; $('#choice-text').textContent = text;
+    $('#choice-body').innerHTML = options.map(([k, l, sub]) => `<button type="button" class="copy-row" data-choice="${esc(k)}"><span class="cr-main"><b>${esc(l)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="cr-go">›</span></button>`).join('');
+    $('#choice-body').onclick = e => { const b = e.target.closest('[data-choice]'); if (b) { v = b.dataset.choice; d.close(); } };
+    d.addEventListener('close', () => res(v), { once: true });
+    d.showModal();
+  });
+}
+async function askVersion() {
+  const it = editing;
+  if (!it) return;
+  const have = finKey(it), all = colorKey(it) === 'pokemon' ? ['N', 'F', 'R'] : ['N', 'F'];
+  const fk = await askChoice('Add another version', `${it.title}: which version is the new copy?`, all.filter(k => k !== have).map(k => [k, FINISH[k][0], 'Saved as its own copy, with its own price']));
+  if (!fk) return;
+  await addVersion(it, fk);
+  render();
+  toast(`${FINISH[fk][0]} copy of ${it.title} added`);
+}
+
 async function saveItem(e) {
   e.preventDefault();
   const bad = ['paidDate', 'loanedDate', 'soldDate'].find(n => { const v = e.target[n].value.trim(); return v && !readDate(v); });
@@ -931,13 +975,32 @@ async function saveItem(e) {
     if (dup && !confirm(`Heads up: you already have "${dup.title}"${dup.wishlist ? ' in your wishlist' : ''}. Add it anyway?`)) return;
   }
   const now = Date.now();
+  // Più copie in una voce e versione cambiata: vale per una sola copia o per tutte?
+  let split = null;
+  const finChanged = !!editing && data.type === 'carte' && finKey(editing) !== finKey(data);
+  if (editing && data.type === 'carte' && editing.type === 'carte' && data.quantity > 1 && !data.sold && !data.gifted && !editing.wishlist && !data.wishlist) {
+    const old = editing.fields || {}, was = [], is = [];
+    if (finChanged) { was.push(FINISH[finKey(editing)][0]); is.push(FINISH[finKey(data)][0]); }
+    if (old.language && data.fields.language && old.language !== data.fields.language) { was.push(old.language); is.push(data.fields.language); }
+    if (editing.condition && data.condition && editing.condition !== data.condition) { was.push(editing.condition); is.push(data.condition); }
+    if (is.length) {
+      const n = data.quantity, rest = n - 1;
+      const c = await askChoice(`You have ${n} copies`, `Change ${was.join(', ')} → ${is.join(', ')} on:`, [
+        ['one', 'Just 1 copy', `The other ${rest === 1 ? 'one stays' : rest + ' stay'} ${was.join(', ')}`], ['all', `All ${n} copies`, `Every copy becomes ${is.join(', ')}`]]);
+      if (!c) return;
+      if (c === 'one') split = { ...editing, quantity: rest, updatedAt: now };
+    }
+  }
   const item = { ...(editing || { id: uid(), createdAt: now }), ...data, updatedAt: now };
+  if (split) { item.id = uid(); item.createdAt = now; item.quantity = 1; item.scanfp = undefined; }
   // dati trovati con la ricerca online (immagine, riferimento della carta…)
   // in modifica c'è solo se hai usato "Change cover"
   const lk = Lookup.extra();
   if (lk) { const { _autoValue, ...rest } = lk; Object.assign(item, rest); lk._auto = _autoValue; }
   // Un valore scritto a mano non viene più sovrascritto dai prezzi di mercato (svuotalo per tornare automatico)
   if (!editing ? data.value != null : data.value !== (editing.value ?? null)) item.valueManual = data.value != null || undefined;
+  // cambiata la finitura: il prezzo automatico va cercato di nuovo (foil e normale hanno prezzi diversi)
+  if (finChanged && data.value === (editing.value ?? null)) { if (split) item.valueManual = undefined; if (!item.valueManual) item.market = undefined; }
   if (lk && lk._auto != null && data.value === lk._auto) item.valueManual = undefined;   // prezzo di mercato trovato: resta automatico
   // regalo ricevuto senza prezzo d'acquisto: conta come pagato 0
   if (item.giftIn && item.paid == null) item.paid = 0;
@@ -954,6 +1017,7 @@ async function saveItem(e) {
   // Se cambiano nome, set o numero, l'immagine automatica va cercata di nuovo
   const keyOf = i => [i.title, i.fields?.game, i.fields?.set, i.fields?.number].join('|');
   if (editing && keyOf(editing) !== keyOf(item) && !item.photo && !lk?.imageUrl) { item.imageUrl = undefined; item.noAutoImage = undefined; }
+  if (split) { await DB.put(split); items[items.findIndex(i => i.id === split.id)] = split; }
   await DB.put(item);
   const idx = items.findIndex(i => i.id === item.id);
   if (idx >= 0) items[idx] = item; else items.push(item);
@@ -1768,6 +1832,7 @@ function bindEvents() {
   $('#item-form').addEventListener('input', e => e.target.classList?.remove('lk-f'));
   Lookup.bind();
   $('#item-form').addEventListener('submit', saveItem);
+  $('#add-version').addEventListener('click', askVersion);
   $('#item-form').addEventListener('change', e => { if (/finish/.test(e.target.name)) showFoil(); });
   $('#item-form').addEventListener('input', e => { if (['paid', 'value', 'quantity', 'soldPrice', 'sold'].includes(e.target.name)) updateProfit(); });
   $('#btn-delete').addEventListener('click', deleteItem);

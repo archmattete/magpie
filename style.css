@@ -1128,3 +1128,13 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 @media (min-width: 700px) { .online .lk-prints { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
 .found .sc.miss img, .found .cv-slide.miss img { filter: none; }   /* stai curiosando: carte a colori anche se non le hai */
 .cv-set { width: 100%; justify-content: center; margin-top: 10px; }
+
+/* Copie in versioni diverse: un contatore per versione nel visore, scelta in scheda */
+.cv-fins { display: flex; gap: 8px; }
+.cv-fins .cv-qty { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: space-between; padding: 5px; }
+.cv-fins .cv-qty small { flex: 0 0 100%; text-align: center; font-size: .74rem; font-weight: 700; color: var(--muted); padding-bottom: 3px; }
+.cv-fins .cv-qty small.foil { background: linear-gradient(120deg, #ff9adf, #a3d9ae, #b5ffa8, #ffe79a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cv-fins .cv-qty b { min-width: 28px; }
+.cv-fins .cv-qty.none b, .cv-qty button:disabled { opacity: .35; }
+.add-version { width: 100%; justify-content: center; margin: 2px 0 10px; }
+#choice-body .cr-main b { display: block; } #choice-body .cr-main small { color: var(--muted); }

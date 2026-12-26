@@ -92,7 +92,7 @@ const SetsView = (() => {
           const p = c.prices || {};
           const eur = Number(p.eur || p.eur_foil) || null;
           return { k: c.id, cn: c.collector_number, n: numOf(c.collector_number), name: c.name, img: im.small, big: im.normal || im.large,
-            imgUrl: im.normal, price: eur, priceFoil: Number(p.eur_foil) || null, cur: '€', main, rarity: c.rarity };
+            imgUrl: im.normal, price: eur, priceFoil: Number(p.eur_foil) || null, cur: '€', main, rarity: c.rarity, fins: [...(c.finishes || []).includes('nonfoil') ? ['N'] : [], ...(c.finishes || []).some(f => f !== 'nonfoil') ? ['F'] : []] };
         }),
       };
       if (!out.cards.some(c => c.main)) out.cards.forEach(c => { c.main = true; });   // set senza numerazione "principale"
@@ -433,32 +433,39 @@ const SetsView = (() => {
     const wish = (ownedIn(s, grp, c, 'wish') || [])[0];
     let it;
     if (wish) { it = wish; it.wishlist = false; it.updatedAt = Date.now(); }
-    else { it = newWish(s, c); it.wishlist = false; items.push(it); }
+    else { it = newWish(s, c); it.wishlist = false; const fs = finsOf(s, c); if (!fs.includes('N')) it.fields.finish = FINISH[fs[0]][1]; items.push(it); }
     await DB.put(it);
     if (!it.market) priceOne(it);
     await backfillHistory().catch(() => {});
     G_CACHE = await groups(); render(); renderSet();
     toast(`${c.name} added to your collection${wish ? ' (moved from the wishlist)' : ''} · tap the card to edit language and condition`, 4500);
   }
-  // ＋/− dalla vista a schermo intero: cambia la quantità della copia normale (o della prima);
-  // con tutte le copie a ×1, il − toglie l'ultima copia aggiunta (chiedendo conferma)
-  async function changeQty(k, d) {
+  // Versioni che esistono per una carta (più quelle che hai già, qualunque siano)
+  function finsOf(s, c, own) {
+    const base = c.fins?.length ? c.fins : s.ja && jpAllHolo(s.id) ? ['F'] : s.g === 'pokemon' ? ['N', 'F', 'R'] : ['N'];
+    return ['N', 'F', 'R'].filter(k => base.includes(k) || (own || []).some(i => finKey(i) === k));
+  }
+  // ＋/− dalla vista a schermo intero, per ogni versione (normale, foil, reverse);
+  // con tutte le copie di quella versione a ×1, il − toglie l'ultima aggiunta (chiedendo conferma)
+  async function changeQty(k, d, fk) {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
     const c = s.cards.find(x => x.k === k);
-    const own = ownedIn(s, grp, c);
-    if (!own) return;
+    const all = ownedIn(s, grp, c);
+    if (!all) return;
     const q = i => Number(i.quantity) || 1;
-    const pref = [...own.filter(i => !isFoil(i)), ...own.filter(isFoil)];
-    if (d > 0 || pref.some(i => q(i) > 1)) {
-      const it = d > 0 ? pref[0] : pref.find(i => q(i) > 1);
+    const own = all.filter(i => finKey(i) === fk);
+    if (d > 0) await addVersion(own[0] || all[0], fk, own);
+    else if (!own.length) return;
+    else if (own.some(i => q(i) > 1)) {
+      const it = own.find(i => q(i) > 1);
       it.quantity = q(it) + d; it.updatedAt = Date.now();
       await DB.put(it);
     } else {
       const it = [...own].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
       const f = it.fields || {};
       const desc = [f.language, f.condition || it.condition, isFoil(it) ? 'foil' : ''].filter(Boolean).join(', ');
-      if (!confirm(own.length > 1 ? `Remove this copy of ${c.name}${desc ? ` (${desc})` : ''} from your collection?` : `Remove ${c.name} from your collection?`)) return;
+      if (!confirm(all.length > 1 ? `Remove this copy of ${c.name}${desc ? ` (${desc})` : ''} from your collection?` : `Remove ${c.name} from your collection?`)) return;
       await DB.delete(it.id); Sync.markDeleted(it.id);
       items = items.filter(i => i.id !== it.id);
     }
@@ -625,11 +632,13 @@ const SetsView = (() => {
     const pt = cardTrend(s, c);   // Pokémon: l'elenco del set non ha prezzi, si usa quello dello storico
     const ownVal = own?.find(i => i.value != null)?.value;   // ultima risorsa: il valore salvato nella carta posseduta
     const price = c.price != null ? priceText(c.price, c.cur) : pt?.now != null ? moneyText(pt.now) : ownVal != null ? moneyText(ownVal) : '';
+    const fins = finsOf(s, c, own);
+    const stepper = k => { const x = qtyOf((own || []).filter(i => finKey(i) === k)); return `<div class="cv-qty${x ? '' : ' none'}">${fins.length > 1 ? `<small class="${k === 'N' ? '' : 'foil'}">${FINISH[k][0]}</small>` : ''}<button data-cv="minus" data-fin="${k}" aria-label="One less ${FINISH[k][1]}"${x ? '' : ' disabled'}>−</button><b>${x ? '×' + x : '0'}</b><button data-cv="plus" data-fin="${k}" aria-label="One more ${FINISH[k][1]}">＋</button></div>`; };
     $('#cv-info').innerHTML = `
       <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
         ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt, !!own)}</span>` : ''}</div>
-      <div class="cv-btns">${own ? `<div class="cv-qty"><button data-cv="minus" aria-label="One less">−</button><b>×${n + f}</b><button data-cv="plus" aria-label="One more">＋</button></div><button class="btn primary" data-cv="open">Open card ›</button>`
+      ${own && fins.length > 1 ? `<div class="cv-fins">${fins.map(stepper).join('')}</div>` : ''}<div class="cv-btns">${own ? `${fins.length > 1 ? '' : stepper(fins[0])}<button class="btn primary" data-cv="open">Open card ›</button>`
         : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>${st.from ? `<button class="btn cv-set" data-cv="set">🗂 More from ${esc(s.name)} · ${s.cards.length} cards</button>` : ''}`;
     // le immagini vicine si caricano in anticipo
     for (const d of [2, -2]) { const x = cards[cv.i + d]; const u = x && imgOf(s, grp, x, true); if (u) new Image().src = u; }
@@ -677,8 +686,8 @@ const SetsView = (() => {
       b.disabled = true;
       if (b.dataset.cv === 'own') await addOwned(c.k);
       if (b.dataset.cv === 'wish') await toggleWish(c.k);
-      if (b.dataset.cv === 'plus') { if (typeof playTreasure === 'function') playTreasure(false, 'ding'); await changeQty(c.k, 1); }   // un "ding" delicato a ogni copia aggiunta
-      if (b.dataset.cv === 'minus') { if (typeof playTreasure === 'function') playTreasure(false, 'tin'); await changeQty(c.k, -1); }   // un "tin" più grave quando togli una copia
+      if (b.dataset.cv === 'plus') { if (typeof playTreasure === 'function') playTreasure(false, 'ding'); await changeQty(c.k, 1, b.dataset.fin); }   // un "ding" delicato a ogni copia aggiunta
+      if (b.dataset.cv === 'minus') { if (typeof playTreasure === 'function') playTreasure(false, 'tin'); await changeQty(c.k, -1, b.dataset.fin); }   // un "tin" più grave quando togli una copia
       // con un filtro (es. "Missing") la carta può uscire dall'elenco: resta sulla stessa posizione
       const now = cvList().cards, at = now.findIndex(x => x.k === c.k);
       if (at >= 0) cv.i = at;
