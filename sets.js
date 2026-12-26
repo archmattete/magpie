@@ -633,12 +633,13 @@ const SetsView = (() => {
     const ownVal = own?.find(i => i.value != null)?.value;   // ultima risorsa: il valore salvato nella carta posseduta
     const price = c.price != null ? priceText(c.price, c.cur) : pt?.now != null ? moneyText(pt.now) : ownVal != null ? moneyText(ownVal) : '';
     const fins = finsOf(s, c, own);
-    const stepper = k => { const x = qtyOf((own || []).filter(i => finKey(i) === k)); return `<div class="cv-qty${x ? '' : ' none'}">${fins.length > 1 ? `<small class="${k === 'N' ? '' : 'foil'}">${FINISH[k][0]}</small>` : ''}<button data-cv="minus" data-fin="${k}" aria-label="One less ${FINISH[k][1]}"${x ? '' : ' disabled'}>−</button><b>${x ? '×' + x : '0'}</b><button data-cv="plus" data-fin="${k}" aria-label="One more ${FINISH[k][1]}">＋</button></div>`; };
+    // contatori minimi, con gli stessi simboli dei bollini nella griglia: ×2 normali, ✦1 foil, ✧1 reverse
+    const stepper = k => { const x = qtyOf((own || []).filter(i => finKey(i) === k)); return `<div class="cv-qty${fins.length > 1 ? ' mini' : ''}${x ? '' : ' none'}"><button data-cv="minus" data-fin="${k}" aria-label="One less ${FINISH[k][1]}"${x ? '' : ' disabled'}>−</button><b class="${k === 'N' ? '' : 'foil'}" title="${FINISH[k][1]}">${{ N: '×', F: '✦', R: '✧' }[k]}${x}</b><button data-cv="plus" data-fin="${k}" aria-label="One more ${FINISH[k][1]}">＋</button></div>`; };
     $('#cv-info').innerHTML = `
       <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
         ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt, !!own)}</span>` : ''}</div>
-      ${own && fins.length > 1 ? `<div class="cv-fins">${fins.map(stepper).join('')}</div>` : ''}<div class="cv-btns">${own ? `${fins.length > 1 ? '' : stepper(fins[0])}<button class="btn primary" data-cv="open">Open card ›</button>`
+      <div class="cv-btns">${own ? `${fins.map(stepper).join('')}<button class="btn primary" data-cv="open">${fins.length > 1 ? 'Open' : 'Open card'} ›</button>`
         : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>${st.from ? `<button class="btn cv-set" data-cv="set">🗂 More from ${esc(s.name)} · ${s.cards.length} cards</button>` : ''}`;
     // le immagini vicine si caricano in anticipo
     for (const d of [2, -2]) { const x = cards[cv.i + d]; const u = x && imgOf(s, grp, x, true); if (u) new Image().src = u; }
