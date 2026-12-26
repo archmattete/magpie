@@ -375,13 +375,14 @@ const SORT_DIR = { set: [1, '1–99', '99–1'], value: [-1, 'Lowest', 'Highest'
 let sortDirs = {};
 try { sortDirs = JSON.parse(localStorage.getItem('sortDir') || '{}') || {}; } catch { }
 const sortDir = by => sortDirs[by] || SORT_DIR[by]?.[0] || 1;
-// Freccia disegnata (punta larga, gambo lungo): w è lo spessore, 1.4 sottile … 5 grossa
-let ARROW_W = 2.2;
-function arrowSVG(up, w = ARROW_W) {
-  const k = Math.SQRT1_2, L = 11, x = 12 + L * k, y = 3 + L * k, r = n => +n.toFixed(2), s = r(3 + w / 2 + w / k);
-  const half = [[x, y], [x - w * k, y + w * k], [12 + w / 2, s], [12 + w / 2, 21]];
-  const pts = [[12, 3], ...half, ...half.slice().reverse().map(([a, b]) => [24 - a, b])].map(p => p.map(r).join()).join(' ');
-  return `<svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><polygon points="${pts}"${up ? '' : ' transform="rotate(180 12 12)"'}/></svg>`;
+// Freccia quasi quadrata, 4 spessori dal più grosso: [braccio, spessore, gambo] su un'altezza di 100
+const ARROWS = [[70.4, 20.8, 25.3], [71.8, 14.7, 14.6], [67.8, 10.1, 10], [62.6, 5.2, 5.3]];
+let arrowNo = 2;
+function arrowSVG(up, n = arrowNo) {
+  const [L, w, g] = ARROWS[n], k = Math.SQRT1_2, a = L * k, r = x => +x.toFixed(1);
+  const half = [[a, a], [a - w * k, a + w * k], [g / 2, g / 2 + w / k], [g / 2, 100]];
+  const pts = [[0, 0], ...half, ...half.slice().reverse().map(([x, y]) => [-x, y])].map(q => q.map(r).join()).join(' ');
+  return `<svg class="arr" viewBox="-54 -4 108 108" aria-hidden="true"><polygon points="${pts}"${up ? '' : ' transform="rotate(180 0 50)"'}/></svg>`;
 }
 function sortDirUI() {
   const by = $('#sort').value, b = $('#sort-dir'), d = SORT_DIR[by];
