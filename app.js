@@ -82,6 +82,7 @@ const TYPES = {
       { key: 'finish', label: 'Finish', options: ['Normal', 'Foil / Holo', 'Reverse holo', 'Other'] },
       { key: 'edition', label: 'Edition', options: ['1st Edition', 'Unlimited', 'Limited', 'Other'] },
       { key: 'language', label: 'Language' },
+      { key: 'year', label: 'Year', type: 'number' },
       { key: 'grade', label: 'Grade (e.g. PSA 10)', wide: true },
     ],
     sub: f => [f.product && f.product !== 'Single card' && f.product, f.game, f.set, f.number && '#' + f.number],
@@ -796,6 +797,15 @@ function renderTypeFields(type, values = {}) {
     (type === 'videogiochi' && /^https:\/\/www\.igdb\.com\//.test(editing?.igdbUrl || '') ? `<div class="wide bgg-credit">Data from <a href="${esc(editing.igdbUrl)}" target="_blank" rel="noopener">IGDB.com</a></div>` : '');
 }
 
+// Carte: l'anno è quello di uscita del set e si compila da solo. Si salva sulla carta solo se lo cambi a mano
+function autoYear() {
+  const x = $('#item-form').elements.f_year;
+  if (!x || !editing || $('#type-select').value !== 'carte' || x.value) return;
+  const y = sortYear({ ...editing, fields: { ...editing.fields, year: undefined } });
+  if (y) x.value = x.dataset.auto = String(y);
+  else SetsView.loadDates([editing], autoYear);
+}
+
 // "Change cover": libri, fumetti, manga, film e musica (edizioni online o foto tua)
 const coverBtn = () => { $('#photo-cover').hidden = !Lookup.coverTypes.includes($('#type-select').value); };
 function showPhoto(src) {
@@ -825,6 +835,7 @@ function openItem(item) {
   form.portfolio.innerHTML = portfolios.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   form.portfolio.value = item ? pf(item) : (currentPortfolio !== 'tutti' ? currentPortfolio : portfolios[0].id);
   renderTypeFields(type, item?.fields);
+  autoYear();
   if (item) {
     form.title.value = item.title || '';
     form.condition.value = item.condition || '';
@@ -929,7 +940,7 @@ function readForm() {
   const fields = {};
   for (const f of TYPES[type].fields) {
     const v = form[`f_${f.key}`].value.trim();
-    if (v) fields[f.key] = f.type === 'number' ? Number(v) : v;
+    if (v && v !== form[`f_${f.key}`].dataset.auto) fields[f.key] = f.type === 'number' ? Number(v) : v;
   }
   const num = v => (v === '' ? null : Number(v));
   return {
