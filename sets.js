@@ -115,20 +115,25 @@ const SetsView = (() => {
       const cards = [];
       let url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(`e:${key} unique:prints`)}&order=set&dir=asc`;
       while (url) { const j = await cj(url); cards.push(...(j.data || [])); url = j.has_more ? j.next_page : null; if (url) await sleep(110); }
+      // i token stanno in un set a parte, con una "t" davanti (tmt → ttmt); se non esiste, niente filtro Tokens
+      const tset = 't' + key;
+      const toks = meta.set_type === 'token' ? [] : await cj(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(`e:${tset} t:token unique:prints`)}&order=set&dir=asc`).then(j => j.data || []).catch(() => []);
       const ps = meta.printed_size;
+      const conv = c => {
+        const im = c.image_uris || c.card_faces?.[0]?.image_uris || {};
+        const fx = c.frame_effects || [];
+        const plain = /^\d+$/.test(c.collector_number);
+        const main = ps ? plain && Number(c.collector_number) <= ps
+          : plain && c.border_color !== 'borderless' && !fx.includes('extendedart') && !fx.includes('showcase') && !c.promo;
+        const p = c.prices || {};
+        const eur = Number(p.eur || p.eur_foil) || null;
+        return { k: c.id, cn: c.collector_number, n: numOf(c.collector_number), name: c.name, img: im.small, big: im.normal || im.large,
+          imgUrl: im.normal, price: eur, priceFoil: Number(p.eur_foil) || null, cur: '€', main, rarity: c.rarity, fins: [...(c.finishes || []).includes('nonfoil') ? ['N'] : [], ...(c.finishes || []).some(f => f !== 'nonfoil') ? ['F'] : []] };
+      };
       const out = {
         g, key, name: meta.name, date: meta.released_at, icon: meta.icon_svg_uri, iconSvg: true,
-        cards: cards.map(c => {
-          const im = c.image_uris || c.card_faces?.[0]?.image_uris || {};
-          const fx = c.frame_effects || [];
-          const plain = /^\d+$/.test(c.collector_number);
-          const main = ps ? plain && Number(c.collector_number) <= ps
-            : plain && c.border_color !== 'borderless' && !fx.includes('extendedart') && !fx.includes('showcase') && !c.promo;
-          const p = c.prices || {};
-          const eur = Number(p.eur || p.eur_foil) || null;
-          return { k: c.id, cn: c.collector_number, n: numOf(c.collector_number), name: c.name, img: im.small, big: im.normal || im.large,
-            imgUrl: im.normal, price: eur, priceFoil: Number(p.eur_foil) || null, cur: '€', main, rarity: c.rarity, fins: [...(c.finishes || []).includes('nonfoil') ? ['N'] : [], ...(c.finishes || []).some(f => f !== 'nonfoil') ? ['F'] : []] };
-        }),
+        cards: cards.map(conv),
+        toks: toks.map(c => ({ ...conv(c), main: false, tok: tset, tokName: c.set_name })).sort((a, b) => a.n - b.n),
       };
       if (!out.cards.some(c => c.main)) out.cards.forEach(c => { c.main = true; });   // set senza numerazione "principale"
       return out;
@@ -204,6 +209,7 @@ const SetsView = (() => {
   }
   // Una carta è "posseduta" se combacia per id, oppure (Magic) per numero di collezione
   function ownedIn(s, grp, c, bag = 'own') {
+    if (c.tok) grp = G_CACHE?.get(`magic:${c.tok}`);   // i token posseduti stanno nel gruppo del loro set
     const m = grp?.[bag];
     if (!m) return null;
     if (m.has(c.k)) return m.get(c.k);
@@ -239,6 +245,9 @@ const SetsView = (() => {
   }
   const qtyOf = list => (list || []).reduce((t, i) => t + (Number(i.quantity) || 1), 0);
 
+  const allOf = s => (s.toks?.length ? [...s.cards, ...s.toks] : s.cards);
+  // carte su cui lavorano "Wishlist missing" e "Print missing"
+  const baseOf = s => (st.filter === 'tok' && st.view === 'grid' ? s.toks || [] : s.cards.filter(c => st.variants || c.main));
   function stats(s, grp) {
     const main = s.cards.filter(c => c.main);
     const have = main.filter(c => ownedIn(s, grp, c)).length;
@@ -312,6 +321,7 @@ const SetsView = (() => {
   function visibleCards(s, grp) {
     let cards = s.cards.filter(c => st.variants || c.main || ownedIn(s, grp, c));
     if (st.view === 'grid') {
+      if (st.filter === 'tok') cards = s.toks || [];
       if (st.filter === 'own') cards = cards.filter(c => ownedIn(s, grp, c));
       if (st.filter === 'miss') cards = cards.filter(c => !ownedIn(s, grp, c));
       if (st.sort === 'name') cards = [...cards].sort((a, b) => a.name.localeCompare(b.name));
@@ -374,7 +384,7 @@ const SetsView = (() => {
       </div>
       ${s.g !== 'yugioh' ? '<button class="btn scanbtn" id="sets-scan">📷 Scan a binder page</button>' : ''}
       <div class="seg">${['grid', 'binder'].map(v => `<button class="${st.view === v ? 'on' : ''}" data-view="${v}">${v === 'grid' ? 'Grid' : 'Binder pages'}</button>`).join('')}</div>
-      ${st.view === 'grid' ? `<div class="fchips">${chip('filter', 'all', 'All')}${chip('filter', 'own', `Owned ${t.have + (st.variants ? t.extra : 0)}`)}${chip('filter', 'miss', `Missing ${missing.length}`)}
+      ${st.view === 'grid' ? `<div class="fchips">${chip('filter', 'all', 'All')}${chip('filter', 'own', `Owned ${t.have + (st.variants ? t.extra : 0)}`)}${chip('filter', 'miss', `Missing ${missing.length}`)}${s.toks?.length ? chip('filter', 'tok', `Tokens ${s.toks.filter(c => ownedIn(s, grp, c)).length}/${s.toks.length}`) : ''}
         ${chip('sort', 'num', '№ ↑')}${chip('sort', 'name', 'Name')}${s.cards.some(c => c.price != null) ? chip('sort', 'value', 'Value') : ''}</div>` : ''}
       ${grid}
       <div class="sets-actions"><button class="btn" id="sets-wishall">♡ Wishlist missing</button><button class="btn primary" id="sets-print">🖨 Print missing</button></div>`;
@@ -424,21 +434,21 @@ const SetsView = (() => {
     const now = Date.now();
     return { id: uid(), createdAt: now, updatedAt: now, type: 'carte', title: c.name, quantity: 1, wishlist: true, sold: false, location: '', loanedTo: '', loanedDate: '',
       portfolio: newPf(), condition: '',
-      fields: { game: gameLabel(s.g), product: 'Single card', set: s.ja ? `${s.id}: ${s.rawName}` : s.name, number: c.cn, language: s.ja ? 'JP' : 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '', ...(s.ja && jpAllHolo(s.id) ? { finish: 'Foil / Holo' } : {}) },
+      fields: { game: gameLabel(s.g), product: 'Single card', set: s.ja ? `${s.id}: ${s.rawName}` : c.tokName || s.name, number: c.cn, language: s.ja ? 'JP' : 'EN', rarity: c.rarity ? c.rarity[0].toUpperCase() + c.rarity.slice(1) : '', ...(s.ja && jpAllHolo(s.id) ? { finish: 'Foil / Holo' } : {}) },
       imageUrl: c.imgUrl, imageExact: true, value: c.cur === '€' && c.price != null ? c.price : null,
-      ...(s.g === 'magic' ? { sref: { set: s.key, cn: c.cn, id: c.k } } : {}),
+      ...(s.g === 'magic' ? { sref: { set: c.tok || s.key, cn: c.cn, id: c.k } } : {}),
       ...(s.g === 'pokemon' ? { pref: { set: s.id, n: c.cn, ...(s.ja ? { lang: 'ja' } : {}) } } : {}) };
   }
   // dalla ricerca online (explore.js): ♡ su una carta senza aprire il set
   async function wish(g, key, k) {
     const s = await loadSet(g, key); G_CACHE = await groups();
     const old = { g: st.g, key: st.key }; st.g = g; st.key = key;
-    const c = s.cards.find(x => String(x.k) === String(k)); if (!c) throw new Error('card');
+    const c = allOf(s).find(x => String(x.k) === String(k)); if (!c) throw new Error('card');
     await toggleWish(c.k); Object.assign(st, old);
   }
   // … e la carta aperta nel visore, con il resto del set da scorrere; chiudendo il set si torna alla ricerca
   async function show(g, key, k) {
-    const s = await loadSet(g, key), c = s.cards.find(x => String(x.k) === String(k)); if (!c) throw new Error('card');
+    const s = await loadSet(g, key), c = allOf(s).find(x => String(x.k) === String(k)); if (!c) throw new Error('card');
     G_CACHE = await groups();
     Object.assign(st, { g, key, screen: 'set', view: 'grid', filter: 'all', sort: 'num', from: 'search' });
     if (!c.main) st.variants = true;   // una rara speciale: si vedono anche le altre (solo per questa volta)
@@ -448,7 +458,7 @@ const SetsView = (() => {
   async function toggleWish(k) {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
-    const c = s.cards.find(x => x.k === k);
+    const c = allOf(s).find(x => x.k === k);
     const have = ownedIn(s, grp, c, 'wish');
     if (have) {
       for (const i of have) { await DB.delete(i.id); Sync.markDeleted(i.id); }
@@ -466,7 +476,7 @@ const SetsView = (() => {
   async function addOwned(k) {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
-    const c = s.cards.find(x => x.k === k);
+    const c = allOf(s).find(x => x.k === k);
     const wish = (ownedIn(s, grp, c, 'wish') || [])[0];
     let it;
     if (wish) { it = wish; it.wishlist = false; it.updatedAt = Date.now(); }
@@ -487,7 +497,7 @@ const SetsView = (() => {
   async function changeQty(k, d, fk) {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
-    const c = s.cards.find(x => x.k === k);
+    const c = allOf(s).find(x => x.k === k);
     const all = ownedIn(s, grp, c);
     if (!all) return;
     const q = i => Number(i.quantity) || 1;
@@ -511,7 +521,7 @@ const SetsView = (() => {
   async function wishAll() {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
-    const miss = s.cards.filter(c => (st.variants || c.main) && !ownedIn(s, grp, c) && !ownedIn(s, grp, c, 'wish'));
+    const miss = baseOf(s).filter(c => !ownedIn(s, grp, c) && !ownedIn(s, grp, c, 'wish'));
     if (!miss.length) { toast('All missing cards are already in the wishlist'); return; }
     if (!confirm(`Add ${miss.length} missing cards of ${s.name} to the wishlist?`)) return;
     const add = miss.map(c => newWish(s, c));
@@ -579,7 +589,7 @@ const SetsView = (() => {
   function askPrint() {
     const s = sets.get(`${st.g}:${st.key}`);
     const grp = G_CACHE.get(`${st.g}:${st.key}`);
-    const miss = s.cards.filter(c => (st.variants || c.main) && !ownedIn(s, grp, c));
+    const miss = baseOf(s).filter(c => !ownedIn(s, grp, c));
     const wished = miss.filter(c => ownedIn(s, grp, c, 'wish'));
     const sheets = n => `${n} ${n === 1 ? 'card' : 'cards'} · ${Math.ceil(n / 9)} ${Math.ceil(n / 9) === 1 ? 'sheet' : 'sheets'}`;
     $('#prt-opts').innerHTML = `
@@ -675,7 +685,7 @@ const SetsView = (() => {
     $('#cv-info').innerHTML = `
       <div class="cv-name"><span class="no">${esc(c.cn)}</span><b>${esc(c.name)}</b></div>
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
-        ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt, !!own)}</span>` : ''}</div>
+        ${c.tok ? '<span>Token</span>' : !c.main ? '<span>Special rare</span>' : ''}${c.rarity && !c.tok ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt, !!own)}</span>` : ''}</div>
       <div class="cv-btns">${own ? `${fins.map(stepper).join('')}<button class="btn primary" data-cv="open">${fins.length > 1 ? 'Open' : 'Open card'} ›</button>`
         : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button><button class="btn cv-det" data-cv="peek">Details ›</button>`}</div>${st.from ? `<button class="btn cv-set" data-cv="set">🗂 More from ${esc(s.name)} · ${s.cards.length} cards</button>` : ''}`;
     // le immagini vicine si caricano in anticipo
