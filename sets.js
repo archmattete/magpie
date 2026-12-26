@@ -47,6 +47,41 @@ const SetsView = (() => {
     return null;
   }
 
+  /* ---------- Data di uscita dei set, per ordinare le carte per anno ----------
+     Per ogni gioco un elenco { codice del set o 'n:nome': data }, scaricato solo quando serve e tenuto una settimana. */
+  const DATES = (() => { try { return JSON.parse(localStorage.getItem('setDates') || '{}') || {}; } catch { return {}; } })();
+  const dn = s => 'n:' + norm(s);
+  function dateOf(i) {
+    const g = i.type === 'carte' && colorKey(i), m = DATES[g]?.m;
+    if (!m) return null;
+    const r = refFor(i), set = String(i.fields?.set || '').replace(/·.*$/, ''), n = m[dn(set)] || m[dn(set.replace(/^[A-Za-z0-9.-]+:\s*/, ''))];
+    if (g === 'yugioh') return n || m[r?.code] || null;
+    return m[r?.key] || n || null;
+  }
+  const DATE_SRC = {
+    pokemon: async () => {
+      const j = await (await fetch('https://api.tcgdex.net/v2/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: '{en:sets{id name releaseDate} ja:sets @locale(lang:"ja"){id name releaseDate}}' }) })).json();
+      return [...j.data.ja.map(s => ['ja:' + s.id, s.name, s.releaseDate]), ...j.data.en.map(s => [s.id, s.name, s.releaseDate])];
+    },
+    magic: async () => (await (await fetch('https://api.scryfall.com/sets', { headers: { Accept: 'application/json' } })).json()).data.map(s => [s.code, s.name, s.released_at]),
+    yugioh: async () => (await (await fetch('https://db.ygoprodeck.com/api/v7/cardsets.php')).json()).map(s => [s.set_code, s.set_name, s.tcg_date]),
+  };
+  const datesBusy = new Set();
+  function loadDates(list, done) {
+    for (const g of new Set(list.filter(i => i.type === 'carte').map(colorKey))) {
+      if (!DATE_SRC[g] || datesBusy.has(g) || navigator.onLine === false || Date.now() - (DATES[g]?.at || 0) < 7 * 864e5) continue;
+      datesBusy.add(g);
+      DATE_SRC[g]().then(rows => {
+        const m = {};
+        for (const [id, name, d] of rows) if (/^[12]\d{3}/.test(d || '')) { m[dn(name)] ??= d; if (!m[id] || d < m[id]) m[id] = d; }
+        DATES[g] = { at: Date.now(), m };
+        try { localStorage.setItem('setDates', JSON.stringify(DATES)); } catch { }
+        datesBusy.delete(g); done();
+      }).catch(() => setTimeout(() => datesBusy.delete(g), 60e3));   // senza rete: riprova più tardi
+    }
+  }
+
   // Magic: set e numero da Scryfall (una volta sola, poi restano salvati sulla carta)
   async function ensureMagicRefs() {
     const need = items.filter(i => i.type === 'carte' && colorKey(i) === 'magic' && !i.sref && CardImages.refOf(i)?.src === 'scryfall');
@@ -799,5 +834,5 @@ const SetsView = (() => {
     window.addEventListener('resize', () => { if (!$('#print-view').hidden) fitSheets(); });
   }
 
-  return { open, bind, refFor, cj, show, wish };
+  return { open, bind, refFor, cj, show, wish, dateOf, loadDates };
 })();

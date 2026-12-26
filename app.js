@@ -371,7 +371,7 @@ function renderGames(list) {
 }
 
 /* Ordine: il menu dice per cosa, la freccia accanto il verso (ricordato per ogni voce). [verso iniziale, ↑, ↓] */
-const SORT_DIR = { set: [1, '1–99', '99–1'], value: [-1, 'Lowest', 'Highest'], updated: [-1, 'Oldest', 'Newest'], title: [1, 'A–Z', 'Z–A'], creator: [1, 'A–Z', 'Z–A'], year: [-1, 'Oldest', 'Newest'] };
+const SORT_DIR = { set: [1, 'A–Z, 1–99', 'Z–A, 99–1'], value: [-1, 'Lowest', 'Highest'], updated: [-1, 'Oldest', 'Newest'], title: [1, 'A–Z', 'Z–A'], creator: [1, 'A–Z', 'Z–A'], year: [-1, 'Oldest', 'Newest'] };
 let sortDirs = {};
 try { sortDirs = JSON.parse(localStorage.getItem('sortDir') || '{}') || {}; } catch { }
 const sortDir = by => sortDirs[by] || SORT_DIR[by]?.[0] || 1;
@@ -408,6 +408,18 @@ function loadSort() {
   $('#sort').value = localStorage.getItem('sort') || 'game';
 }
 
+// Anno di un oggetto; per le carte è l'anno di uscita del set
+const sortYear = i => Number(i.fields?.year) || Number(String(SetsView.dateOf(i) || '').slice(0, 4)) || null;
+// Le voci che nella categoria aperta non ordinerebbero nulla non si vedono (la scelta resta ricordata per le altre)
+function sortOptions() {
+  const cards = currentTab === 'carte', other = !!TYPES[currentTab] && !cards;
+  const off = { value: valuesHidden(), creator: cards, set: other };
+  for (const [k, no] of Object.entries(off)) { const o = $(`#sort option[value="${k}"]`); o.hidden = o.disabled = no; }
+  const want = localStorage.getItem('sort') || 'game';
+  $('#sort').value = off[want] ? 'game' : want;
+  sortDirUI();
+}
+
 function sorted(list) {
   let by = $('#sort').value;
   if (by === 'value' && valuesHidden()) by = 'game';   // l'ordine per valore rivelerebbe le carte più care
@@ -418,16 +430,17 @@ function sorted(list) {
   // chi non ha il dato va in fondo in tutti e due i versi
   const by1 = (get, cmp = (x, y) => x - y) => (a, b) => { const x = get(a), y = get(b); return (x == null) - (y == null) || (x == null ? 0 : dir * cmp(x, y)); };
   const text = (x, y) => x.localeCompare(y, 'en');
-  const no = by1(setNo), creator = by1(i => norm(i.fields?.[TYPES[i.type]?.creator]) || null, text);
-  const worth = by1(i => (i.value == null || i.value === '' ? null : i.value * (i.quantity || 1))), year = by1(i => Number(i.fields?.year) || null);
+  const no = by1(setNo), creator = by1(i => (i.type === 'carte' ? null : norm(i.fields?.[TYPES[i.type]?.creator]) || null), text);
+  const worth = by1(i => (i.value == null || i.value === '' ? null : i.value * (i.quantity || 1))), year = by1(i => sortYear(i)), day = by1(i => SetsView.dateOf(i), text);
+  const inSet = (a, b) => text(norm(a.fields?.set), norm(b.fields?.set)) || (setNo(a) ?? 1e9) - (setNo(b) ?? 1e9);
   const cmp = {
-    set: (a, b) => gameRank(a) - gameRank(b) || norm(a.fields?.set).localeCompare(norm(b.fields?.set), 'en') || no(a, b)
+    set: (a, b) => gameRank(a) - gameRank(b) || by1(i => norm(i.fields?.set) || null, text)(a, b) || no(a, b)
       || String(a.fields?.number || '').localeCompare(String(b.fields?.number || ''), 'en', { numeric: true }) || name(a, b),
     updated: (a, b) => dir * ((a.updatedAt || 0) - (b.updatedAt || 0)),
     title: (a, b) => dir * name(a, b),
     creator: (a, b) => creator(a, b) || name(a, b),
     game: (a, b) => gameRank(a) - gameRank(b) || (b.value || 0) * (b.quantity || 1) - (a.value || 0) * (a.quantity || 1),
-    year: (a, b) => year(a, b) || name(a, b),
+    year: (a, b) => year(a, b) || day(a, b) || inSet(a, b) || name(a, b),
     value: worth,
   }[by];
   return [...list].sort(cmp);
@@ -449,7 +462,8 @@ function renderAll() {
   Wish.renderBar(list);
   list = Wish.filter(list);
   if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
-  sortDirUI();
+  sortOptions();
+  if ($('#sort').value === 'year') SetsView.loadDates(list, render);
   list = sorted(list);
 
   const qty = list.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
@@ -463,6 +477,7 @@ function renderAll() {
   renderHero(list);
   navList = list.map(i => i.id);
   const trend = trendStart(list);
+  const byYear = $('#sort').value === 'year';   // ordinando per anno, sotto le carte si legge l'anno del set
 
   $('#list').innerHTML = list.map(i => {
     const def = TYPES[i.type] || { icon: '❔', label: '' };
@@ -523,7 +538,7 @@ function renderAll() {
       </div>
       <div class="info">
         <div class="t">${esc(i.title)}</div>
-        <div class="s">${esc(subtitle(i))}</div>
+        <div class="s">${esc(byYear && i.type === 'carte' && sortYear(i) ? [sortYear(i), f.set, f.number && '#' + f.number].filter(Boolean).join(' · ') : subtitle(i))}</div>
         <div class="price">${price}${badges.join('')}</div>
       </div>
     </button>`;
@@ -1626,11 +1641,7 @@ function applyPrivacy() {
   eye.hidden = !privacyOn;
   eye.textContent = hidden ? '🙈' : '👁️';
   eye.setAttribute('aria-label', hidden ? 'Show values' : 'Hide values');
-  const opt = $('#sort option[value="value"]');
-  opt.hidden = opt.disabled = hidden;
-  if (hidden && $('#sort').value === 'value') $('#sort').value = 'game';
-  if (!hidden && localStorage.getItem('sort') === 'value') $('#sort').value = 'value';
-  sortDirUI();
+  sortOptions();
   $('#privacy-toggle').checked = privacyOn;
 }
 
