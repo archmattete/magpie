@@ -245,7 +245,7 @@ const SetsView = (() => {
     // toccando di nuovo lo stesso pulsante si inverte il verso; i set senza il dato restano in fondo
     const none = x => !x.t || (st.listSort === 'date' && !x.s?.date) || (st.listSort === 'miss' && x.t.missValue == null), srt = sorters[st.listSort];
     rows.sort((a, b) => none(a) - none(b) || (st.listRev ? -1 : 1) * srt(a, b));
-    const chip = (k, l) => `<button class="fchip${st.listSort === k ? ' on' : ''}" data-ls="${k}">${l}${st.listSort === k ? ` <b>${(k === 'done' || k === 'date') !== st.listRev ? '↓' : '↑'}</b>` : ''}</button>`;
+    const chip = (k, l) => `<button class="fchip${st.listSort === k ? ' on' : ''}" data-ls="${k}">${l}${st.listSort === k ? ` ${arrowSVG((k === 'done' || k === 'date') === st.listRev)}` : ''}</button>`;
     body.innerHTML = `
       <div class="seg">${games.map(g => `<button class="${g === st.g ? 'on' : ''}" data-gg="${g}" data-g="${g}">${G[g].icon} ${G[g].label}</button>`).join('')}</div>
       <div class="fchips">${chip('done', 'Completion')}${chip('date', 'Release date')}${chip('name', 'Name')}${st.g !== 'pokemon' ? chip('miss', 'Cost to complete') : ''}</div>
