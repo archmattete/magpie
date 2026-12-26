@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-26 · MAGPIE · v152 — carte mancanti nel visore: nuovo pulsante «Details ›» che apre un foglio dal basso (#dlg-peek) con market value, price alert e where to find, senza metterle in wishlist; impostando l'avviso la carta entra in wishlist. openPeek, drawPeek e setPeekAlert in sets.js; Where.render(item, true) disegna in #peek-where (sets.js, where.js, index.html, style.css, sw.js)
 - 2026-12-26 · MAGPIE · main, senza nuova versione — Libreria di Maggie aggiornata alla v151 (mancavano i ding foil e reverse della v149–v150). Nuovo controllo tools/library/check.py: da lanciare a ogni pubblicazione, segnala i media nuovi o cambiati che mancano nella libreria; dopo averla aggiornata, check.py --fatto salva stato.json. Regola rafforzata in CLAUDE.md. L'app non cambia (tools/library, CLAUDE.md)
 - 2026-12-26 · MAGPIE · v151 — corretto: nella griglia dei set i bollini ×/✦ passavano sopra i pulsanti «Wishlist missing» e «Print missing» (.sc con isolation, .sets-actions con z-index) (style.css, sw.js)
 - 2026-12-26 · MAGPIE · v150 — suoni del + per foil e reverse più corti (0,65 s e 0,85 s) (sounds/magpie-foil.mp3, sounds/magpie-reverse.mp3, tools/build_foil_dings.py, sw.js)
