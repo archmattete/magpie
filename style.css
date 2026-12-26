@@ -370,7 +370,7 @@ dialog.small { width: min(360px, 100vw - 32px); }
 .vtog input { width: 16px; height: 16px; }
 .sgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 @media (min-width: 560px) { .sgrid { grid-template-columns: repeat(4, 1fr); } .pgbox .sgrid { grid-template-columns: repeat(3, 1fr); } }
-.sc { position: relative; border-radius: 8px; overflow: hidden; background: var(--card2); aspect-ratio: 63 / 88; cursor: pointer; }
+.sc { position: relative; isolation: isolate; border-radius: 8px; overflow: hidden; background: var(--card2); aspect-ratio: 63 / 88; cursor: pointer; }
 .sc img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .sc.miss img { filter: grayscale(1) brightness(.55) contrast(.9); }
 .sc .n { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.72); font-size: .66rem; padding: 1px 5px; border-radius: 5px; font-weight: 600; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -384,7 +384,7 @@ dialog.small { width: min(360px, 100vw - 32px); }
 .pgbox .sgrid.c2 { grid-template-columns: repeat(2, 1fr); }
 .bfmt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: .8rem; color: var(--muted); }
 .bfmt span { margin-right: 2px; }
-.sets-actions { position: sticky; bottom: -68px; display: flex; gap: 8px; padding: 10px 0 0; margin-top: auto; background: linear-gradient(transparent, var(--bg2) 30%); }
+.sets-actions { position: sticky; z-index: 2; bottom: -68px; display: flex; gap: 8px; padding: 10px 0 0; margin-top: auto; background: linear-gradient(transparent, var(--bg2) 30%); }
 .sets-actions .btn { flex: 1; white-space: nowrap; }
 .prt-opts { display: flex; flex-direction: column; gap: 8px; }
 .prt-opts .btn { flex-direction: column; align-items: flex-start; text-align: left; }
