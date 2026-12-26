@@ -4,11 +4,12 @@
    Pokémon: solo il set, le probabilità carta per carta non sono pubbliche. */
 const Where = (() => {
   const files = new Map();          // nome → Promise(json)
-  let index = null, cur = null, finish = 'N', showAll = false;
+  let index = null, cur = null, finish = 'N', showAll = false, boxId = '#item-where';   // boxId: scheda, oppure foglio delle carte mancanti (#peek-where)
   const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
   const eur = n => moneyText(n);
   const TCG_IMG = id => `https://tcgplayer-cdn.tcgplayer.com/product/${id}_200w.jpg`;
   const ICON = { booster_pack: '🎴', booster_box: '📦', bundle: '🎁', box_set: '🥫', deck: '🃏', multiple_decks: '🃏', deck_box: '🃏', limited_aid_tool: '🍕' };
+  const few = () => (boxId === '#peek-where' ? 3 : 6);
   const oneIn = p => (p >= 0.995 ? 'always' : p >= 0.5 ? `${Math.round(p * 100)}%` : `≈1 in ${Math.round(1 / p)}`);
 
   async function getIndex() {
@@ -85,12 +86,13 @@ const Where = (() => {
   }
 
   /* ---------- Sezione nella scheda ---------- */
-  async function render(item) {
-    const box = $('#item-where');
+  async function render(item, peek = false) {
+    boxId = peek ? '#peek-where' : '#item-where';
+    const box = $(boxId);
     cur = item;
     showAll = false;
     const g = item && item.type === 'carte' && (!item.fields?.product || item.fields.product === 'Single card') ? colorKey(item) : null;
-    if (!g || !['magic', 'yugioh', 'pokemon'].includes(g) || !item.wishlist || gone(item)) { box.hidden = true; box.innerHTML = ''; return; }
+    if (!g || !['magic', 'yugioh', 'pokemon'].includes(g) || !(item.wishlist || peek) || gone(item)) { box.hidden = true; box.innerHTML = ''; return; }
     finish = /foil|holo|reverse/i.test(item.fields?.finish || '') ? 'F' : 'N';
     box.hidden = false;
     box.innerHTML = '<div class="wh-head"><b>📦 Where to find it</b></div><p class="hint">Looking for products…</p>';
@@ -104,14 +106,14 @@ const Where = (() => {
   }
   let magicCache = null;
   async function drawMagic(item) {
-    const box = $('#item-where');
+    const box = $(boxId);
     const res = magicCache?.item === item ? magicCache.res : await magicProducts(item);
     magicCache = { item, res };
     if (cur !== item) return;
     if (!res) { box.innerHTML = '<div class="wh-head"><b>📦 Where to find it</b></div><p class="hint">This card is not linked to a set list yet (open it from 📚 Sets to link it).</p>'; return; }
     const k = finish === 'F' ? 'pf' : 'pn';
     const list = res.list.filter(x => x[k] > 0).sort((a, b) => (b[k] >= 0.995) - (a[k] >= 0.995) || (a.pr.cat === 'booster_pack' ? -1 : 0) - (b.pr.cat === 'booster_pack' ? -1 : 0) || b[k] - a[k]);
-    const shown = showAll ? list : list.slice(0, 6);
+    const shown = showAll ? list : list.slice(0, few());
     const single = num(item.value);
     // la busta più conveniente in media per trovarla
     const packs = list.filter(x => x.pr.cat === 'booster_pack' && x.pr.price);
@@ -140,18 +142,18 @@ const Where = (() => {
     return bits.join(' + ') || (pr.cat || '').replace(/_/g, ' ');
   }
   async function drawYgo(item) {
-    const box = $('#item-where');
+    const box = $(boxId);
     const sets = await ygo(item);
     if (cur !== item) return;
     const mine = String(item.fields?.number || '').toUpperCase();
     box.innerHTML = `
       <div class="wh-head"><b>📦 Where to find it</b></div>
-      ${sets.length ? `<div class="wh-list">${sets.slice(0, showAll ? 99 : 6).map(s => `
+      ${sets.length ? `<div class="wh-list">${sets.slice(0, showAll ? 99 : few()).map(s => `
         <button type="button" class="wh-row${s.rar.some(r => r.code === mine) ? ' mine' : ''}" data-yset="${esc(s.name)}">
           <span class="wh-img">${s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy" onerror="this.replaceWith('🎴')">` : '🎴'}</span>
           <span class="wh-t"><b>${esc(s.name)}</b><small>${esc(s.rar.map(r => r.r).join(' · '))}</small></span>
           <span class="wh-r"><b>${esc(s.code)}</b>${s.rar.find(r => r.price) ? `<small class="money">${eur(Math.min(...s.rar.filter(r => r.price).map(r => r.price)))}</small>` : ''}</span></button>`).join('')}</div>
-        ${sets.length > 6 && !showAll ? `<button type="button" class="linkb" data-wall>Show all ${sets.length}</button>` : ''}`
+        ${sets.length > few() && !showAll ? `<button type="button" class="linkb" data-wall>Show all ${sets.length}</button>` : ''}`
       : '<p class="hint">No prints found on YGOPRODeck.</p>'}
       <p class="hint">Prints from YGOPRODeck · prices are TCGplayer singles. Pull rates aren't published card by card.</p>`;
     ygoSets = sets;
@@ -159,7 +161,7 @@ const Where = (() => {
   let ygoSets = [];
   function drawPokemon(item) {
     const f = item.fields || {};
-    $('#item-where').innerHTML = `
+    $(boxId).innerHTML = `
       <div class="wh-head"><b>📦 Where to find it</b></div>
       <div class="wh-list"><div class="wh-row"><span class="wh-img">🎴</span><span class="wh-t"><b>${esc(f.set || 'Its set')} booster packs</b><small>${esc([f.rarity, f.number].filter(Boolean).join(' · '))}</small></span></div></div>
       <p class="hint">Pokémon doesn't publish odds card by card, so MAGPIE can't say which box is best. Booster boxes, ETBs and blisters of this set all contain these packs.</p>`;
@@ -243,7 +245,7 @@ const Where = (() => {
   }
 
   function bind() {
-    $('#item-where').addEventListener('click', e => {
+    for (const id of ['#item-where', '#peek-where']) $(id).addEventListener('click', e => {
       const f = e.target.closest('[data-wf]');
       if (f) { finish = f.dataset.wf; drawMagic(cur); return; }
       if (e.target.closest('[data-wall]')) { showAll = true; colorKey(cur) === 'magic' ? drawMagic(cur) : drawYgo(cur); return; }

@@ -640,7 +640,7 @@ const SetsView = (() => {
       <div class="cv-meta">${own ? `<span class="own">✓ Owned${n ? ` ×${n}` : ''}${f ? ` ✦${f}` : ''}</span>` : '<span class="miss">Missing</span>'}${wish ? '<span class="wish">♥ Wishlist</span>' : ''}
         ${!c.main ? '<span>Special rare</span>' : ''}${c.rarity ? `<span>${esc(c.rarity)}</span>` : ''}${p ? `<span>📒 page ${p.page} · slot ${p.slot}</span>` : ''}${price ? `<span class="pr">${price}${trendChip(pt, !!own)}</span>` : ''}</div>
       <div class="cv-btns">${own ? `${fins.map(stepper).join('')}<button class="btn primary" data-cv="open">${fins.length > 1 ? 'Open' : 'Open card'} ›</button>`
-        : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button>`}</div>${st.from ? `<button class="btn cv-set" data-cv="set">🗂 More from ${esc(s.name)} · ${s.cards.length} cards</button>` : ''}`;
+        : `<button class="btn primary" data-cv="own">＋ I own it</button><button class="btn" data-cv="wish">${wish ? '♥ In wishlist' : '♡ Wishlist'}</button><button class="btn cv-det" data-cv="peek">Details ›</button>`}</div>${st.from ? `<button class="btn cv-set" data-cv="set">🗂 More from ${esc(s.name)} · ${s.cards.length} cards</button>` : ''}`;
     // le immagini vicine si caricano in anticipo
     for (const d of [2, -2]) { const x = cards[cv.i + d]; const u = x && imgOf(s, grp, x, true); if (u) new Image().src = u; }
   }
@@ -653,7 +653,60 @@ const SetsView = (() => {
     tr.style.transform = `translateX(${d > 0 ? -200 : 0}%)`;
     setTimeout(() => { cv.i = j; cvRender(); }, 260);
   }
+  /* ---------- Carta mancante: foglio con prezzo, avviso e dove trovarla ----------
+     La carta non è ancora in wishlist: si lavora su una copia provvisoria, salvata solo quando si imposta un avviso. */
+  let pk = null;   // { s, c, it, saved }
+  function openPeek(s, grp, c) {
+    const wish = (ownedIn(s, grp, c, 'wish') || [])[0], it = wish || newWish(s, c);
+    const me = pk = { s, c, it, saved: !!wish };
+    const fs = finsOf(s, c); if (!wish && !fs.includes('N')) it.fields.finish = FINISH[fs[0]][1];
+    $('#peek-title').textContent = c.name;
+    drawPeek(); $('#dlg-peek').showModal(); $('#dlg-peek .dlg-body').scrollTop = 0;
+    Where.render(it, true);
+    const fresh = () => { if (pk === me && $('#dlg-peek').open) drawPeek(); };
+    if (!it.market) CardImages.prices([it]).then(r => { const m = r.get(it.id); if (m) { applyMarket(it, m); fresh(); if (pk === me) Where.render(it, true); } }).catch(() => {});
+    if (Sync.user() && !CardTrader.fresh(it.ct)) CardTrader.market(it).then(m => { it.ct = m.none ? { none: true, at: Date.now() } : m; fresh(); }).catch(() => {});
+  }
+  function peekSeries({ it }) {
+    const r = histIndex && histRef(it, histIndex), pack = r && HIST.get(r.pack);
+    if (!pack || typeof pack.then === 'function') return [];
+    const ser = histSeries(it, pack, pack.cards[r.key]); if (!ser) return [];
+    const n = RANGES[rangeKey], from = isFinite(n) ? dayAdd(today(), -n) : pack.days[0];
+    return pack.days.map((d, k) => [d, ser[k]]).filter(([d, v]) => d >= from && v != null).map(x => x[1]).concat(ser[ser.length - 1] ?? []);
+  }
+  function spark(v) {
+    if (v.length < 3) return '';
+    const lo = Math.min(...v), hi = Math.max(...v), pt = v.map((y, k) => `${(k / (v.length - 1) * 118 + 1).toFixed(1)},${(33 - (hi > lo ? (y - lo) / (hi - lo) : .5) * 30).toFixed(1)}`).join(' ');
+    return `<svg class="peek-spark" viewBox="0 0 120 36" aria-hidden="true"><polyline points="${pt}"/></svg>`;
+  }
+  function drawPeek() {
+    const { s, c, it, saved } = pk, m = it.market, t = cardTrend(s, c), now = it.value ?? t?.now ?? null;
+    const src = [['Cardmarket', m?.cm?.trend != null ? moneyText(m.cm.trend) : '', m?.cmUrl], ['TCGplayer', m?.us ? '$' + Number(m.us.price).toFixed(2) : '', m?.tpId && `https://www.tcgplayer.com/product/${m.tpId}`],
+      ['CT Zero', it.ct?.zero != null ? (it.ct.cur === 'USD' ? '$' + it.ct.zero.toFixed(2) : moneyText(it.ct.zero)) : '', it.ct?.bp && CardTrader.link(it.ct)]].filter(x => x[1]);
+    $('#peek-market').innerHTML = `<div class="peek-mk"><div><small>Market value</small><div class="peek-v money">${now != null ? moneyText(now) : c.price != null ? priceText(c.price, c.cur) : '—'}${trendChip(t)}</div></div>${spark(peekSeries(pk))}</div>
+      ${src.length ? `<div class="peek-src">${src.map(([n, v, u]) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${n} <b class="money">${v}</b> ↗</a>` : `<span>${n} <b class="money">${v}</b></span>`).join('')}</div>` : ''}`;
+    const a = saved && it.alert, drop = a?.mode === 'drop', st = a && Wish.state(it);
+    $('#peek-alert').innerHTML = a
+      ? `<div class="peek-al"><span>🔔 ${drop ? `Drops by <b>${a.pct || 20}%</b>` : `Below <b class="money">${moneyText(a.price)}</b>`}<small>${st?.hit ? '✅ Reached · in To buy' : '♥ In your wishlist'}</small></span><button type="button" class="btn sm" data-pk="off">Remove alert</button></div>`
+      : it.value == null ? '<small>🔔 Price alerts need a price in euro: this card doesn\'t have one.</small>'
+      : `<form class="peek-al"><label>🔔 Tell me below <span class="peek-in">€<input id="peek-price" type="number" inputmode="decimal" step="0.01" min="0.01" value="${now != null ? Math.max(.01, Math.round(now * 80) / 100) : ''}"></span></label><button class="btn sm primary">Set alert</button></form>
+        ${saved ? '' : '<small class="peek-note">Setting an alert adds the card to your wishlist.</small>'}`;
+  }
+  async function setPeekAlert(price) {
+    const { it, c, saved } = pk;
+    it.alert = price != null ? { mode: 'below', price } : undefined; it.updatedAt = Date.now();
+    if (!saved) { it.createdAt = Date.now(); items.push(it); pk.saved = true; }
+    await DB.put(it);
+    G_CACHE = await groups(); render(); if ($('#dlg-sets').open) renderSet();
+    drawPeek(); cvRender();
+    toast(price == null ? 'Alert removed · the card stays in your wishlist' : saved ? 'Price alert set' : `${c.name} added to the wishlist with a price alert`);
+  }
+  function bindPeek() {
+    $('#peek-alert').addEventListener('submit', e => { e.preventDefault(); const v = Number($('#peek-price').value); if (v > 0) setPeekAlert(Math.round(v * 100) / 100); });
+    $('#peek-alert').addEventListener('click', e => { if (e.target.closest('[data-pk="off"]')) setPeekAlert(null); });
+  }
   function bindCardView() {
+    bindPeek();
     const dlg = $('#dlg-cardview'), stage = $('#cv-stage'), tr = $('#cv-track');
     $('#cv-close').addEventListener('click', () => dlg.close());
     $('#cv-prev').addEventListener('click', () => cvGo(-1));
@@ -684,6 +737,7 @@ const SetsView = (() => {
       const c = cards[cv.i];
       if (b.dataset.cv === 'set') { dlg.close(); return; }
       if (b.dataset.cv === 'open') { const own = ownedIn(s, grp, c) || ownedIn(s, grp, c, 'wish'); if (own) openCopies(c, own); return; }
+      if (b.dataset.cv === 'peek') { openPeek(s, grp, c); return; }
       b.disabled = true;
       if (b.dataset.cv === 'own') await addOwned(c.k);
       if (b.dataset.cv === 'wish') await toggleWish(c.k);
