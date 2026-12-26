@@ -29,7 +29,7 @@ def make(notes, length, bright, twinkle, seed):
     # polvere di luce: campanellini minuscoli e acutissimi, sempre più radi e piano
     scale = [112, 116, 119, 124]
     for k in range(twinkle):
-        at = .16 + (length - .4) * (k / max(1, twinkle)) + rng.uniform(0, .03)
+        at = .12 + (length - .3) * (k / max(1, twinkle)) + rng.uniform(0, .03)
         put(at, PEAK * .2 * (1 - .75 * k / twinkle) * bell(hz(rng.choice(scale)), .16, .5))
     # eco leggera, come una stanza piccola di vetro
     for d, g in [(.071, .22), (.127, .13)]:
@@ -40,8 +40,8 @@ def make(notes, length, bright, twinkle, seed):
 
 Gs7, B7, E8, Gs8, B8 = 104, 107, 112, 116, 119   # il ding è un Mi7: la scia sale da lì
 SOUNDS = {
-    'foil': make([(.07, Gs7, .5, .5), (.13, B7, .5, .55), (.19, E8, .42, .6)], 1.0, .8, 8, 3),
-    'reverse': make([(.05, Gs7, .5, .5), (.10, B7, .55, .55), (.15, E8, .55, .65), (.20, Gs8, .42, .7), (.32, B7, .3, .6), (.38, E8, .34, .7), (.44, Gs8, .28, .7), (.50, B8, .2, .7)], 1.6, 1, 22, 8),
+    'foil': make([(.05, Gs7, .5, .3), (.09, B7, .5, .32), (.13, E8, .42, .36)], .65, .8, 5, 3),
+    'reverse': make([(.04, Gs7, .5, .3), (.075, B7, .55, .32), (.11, E8, .55, .36), (.145, Gs8, .42, .4), (.22, E8, .34, .36), (.26, Gs8, .28, .4), (.30, B8, .2, .4)], .85, 1, 12, 8),
 }
 for name, y in SOUNDS.items():
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-i', '-', '-b:a', '128k', f'{OUT}/magpie-{name}.mp3'], input=y.astype(np.float32).tobytes(), check=True)
