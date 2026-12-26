@@ -395,7 +395,7 @@ function renderItemMarket(item) {
   if (m && jp && item.pref?.lang !== 'ja') notes.push('Prices are for the English print of this card.');
   if (rows.some(r => r[3])) notes.push('Tap a price source to open the card on that site.');
   if (m?.cmOdd) notes.push('The Cardmarket price looks unreliable for this card (too few sales): the value follows TCGplayer, converted to euro.');
-  if (m?.auto != null) notes.push(item.valueManual ? `You set this value by hand: clear it to follow ${m.cmOdd ? 'the market' : 'Cardmarket'} again.` : m.cmOdd ? 'The value follows TCGplayer every day.' : 'The value follows the Cardmarket trend every day.');
+  if (m?.auto != null) notes.push(item.valueManual ? `You set this value by hand: clear it to follow ${m.cmOdd ? 'the market' : m.autoUs ? 'TCGplayer' : 'Cardmarket'} again.` : m.autoUs ? 'The value follows the TCGplayer price every day, converted to euro.' : m.cmOdd ? 'The value follows TCGplayer every day.' : 'The value follows the Cardmarket trend every day.');
   if (isCard) ctMaybeLoad(item);
   if (isCard && !m) notes.push(item.imageUrl ? 'No market prices yet: use "Update prices" in the menu.' : 'Market prices need the card to be recognised (automatic image).');
 

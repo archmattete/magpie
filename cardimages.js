@@ -193,7 +193,7 @@ const CardImages = (() => {
     if (item.pref?.set && item.pref?.n) return { src: 'tcgdex', id: `${item.pref.set}-${item.pref.n}` };
     return null;
   }
-  const USD_EUR = 0.86;   // cambio indicativo dollaro → euro, solo per il confronto qui sopra
+  const USD_EUR = 0.86;   // cambio indicativo dollaro → euro
   // i link di Scryfall portano parametri (referrer, utm_*) che il firewall di Cardmarket blocca
   const cleanCm = u => {
     if (!u) return undefined;
@@ -273,9 +273,13 @@ const CardImages = (() => {
         const code = String(i.fields?.number || '').toUpperCase();
         const set = (c.card_sets || []).filter(s => s.set_code.toUpperCase() === code);
         const rar = nrm(i.fields?.rarity);
-        const pick = set.find(s => rar && nrm(s.set_rarity) === rar) || set[0];
+        const exact = set.find(s => rar && nrm(s.set_rarity) === rar), pick = exact || set[0];
+        // Il prezzo in euro della singola stampa non c'è: il valore è quello TCGplayer convertito. Se lo stesso
+        // codice ha più rarità e non si sa quale sia questa, meglio nessun valore che uno sbagliato
+        const sure = exact || new Set(set.map(s => s.set_rarity)).size === 1, usd = num(pick?.set_price);
+        const auto = sure && usd > 0 && !isJP(i) ? Math.round(usd * USD_EUR * 100) / 100 : null;
         out.set(i.id, { at, cm: num(c.card_prices?.[0]?.cardmarket_price) != null ? { anyPrint: num(c.card_prices[0].cardmarket_price) } : null,
-          us: num(pick?.set_price) ? { price: num(pick.set_price), label: `TCGplayer · ${pick.set_code}` } : null, auto: null });
+          us: num(pick?.set_price) ? { price: num(pick.set_price), label: `TCGplayer · ${pick.set_code}` } : null, auto, autoUs: auto != null || undefined });
       }
     }
 
@@ -293,6 +297,7 @@ const CardImages = (() => {
 
   return {
     prices,
+    USD_EUR,
     refOf,
     jpSet,
     jpCard,

@@ -78,7 +78,7 @@ const Where = (() => {
     const by = new Map();
     for (const s of c.sets) {
       const e = by.get(s.set_name) || { name: s.set_name, code: s.set_code, prefix: s.set_code.split('-')[0], rar: [], img: imgs.m[s.set_name]?.[0], size: imgs.m[s.set_name]?.[1] };
-      e.rar.push({ r: s.set_rarity, code: s.set_code, price: Number(s.set_price) > 0 ? Math.round(Number(s.set_price) * 93) / 100 : null });
+      e.rar.push({ r: s.set_rarity, code: s.set_code, price: Number(s.set_price) > 0 ? Math.round(Number(s.set_price) * CardImages.USD_EUR * 100) / 100 : null });
       by.set(s.set_name, e);
     }
     const mine = String(i.fields?.number || '').toUpperCase();
