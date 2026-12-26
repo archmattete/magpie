@@ -239,12 +239,18 @@ const CardImages = (() => {
     for (const { i, r } of withRef.filter(x => x.r.src === 'tcgdex')) {
       const c = await cached(`pc:${r.lang === 'ja' ? 'ja:' : ''}${r.id}`, () => getJSON(`https://api.tcgdex.net/v2/${r.lang || 'en'}/cards/${r.id}`, 60)).catch(() => null);
       tick();
-      const cm = c?.pricing?.cardmarket, tp = c?.pricing?.tcgplayer;
+      const first = /1st/i.test(i.fields?.edition || ''), tp = c?.pricing?.tcgplayer;
+      // Gym Heroes e Gym Challenge: TCGdex mette il prezzo Cardmarket solo dentro la versione "1st edition"
+      // (su Cardmarket la pagina è una sola per le due edizioni). Le altre versioni con timbro (promo) non contano
+      const cm = c?.pricing?.cardmarket || (c?.variants_detailed || []).filter(v => !v.subtype && (v.stamp || []).every(x => x === '1st-edition'))
+        .map(v => v.pricing?.cardmarket).find(x => num(x?.trend) > 0) || null;
       if (!cm && !tp) continue;
       // 0 vuol dire "nessun prezzo" (es. trend-holo delle carte che esistono solo holo)
       const pos = v => (num(v) > 0 ? num(v) : null);
       const foil = isFoil(i), h = k => foil ? pos(cm?.[k + '-holo']) ?? pos(cm?.[k]) : pos(cm?.[k]) ?? pos(cm?.[k + '-holo']);
-      const tpv = tp && (foil ? (tp['reverse-holofoil'] || tp.holofoil || tp.normal) : (tp.normal || tp.holofoil || tp['reverse-holofoil']));
+      // set vecchi: TCGplayer divide per edizione invece che per finitura
+      const ed = e => tp?.[e] || tp?.[e + '-holofoil'], tpEd = first ? ed('1st-edition') || ed('unlimited') : ed('unlimited') || ed('1st-edition');
+      const tpv = tp && (foil ? (tp['reverse-holofoil'] || tp.holofoil || tp.normal) : (tp.normal || tp.holofoil || tp['reverse-holofoil'])) || tpEd;
       const m = { at, cm: cm ? { trend: h('trend'), avg30: h('avg30'), avg7: h('avg7'), low: h('low') } : null,
         us: num(tpv?.marketPrice) != null ? { price: num(tpv.marketPrice), label: 'TCGplayer market' } : null,
         // per aprire la pagina della carta su TCGplayer
