@@ -341,6 +341,14 @@ function wishStats(item, days, vals) {
     ${tgt}</div>`;
 }
 
+// Ricerca su eBay.it tra gli oggetti venduti: nome + numero (es. 20/132, MRD-138) oppure nome + set
+function ebaySold(item) {
+  const f = item.fields || {}, n = String(f.number || '').trim();
+  const set = String(f.set || '').replace(/^[A-Za-z0-9.-]+:\s*/, '');
+  const q = [String(item.title || '').replace(/\(.*?\)/g, ' '), /[\/-]/.test(n) ? n : set,
+    /^(jp|ja|japanese)/i.test(f.language || '') ? 'japanese' : '', colorKey(item) === 'magic' && isFoilItem(item) ? 'foil' : ''].join(' ').replace(/\s+/g, ' ').trim();
+  return `https://www.ebay.it/sch/i.html?_nkw=${encodeURIComponent(q)}&LH_Sold=1&LH_Complete=1`;
+}
 function renderItemMarket(item) {
   const box = $('#item-market');
   if (!item) { box.hidden = true; box.innerHTML = ''; return; }
@@ -379,7 +387,7 @@ function renderItemMarket(item) {
   else if (m?.tpId) rows.push(['TCGplayer', 'open the card page', '', tpUrl]);
   if (isCard) {
     rows.push(...ctRows(item));
-    rows.push(['eBay sold', 'needs an eBay developer key', '<span class="soon">later</span>']);
+    rows.push(['eBay sold', 'recent sales on eBay.it', '', ebaySold(item)]);
   }
   const jp = /^(jp|ja|japanese)/i.test(item.fields?.language || '');
   const notes = [];
