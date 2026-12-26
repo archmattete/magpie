@@ -1162,3 +1162,11 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .sortdir[hidden] { display: none; }
 .arr { width: 18px; height: 18px; display: block; fill: currentColor; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
 .fchip .arr { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; }
+/* Riga dell'ordine senza riquadri: solo testo (l'area da toccare resta larga). Vale anche per Select e Select all */
+.toolbar select, .toolbar #btn-select, #wish-select, .dock-top [data-dk="all"] { border-color: transparent; background-color: transparent; box-shadow: none; color: var(--ink); min-height: 40px; }
+.toolbar select, .toolbar #btn-select { margin-top: -3px; margin-bottom: -3px; padding: 0 4px 0 6px; }
+.toolbar select { padding-bottom: 3px; }
+.toolbar select option { background: var(--card); color: var(--ink); }
+.toolbar #btn-select { font-size: .88rem; }
+#wish-select, .dock-top [data-dk="all"] { white-space: nowrap; flex: none; padding-left: 6px; padding-right: 2px; }
+.toolbar #btn-select:active, #wish-select:active, .dock-top [data-dk="all"]:active { opacity: .5; }
