@@ -687,7 +687,7 @@ const SetsView = (() => {
       b.disabled = true;
       if (b.dataset.cv === 'own') await addOwned(c.k);
       if (b.dataset.cv === 'wish') await toggleWish(c.k);
-      if (b.dataset.cv === 'plus') { if (typeof playTreasure === 'function') playTreasure(false, 'ding'); await changeQty(c.k, 1, b.dataset.fin); }   // un "ding" delicato a ogni copia aggiunta
+      if (b.dataset.cv === 'plus') { if (typeof playTreasure === 'function') playTreasure(false, { F: 'foil', R: 'reverse' }[b.dataset.fin] || 'ding'); await changeQty(c.k, 1, b.dataset.fin); }   // "ding" per le normali, luccicante per le foil, ancora di più per le reverse (tools/build_foil_dings.py)
       if (b.dataset.cv === 'minus') { if (typeof playTreasure === 'function') playTreasure(false, 'tin'); await changeQty(c.k, -1, b.dataset.fin); }   // un "tin" più grave quando togli una copia
       // con un filtro (es. "Missing") la carta può uscire dall'elenco: resta sulla stessa posizione
       const now = cvList().cards, at = now.findIndex(x => x.k === c.k);
