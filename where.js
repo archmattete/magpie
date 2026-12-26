@@ -203,7 +203,7 @@ const Where = (() => {
       ${others.length ? `<h4 class="scan-h">⭐ Also from your wishlist</h4>
         <div class="mk-list">${others.slice(0, 12).map(o => `<div class="mk-row"><span>${esc(o.i.title)}<small>${esc([o.i.fields?.number, isFoilItem(o.i) ? '✦ foil' : ''].filter(Boolean).join(' · '))}</small></span><b>${o.p >= 0.995 ? '✓' : `${(o.p * 100).toFixed(o.p < 0.1 ? 1 : 0)}%`}</b></div>`).join('')}</div>
         <p class="wh-tip">Chance of at least one of these ${all.length} cards: <b>${Math.round(atLeast * 100)}%</b> · as singles they cost <b class="money">${eur(singles)}</b>${pr.price != null ? ` vs <b class="money">${eur(pr.price)}</b> for the product` : ''}.</p>` : ''}
-      <div class="pd-btns"><button class="btn" id="pd-wish">⭐ Wishlist</button><a class="btn primary" target="_blank" rel="noopener" href="https://www.cardtrader.com/search?q=${encodeURIComponent(pr.full)}">🛒 Find on CardTrader</a></div>
+      <div class="pd-btns"><button class="btn" id="pd-wish">⭐ Wishlist</button><a class="btn primary" target="_blank" rel="noopener" href="${esc(CardTrader.search('magic', pr.full))}">🛒 Find on CardTrader</a></div>
       <p class="hint">Odds are averages: a single product can have more or none.</p>`;
     prodToAdd = { title: pr.full, set: w.name, cat: pr.cat, price: pr.price, img: pr.tcg ? TCG_IMG(pr.tcg) : '', game: 'Magic' };
     $('#dlg-product').showModal();
@@ -224,7 +224,7 @@ const Where = (() => {
       ${others.length ? `<h4 class="scan-h">⭐ Also from your wishlist</h4>
         <div class="mk-list">${others.map(i => `<div class="mk-row"><span>${esc(i.title)}<small>${esc([i.fields?.number, i.fields?.rarity].filter(Boolean).join(' · '))}</small></span><b>${num(i.value) != null ? `<span class="money">${eur(num(i.value))}</span>` : '—'}</b></div>`).join('')}</div>
         <p class="wh-tip">${others.length + 1} wishlist cards come from this set · as singles <b class="money">${eur(singles)}</b>.</p>` : ''}
-      <div class="pd-btns"><button class="btn" id="pd-wish">⭐ Wishlist</button><a class="btn primary" target="_blank" rel="noopener" href="https://www.cardtrader.com/search?q=${encodeURIComponent(s.name)}">🛒 Find on CardTrader</a></div>
+      <div class="pd-btns"><button class="btn" id="pd-wish">⭐ Wishlist</button><a class="btn primary" target="_blank" rel="noopener" href="${esc(CardTrader.search('yugioh', s.name))}">🛒 Find on CardTrader</a></div>
       <p class="hint">Pull rates per card aren't published for Yu-Gi-Oh!.</p>`;
     prodToAdd = { title: s.name, set: s.name, cat: 'booster_pack', price: null, img: s.img || '', game: 'Yu-Gi-Oh!' };
     $('#dlg-product').showModal();

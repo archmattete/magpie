@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-26 · MAGPIE · v158 — corretto: il link a CardTrader delle carte non riconosciute apriva la ricerca generale (filtrata su Magic); per Pokémon, Yu-Gi-Oh! e One Piece ora apre la ricerca del gioco giusto con il solo nome, CardTrader.search() (cardtrader.js, where.js, sw.js)
 - 2026-12-26 · MAGPIE · v157 — corretto l'ordine delle carte: Year usa la data di uscita del set (SetsView.dateOf/loadDates, elenco dei set in localStorage setDates, rinnovato ogni 7 giorni) e mostra l'anno sotto la carta; «Set & number» con la freccia inverte anche i set; le voci che non servono nella categoria aperta sono nascoste (Author nelle carte, Set & number altrove), sortOptions() (app.js, sets.js, index.html, sw.js)
 - 2026-12-26 · MAGPIE · v156 — ordine semplificato: il menu dice solo per cosa, la freccia accanto il verso (localStorage sortDir, ricordato per voce; le vecchie voci setDesc/valueAsc/yearAsc si convertono da sole); menu, freccia e Select senza riquadro, simbolo di Select tondo; nei Sets la freccia sta nel pulsante attivo e ritoccandolo si inverte. SORT_DIR, sortDirUI, flipSort, arrowSVG in app.js (index.html, app.js, sets.js, wish.js, style.css, sw.js)
 - 2026-12-26 · MAGPIE · v155 — ordine per anno diviso in «Year (newest first)» e «Year (oldest first)»; chi non ha l'anno va in fondo (index.html, app.js, sw.js)

@@ -133,6 +133,13 @@ const CardTrader = (() => {
   }
   const fresh = ct => ct && Date.now() - (ct.at || 0) < (ct.err ? 600e3 : 12 * 3600e3);
   const link = ct => `https://www.cardtrader.com/cards/${ct.bp}`;
+  // Ricerca nel gioco giusto (quella generale del sito parte da Magic). Solo il nome: con il set insieme non trova nulla
+  const SLUG = { pokemon: 'pokemon', yugioh: 'yu-gi-oh', onepiece: 'one-piece' };
+  const search = (g, name) => {
+    const q = String(name || '').replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
+    return SLUG[g] ? `https://www.cardtrader.com/en/games/${SLUG[g]}/blueprints_search?${new URLSearchParams({ q, 'blueprints_search[name_en_or_version_cont]': q })}`
+      : `https://www.cardtrader.com/search?q=${encodeURIComponent(q)}`;
+  };
 
   /* ---------- Acquisti ---------- */
   function itemPrice(it) {
@@ -230,7 +237,7 @@ const CardTrader = (() => {
   }
   const list_ = list;
 
-  return { sendWishlist, call, test, market, diagnose, loadFor, fresh, link, purchases, findBlueprint, clean };
+  return { sendWishlist, call, test, market, diagnose, loadFor, fresh, link, search, purchases, findBlueprint, clean };
 })();
 
 /* ---------- Interfaccia ---------- */
@@ -239,7 +246,7 @@ function ctRows(item) {
   if (!Sync.user()) return [['CardTrader', 'sign in to Sync in the menu', '<span class="soon">—</span>']];
   if (ct?.err && ct.low === undefined) return [['CardTrader', ct.err, '<span class="soon">⚠️</span>']];
   if (ct?.none) return [['CardTrader', 'not matched automatically · search it on CardTrader', '<span class="soon">—</span>',
-    `https://www.cardtrader.com/search?q=${encodeURIComponent([item.title, String(item.fields?.set || '').replace(/^[A-Za-z0-9-]+:\s*/, ''), item.pref?.lang === 'ja' ? 'Japanese' : ''].filter(Boolean).join(' '))}`]];
+    CardTrader.search(colorKey(item), item.title)]];
   if (!ct?.bp || ct.low === undefined) return [['CardTrader', 'loading…', '<span class="soon">…</span>']];
   const sym = ct.cur === 'USD' ? '$' : '';
   const p = v => (v == null ? '<span class="soon">—</span>' : sym ? `<span class="money">$${v.toFixed(2)}</span>` : money(v));
