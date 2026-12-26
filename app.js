@@ -380,7 +380,7 @@ function sortDirUI() {
   b.hidden = !d;
   if (!d) return;
   const up = sortDir(by) > 0;
-  b.innerHTML = `<i>${up ? '↑' : '↓'}</i><span>${up ? d[1] : d[2]}</span>`;
+  b.textContent = up ? '↑' : '↓';
   b.setAttribute('aria-label', `${up ? d[1] : d[2]} first. Tap to reverse`);
 }
 function flipSort() {
@@ -388,6 +388,8 @@ function flipSort() {
   sortDirs[by] = -sortDir(by);
   localStorage.setItem('sortDir', JSON.stringify(sortDirs));
   render();
+  const d = SORT_DIR[by];
+  toast(`${$('#sort').selectedOptions[0].text}: ${(sortDirs[by] > 0 ? d[1] : d[2])}${/–/.test(d[1]) ? '' : ' first'}`, 1400);
 }
 // Le voci vecchie avevano il verso nel nome (setDesc, valueAsc, yearAsc)
 function loadSort() {
