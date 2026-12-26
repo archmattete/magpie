@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-26 · MAGPIE · v160 — set Magic: filtro «Tokens n/tot» con i token del set (Scryfall li tiene nel set «t»+codice); stanno in s.toks, fuori da completamento, binder e scansione; allOf(s) cerca in carte e token (sets.js, sw.js)
 - 2026-12-26 · MAGPIE · v159 — scheda delle carte: campo Year accanto a Language, compilato da solo con l'anno di uscita del set (autoYear in app.js); si salva in fields.year solo se cambiato a mano (app.js, sw.js)
 - 2026-12-26 · MAGPIE · v158 — corretto: il link a CardTrader delle carte non riconosciute apriva la ricerca generale (filtrata su Magic); per Pokémon, Yu-Gi-Oh! e One Piece ora apre la ricerca del gioco giusto con il solo nome, CardTrader.search() (cardtrader.js, where.js, sw.js)
 - 2026-12-26 · MAGPIE · v157 — corretto l'ordine delle carte: Year usa la data di uscita del set (SetsView.dateOf/loadDates, elenco dei set in localStorage setDates, rinnovato ogni 7 giorni) e mostra l'anno sotto la carta; «Set & number» con la freccia inverte anche i set; le voci che non servono nella categoria aperta sono nascoste (Author nelle carte, Set & number altrove), sortOptions() (app.js, sets.js, index.html, sw.js)
