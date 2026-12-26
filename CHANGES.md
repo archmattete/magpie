@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-26 · MAGPIE · main, senza nuova versione — Libreria di Maggie aggiornata alla v151 (mancavano i ding foil e reverse della v149–v150). Nuovo controllo tools/library/check.py: da lanciare a ogni pubblicazione, segnala i media nuovi o cambiati che mancano nella libreria; dopo averla aggiornata, check.py --fatto salva stato.json. Regola rafforzata in CLAUDE.md. L'app non cambia (tools/library, CLAUDE.md)
 - 2026-12-26 · MAGPIE · v151 — corretto: nella griglia dei set i bollini ×/✦ passavano sopra i pulsanti «Wishlist missing» e «Print missing» (.sc con isolation, .sets-actions con z-index) (style.css, sw.js)
 - 2026-12-26 · MAGPIE · v150 — suoni del + per foil e reverse più corti (0,65 s e 0,85 s) (sounds/magpie-foil.mp3, sounds/magpie-reverse.mp3, tools/build_foil_dings.py, sw.js)
 - 2026-12-26 · MAGPIE · v149 — visore: il + ha un suono per versione: ding per le normali, ding luccicante per le foil, ancora più luccicante per le reverse (nuovi sounds/magpie-foil.mp3 e magpie-reverse.mp3, costruiti sul ding da tools/build_foil_dings.py e aggiunti a FILES di sw.js) (sets.js, sw.js, sounds, tools)
