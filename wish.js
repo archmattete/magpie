@@ -5,6 +5,8 @@
    prezzi di ogni giorno e, per il passato, dai pacchetti dello storico notturno. */
 const Wish = (() => {
   const KEEP = 120;
+  // Segno tondo di Select / Deselect, come la spunta sulle carte selezionate
+  const CK = on => `<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/>${on ? '<path d="M7.8 12.4l2.9 2.9 5.6-6"/>' : ''}</svg>`;
   let log = {};
   try { log = JSON.parse(localStorage.getItem('wishLog') || '{}'); } catch { }
   const saveLog = () => { try { localStorage.setItem('wishLog', JSON.stringify(log)); } catch { } };
@@ -161,7 +163,7 @@ const Wish = (() => {
         <button class="tab2 wait${sub === 'wait' ? ' on' : ''}" data-sub="wait"><b>⏳ Waiting · ${wait.length}</b><small>${al} with a price alert</small></button>
       </div>
       <div class="sub-row"><span class="hint">${sub === 'buy' ? 'At or under your price · ✋ added by you' : 'Set a price alert: the card moves to To buy when it gets there'}</span>
-        <button class="btn sm" id="wish-select"${selecting ? ' hidden' : ''}>☑ Select</button></div>
+        <button class="btn sm" id="wish-select"${selecting ? ' hidden' : ''}>${CK(true)}Select</button></div>
       ${setChips(sub === 'buy' ? buy : wait)}`;
     const cta = $('#wish-cta');
     cta.hidden = selecting || sub !== 'buy' || !buy.length;
@@ -204,7 +206,7 @@ const Wish = (() => {
     const list = items.filter(i => sel.has(i.id));
     const tot = list.reduce((s, i) => s + (num(i.value) || 0) * (Number(i.quantity) || 1), 0);
     d.innerHTML = `
-      <div class="dock-top"><button class="icon-btn" data-dk="close" aria-label="Cancel">✕</button><b>${sel.size} selected</b><span class="money">${eur(tot)}</span><button class="btn sm" data-dk="all">${allPicked() ? '☐ Deselect all' : '☑ Select all'}</button></div>
+      <div class="dock-top"><button class="icon-btn" data-dk="close" aria-label="Cancel">✕</button><b>${sel.size} selected</b><span class="money">${eur(tot)}</span><button class="btn sm" data-dk="all">${allPicked() ? CK(false) + 'Deselect all' : CK(true) + 'Select all'}</button></div>
       ${selWish ? `<div class="dock-btns two">
         <button class="btn" data-dk="buy" ${sel.size ? '' : 'disabled'}>🛒 Move to To buy</button>
         <button class="btn" data-dk="wait" ${sel.size ? '' : 'disabled'}>⏳ Move to Waiting</button>
