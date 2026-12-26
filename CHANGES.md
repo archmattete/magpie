@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-26 · MAGPIE · v148 — copie normali, foil e reverse della stessa carta separate: nel visore un contatore per versione (×, ✦, ✧) sulla riga di «Open»; nella scheda, cambiando finitura, lingua o condizione con più copie chiede «una copia o tutte», e c'è il link «＋ Other version»; cambiata la finitura il prezzo automatico si riaggiorna. Nuove funzioni finKey, addVersion, askChoice in app.js; changeQty(k, d, versione) e finsOf in sets.js; finestra #dlg-choice (app.js, sets.js, index.html, style.css, sw.js)
 - 2026-12-25 · Grafica, avvio e animazioni · v147 — toccando proprio Maggie in qualsiasi scena fa l'«uìp» e vola via (toccando altrove se ne va in silenzio); nel regalo invece è contenta: suono «pet» e coccole come nel nido, poi continua; in «Ciao Maggie» niente la interrompe; il tocco su di lei non preme più quello che c'è sotto. Libreria aggiornata (magpie.js, tools/library)
 - 2026-12-25 · Grafica, avvio e animazioni · v146 — corretto: toccando Maggie nel bagnetto i cerchi restavano fermi a schermo, ora l'acqua si calma e sparisce; allo specchio il «!» non resta sospeso. Libreria aggiornata (magpie.js, tools/library)
 - 2026-12-25 · Grafica, avvio e animazioni · v145 — bagnetto: cerchi d'acqua irregolari da stagno, linea che alterna pieno, pixel e vuoti, cerchietti delle gocce. Libreria aggiornata (magpie.js, tools/library)
