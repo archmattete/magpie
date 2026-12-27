@@ -203,7 +203,7 @@ const ImportList = (() => {
       ${same ? `<div><p class="hint">${same} already in MAGPIE:</p>${seg('idup', S.dup, [['skip', 'Skip'], ['add', 'Add copies'], ['set', 'Update quantity']])}</div>` : ''}
       ${wished ? `<p class="hint">⭐ ${wished} in your wishlist: ${wished === 1 ? 'it moves' : 'they move'} to the collection.</p>` : ''}
       <p class="hint">Tap a row to leave it out.</p>
-      <div class="imp-list">${S.rows.map((r, k) => `<button type="button" class="imp-row${r.off ? ' off' : ''}" data-ir="${k}">${r.small ? `<img src="${esc(r.small)}" alt="" loading="lazy">` : `<span class="ph0">${TYPES[r.type]?.icon || '🃏'}</span>`}
+      <div class="imp-list">${S.rows.map((r, k) => `<button type="button" class="imp-row${r.off ? ' off' : ''}" data-ir="${k}">${r.small ? `<img src="${esc(r.small)}" alt="" loading="lazy">` : `<span class="ph0">${TYPES[r.type]?.icon || ico('carte')}</span>`}
         <span class="t"><b>${r.quantity > 1 ? `${r.quantity}× ` : ''}${esc(r.title)}</b><small>${esc([r.fields.set, r.fields.number && '#' + r.fields.number, /foil|holo|reverse/i.test(r.fields.finish || '') ? '✦ Foil' : '', r.fields.language, edOf(r) === '1st' ? '1st edition' : ''].filter(Boolean).join(' · '))}</small></span>
         <span class="s">${r.off ? (unk(r) ? '<i>?</i>' : 'left out') : r.same ? 'already here' : r.wished ? '⭐' : unk(r) ? '<i>?</i>' : r.found && !r.exact ? '<i>≈</i>' : ''}</span></button>`).join('')}</div>
       <div class="imp-go"><button type="button" class="btn primary" data-igo ${add ? '' : 'disabled'}>${add ? `Import ${add} ${add === 1 ? 'entry' : 'entries'}` : 'Nothing new to import'}</button></div>`;

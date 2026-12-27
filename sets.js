@@ -2,9 +2,9 @@
 // Fonti: Scryfall (Magic), TCGdex (Pokémon), YGOPRODeck (Yu-Gi-Oh!). Gli elenchi restano in cache per 7 giorni.
 const SetsView = (() => {
   const G = {
-    magic: { label: 'Magic', icon: '🔮', cur: '€' },
-    pokemon: { label: 'Pokémon', icon: '⚡', cur: '' },
-    yugioh: { label: 'Yu-Gi-Oh!', icon: '👁️', cur: '$' },
+    magic: { label: 'Magic', icon: ico('magic'), cur: '€' },
+    pokemon: { label: 'Pokémon', icon: ico('pokemon'), cur: '' },
+    yugioh: { label: 'Yu-Gi-Oh!', icon: ico('yugioh'), cur: '$' },
   };
   const SET_CACHE = 'magpie-sets';
   const WEEK = 7 * 864e5;
