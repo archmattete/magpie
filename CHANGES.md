@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · Libri, giochi, film e musica · ramo claude/magazines — nuova categoria Magazines (type 'riviste'): campi magazine/issue/date/cover/featured/extras/issn, lista Want to read, icona HERO_ICONS.riviste; ricerca: ISSN dal codice 977, testate già inserite con numero «ultimo + 1», ISBN via Google Books/Open Library (app.js, lookup.js)
 - 2026-12-26 · MAGPIE · v160 — set Magic: filtro «Tokens n/tot» con i token del set (Scryfall li tiene nel set «t»+codice); stanno in s.toks, fuori da completamento, binder e scansione; allOf(s) cerca in carte e token (sets.js, sw.js)
 - 2026-12-26 · MAGPIE · v159 — scheda delle carte: campo Year accanto a Language, compilato da solo con l'anno di uscita del set (autoYear in app.js); si salva in fields.year solo se cambiato a mano (app.js, sw.js)
 - 2026-12-26 · MAGPIE · v158 — corretto: il link a CardTrader delle carte non riconosciute apriva la ricerca generale (filtrata su Magic); per Pokémon, Yu-Gi-Oh! e One Piece ora apre la ricerca del gioco giusto con il solo nome, CardTrader.search() (cardtrader.js, where.js, sw.js)

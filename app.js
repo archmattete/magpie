@@ -71,6 +71,22 @@ const TYPES = {
     ],
     sub: f => [f.series && f.issue ? `${f.series} vol. ${f.issue}` : f.series, f.publisher],
   },
+  riviste: {
+    label: 'Magazines', icon: '📰', creator: 'magazine',
+    fields: [
+      { key: 'magazine', label: 'Magazine', wide: true },
+      { key: 'issue', label: 'Issue no.' },
+      { key: 'date', label: 'Issue date (e.g. 2024-03)' },
+      { key: 'publisher', label: 'Publisher' },
+      { key: 'language', label: 'Language' },
+      { key: 'cover', label: 'Cover story', wide: true },
+      { key: 'featured', label: 'Featured (architects, projects, authors…)', wide: true },
+      { key: 'extras', label: 'Extras (supplements, posters, gadgets…)', wide: true },
+      { key: 'issn', label: 'ISSN' },
+      { key: 'barcode', label: 'Barcode', code: true },
+    ],
+    sub: f => [f.date, f.cover || f.featured, f.publisher],
+  },
   carte: {
     label: 'Cards', icon: '🃏', creator: 'game',
     fields: [
@@ -245,6 +261,7 @@ const WANT = {
   libri: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['book', 'books'] },
   fumetti: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['comic', 'comics'] },
   manga: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['manga', 'manga'] },
+  riviste: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['magazine', 'magazines'] },
   giochi: { icon: '🎲', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
   musica: { icon: '🎧', label: 'Want to listen', done: 'Listened', verb: 'listen to', noun: ['album', 'albums'] },
   videogiochi: { icon: '🕹️', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
@@ -717,6 +734,7 @@ const HERO_ICONS = {
   manga: '<path d="M2.8 12.2h18.4c0 4.4-4.1 7.8-9.2 7.8s-9.2-3.4-9.2-7.8z"/><path d="M9 20l.5 1.5h5l.5-1.5"/><path d="M4.6 12.2c.6-2.9 3.7-4.7 7.4-4.7s6.8 1.8 7.4 4.7"/><path d="M8 10.2l.8-.4M10.8 9.2l.9-.1M7.2 15.2c2.8 1 6.8 1 9.6 0"/><path d="M12.6 10.4L21.8 3.2M14.8 11.4l7.9-6.4"/>',
   carte: '<defs><rect id="hc-c" x="7.6" y="3.5" width="8.8" height="13" rx="1.3"/><mask id="hc-a"><rect x="-5" y="-5" width="34" height="34" fill="#fff"/><use href="#hc-c" fill="#000"/><use href="#hc-c" fill="#000" transform="rotate(26 12 21)"/></mask><mask id="hc-b"><rect x="-5" y="-5" width="34" height="34" fill="#fff"/><use href="#hc-c" fill="#000" transform="rotate(26 12 21)"/></mask></defs><use href="#hc-c" transform="rotate(-26 12 21)" mask="url(#hc-a)"/><use href="#hc-c" mask="url(#hc-b)"/><g transform="rotate(26 12 21)"><use href="#hc-c"/><path d="M12 7.6l1.7 2.4-1.7 2.4-1.7-2.4z"/></g>',
   giochi: '<g transform="translate(-.6 3.6) scale(.72)" stroke-width="1.53"><path d="M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4z"/><path d="M3.8 7.4L12 12l8.2-4.6M12 12v9.2"/><ellipse cx="12" cy="7.4" rx="1.3" ry=".75"/><circle cx="6.3" cy="11.2" r=".8"/><circle cx="9.5" cy="17.2" r=".8"/><circle cx="18" cy="10.9" r=".8"/><circle cx="16" cy="14.3" r=".8"/><circle cx="14" cy="17.6" r=".8"/></g><circle cx="18.6" cy="6.6" r="2.3"/><path d="M17 9.3h3.2M17.4 9.6c-.1 3.4-1.1 6-2.6 8h7.6c-1.5-2-2.5-4.6-2.6-8"/><path d="M14.2 17.6h8.8a.5.5 0 0 1 .5.5v1.4a.5.5 0 0 1-.5.5h-8.8a.5.5 0 0 1-.5-.5v-1.4a.5.5 0 0 1 .5-.5z"/>',
+  riviste: '<rect x="5" y="2.8" width="14" height="18.4" rx="1.4"/><path d="M7.8 6.4h8.4M7.8 9.6h3.6M7.8 12.4h3.6M7.8 15.2h3.6M7.8 18h8.4"/><rect x="13" y="9.6" width="3.2" height="5.6" rx=".5"/>',
   videogiochi: '<path d="M7.2 7.5h9.6a5 5 0 0 1 4.8 6.3l-.9 3.4a2.3 2.3 0 0 1-3.9 1l-2.1-2.4H9.3l-2.1 2.4a2.3 2.3 0 0 1-3.9-1l-.9-3.4a5 5 0 0 1 4.8-6.3z"/><path d="M7.5 10.2v3.6M5.7 12h3.6"/><circle cx="15.6" cy="10.8" r=".8"/><circle cx="17.6" cy="12.8" r=".8"/>',
   // Handshake: from Lucide (lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors
   loans: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',

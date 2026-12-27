@@ -25,6 +25,7 @@ const Lookup = (() => {
     film: '<b>TMDB</b> · 📷 cover, ▦ barcode or film title',
     giochi: `<b>BoardGameGeek</b> · 📷 box, ▦ barcode or game name ${BGG_BADGE()}`,
     videogiochi: '<b>IGDB</b> · 📷 cover, ▦ barcode or game name',
+    riviste: '▦ barcode or ISSN → <b>your magazines</b> · ISBN → <b>Google Books</b> + <b>Open Library</b> · or the magazine name',
   };
   const LANG = { en: 'English', it: 'Italian', fr: 'French', de: 'German', es: 'Spanish', ja: 'Japanese', pt: 'Portuguese', nl: 'Dutch', zh: 'Chinese', ko: 'Korean',
     eng: 'English', ita: 'Italian', fre: 'French', fra: 'French', ger: 'German', deu: 'German', spa: 'Spanish', jpn: 'Japanese', por: 'Portuguese', dut: 'Dutch', chi: 'Chinese', kor: 'Korean' };
@@ -329,6 +330,70 @@ const Lookup = (() => {
     for (const k of regs) add(det.locCover[k], REGION_NAME[k], IGDB_REGION[k] || 'Regional cover', IGDB_REGION[k] ? { region: IGDB_REGION[k] } : {});
     (det?.artworks || []).slice(0, 12).forEach((a, k) => add(a, 'Artwork', `${k + 1}`));
     return out;
+  }
+
+  /* ---------- Riviste: le testate che hai già, ISSN dal codice a barre, ISBN dei numeri monografici ---------- */
+  // EAN delle riviste: 977 + 7 cifre dell'ISSN + 2 cifre di prezzo/variante + controllo (più un eventuale codice aggiuntivo di 2 o 5 cifre)
+  function issnOf(code) {
+    const m = String(code).match(/^977(\d{7})\d{3}/);
+    if (!m) return '';
+    const d = m[1].split('').map(Number);
+    const c = (11 - d.reduce((s, x, k) => s + x * (8 - k), 0) % 11) % 11;
+    return `${m[1].slice(0, 4)}-${m[1].slice(4)}${c === 10 ? 'X' : c}`;
+  }
+  const issnNorm = v => String(v || '').toUpperCase().replace(/[^\dX]/g, '');
+  // le testate della collezione (anche wishlist e "want"), con l'ultimo numero
+  function myMagazines() {
+    const m = new Map();
+    for (const i of (typeof items !== 'undefined' ? items : [])) {
+      if (i.type !== 'riviste' || i.deleted) continue;
+      const f = i.fields || {}, name = String(f.magazine || '').trim();
+      if (!name && !f.issn) continue;
+      const k = issnNorm(f.issn) || norm(name);
+      const g = m.get(k) || { name: '', publisher: '', language: '', issn: '', count: 0, last: 0, lastAt: 0, img: '' };
+      g.count++;
+      const at = i.updatedAt || i.createdAt || 0;
+      if (at >= g.lastAt) { g.lastAt = at; g.name = name || g.name; g.publisher = f.publisher || g.publisher; g.language = f.language || g.language; g.issn = f.issn || g.issn; g.img = i.photo || i.imageUrl || g.img; }
+      const n = Number(String(f.issue || '').match(/\d+/)?.[0]) || 0;
+      if (n > g.last) g.last = n;
+      m.set(k, g);
+    }
+    return [...m.values()].sort((a, b) => b.lastAt - a.lastAt);
+  }
+  const magRow = (g, issue) => ({ row: { img: g.img, title: g.name || `ISSN ${g.issn}`, sub: [`${g.count} issue${g.count === 1 ? '' : 's'}${g.last ? ` · last #${g.last}` : ''}`, issue ? `→ adds #${issue}` : '', g.publisher].filter(Boolean).join(' · ') },
+    data: { title: [g.name, issue ? `#${issue}` : ''].filter(Boolean).join(' '), fields: { magazine: g.name, publisher: g.publisher, language: g.language, issn: g.issn, issue: issue ? String(issue) : '' }, src: 'your magazines' } });
+  async function searchMagazines(q) {
+    const digits = q.replace(/[\s-]/g, '');
+    const mine = myMagazines();
+    // codice a barre 977… (con o senza il codice aggiuntivo) oppure ISSN scritto a mano
+    const code = digits.match(/^(977\d{10})(\d{2}|\d{5})?$/);
+    const issn = code ? issnOf(code[1]) : /^\d{7}[\dX]$/i.test(digits) ? `${digits.slice(0, 4)}-${digits.slice(4).toUpperCase()}` : '';
+    if (issn) {
+      const el = form().elements;
+      if (code && el.f_barcode && !el.f_barcode.value) { el.f_barcode.value = code[1]; el.f_barcode.classList.add('lk-f'); }
+      if (el.f_issn && !el.f_issn.value) { el.f_issn.value = issn; el.f_issn.classList.add('lk-f'); }
+      const g = mine.find(x => issnNorm(x.issn) === issnNorm(issn));
+      const add = code?.[2] ? ` The small extra code reads ${code[2]}: it is often the issue number.` : '';
+      if (!g) return { list: [], quiet: true, note: `New magazine: ISSN ${issn} is saved in the card. Type the magazine name below and save; next time this barcode fills it for you.${add}` };
+      return { list: [magRow(g, g.last ? g.last + 1 : '')], note: `ISSN ${issn}: one of your magazines. Check the issue number.${add}` };
+    }
+    // ISBN: numero monografico venduto come libro
+    if (isISBN(digits)) {
+      const out = await searchBooks(q, 'libri');
+      return { ...out, list: out.list.map(r => ({ row: r.row, data: { title: r.book.title, img: r.book.big || r.book.img, src: r.book.src,
+        fields: { publisher: r.book.publisher, date: r.book.year, language: r.book.lang, featured: r.book.authors, barcode: r.book.isbn } } })) };
+    }
+    // nome: prima le tue testate, poi Google Books / Open Library (monografie, numeri speciali)
+    const nq = norm(q);
+    const own = mine.filter(g => norm(g.name).includes(nq) || nq.split(/\s+/).every(w => norm(g.name).includes(w)));
+    let books = [];
+    try { books = (await searchBooks(q, 'libri')).list.slice(0, 10); } catch {}
+    const list = [];
+    if (own.length) list.push({ head: 'Your magazines' }, ...own.map(g => magRow(g, g.last ? g.last + 1 : '')));
+    if (books.length) list.push({ head: 'Google Books / Open Library' }, ...books.map(r => ({ row: r.row, data: { title: r.book.title, img: r.book.big || r.book.img, src: r.book.src,
+      fields: { magazine: own.length === 1 ? own[0].name : '', publisher: r.book.publisher, date: r.book.year, language: r.book.lang, featured: r.book.authors, barcode: r.book.isbn } } })));
+    if (!list.length) return { list: [], quiet: true, note: 'Not among your magazines and not online: fill the card by hand (the barcode or ISSN will recognise it next time).' };
+    return { list };
   }
 
   /* ---------- Giochi da tavolo: BoardGameGeek (tramite Supabase) ---------- */
@@ -1076,7 +1141,7 @@ const Lookup = (() => {
     const src = t === 'carte' ? `${esc(GAMES.find(x => x[1] === game)[0])} → <b>${GAMES.find(x => x[1] === game)[2]}</b> · 📷 photo or card name` : SRC[t] || '';
     box.innerHTML = `<div class="lk-head">🔎 Search online <span>${TYPES[t].icon} ${esc(TYPES[t].label)}</span></div>
       ${gameRow}
-      <div class="lk-row"><input type="search" id="lk-q" placeholder="${t === 'carte' ? 'Card name…' : t === 'musica' ? 'Album, artist or barcode…' : ['libri', 'fumetti', 'manga'].includes(t) ? 'Title, author or ISBN…' : 'Name…'}" autocomplete="off" enterkeyhint="search" value="${esc(lastQ)}">${PHOTO_TYPES.includes(t) ? '<button type="button" class="btn bcb" data-lk="photo" aria-label="Recognise from a photo" title="Recognise from a photo">📷</button>' : ''}${t !== 'carte' ? '<button type="button" class="btn bcb" data-lk="scan" aria-label="Scan a barcode" title="Scan a barcode">▦</button>' : ''}<button type="button" class="btn" data-lk="go">Search</button></div>
+      <div class="lk-row"><input type="search" id="lk-q" placeholder="${t === 'carte' ? 'Card name…' : t === 'musica' ? 'Album, artist or barcode…' : t === 'riviste' ? 'Magazine, ISSN or ISBN…' : ['libri', 'fumetti', 'manga'].includes(t) ? 'Title, author or ISBN…' : 'Name…'}" autocomplete="off" enterkeyhint="search" value="${esc(lastQ)}">${PHOTO_TYPES.includes(t) ? '<button type="button" class="btn bcb" data-lk="photo" aria-label="Recognise from a photo" title="Recognise from a photo">📷</button>' : ''}${t !== 'carte' ? '<button type="button" class="btn bcb" data-lk="scan" aria-label="Scan a barcode" title="Scan a barcode">▦</button>' : ''}<button type="button" class="btn" data-lk="go">Search</button></div>
       <div class="lk-src">${src}</div>
       <div class="lk-res" id="lk-res"></div>`;
     const q = $('#lk-q');
@@ -1095,11 +1160,11 @@ const Lookup = (() => {
     const res = $('#lk-res');
     res.innerHTML = '<p class="hint">Searching…</p>';
     let out;
-    const what = { film: 'Films', giochi: 'Board games', videogiochi: 'Video games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
+    const what = { riviste: 'Magazines', film: 'Films', giochi: 'Board games', videogiochi: 'Video games', carte: 'Cards', musica: 'Music' }[t] || 'Books';
     // un codice a barre che non è un ISBN (film, giochi, fumetti americani): prima il nome del prodotto
     let sq = q, codeNote = '';
     const digits = q.replace(/[\s-]/g, '');
-    if (/^\d{8,14}$/.test(digits) && !isISBN(digits) && t !== 'musica' && t !== 'carte') {
+    if (/^\d{8,14}$/.test(digits) && !isISBN(digits) && t !== 'musica' && t !== 'carte' && t !== 'riviste') {
       setCode(digits);
       const name = await upcTitle(digits);
       if (my !== tok) return;
@@ -1117,7 +1182,7 @@ const Lookup = (() => {
     results = out.list;
     $('#lk-res').innerHTML = readBox + notes.filter(Boolean).map(n => `<p class="hint">${esc(n)}</p>`).join('') + (results.map((r, k) => r.head ? `<div class="lbl">${esc(r.head)}</div>` :
       `<button type="button" class="lk-rrow" data-lkr="${k}">${thumb(r.row.img, r.row.title, r.row.sq)}<span class="t"><b>${esc(r.row.title)}</b><small>${r.row.sub || ''}</small></span><span class="go">›</span></button>`).join('')
-      || '<p class="hint">Nothing found. Try other words, or fill the card by hand.</p>');
+      || (out.quiet ? '' : '<p class="hint">Nothing found. Try other words, or fill the card by hand.</p>'));
   }
   async function click(e) {
     const b = e.target.closest('button');
@@ -1133,7 +1198,7 @@ const Lookup = (() => {
       readBox = '';
       const digits = code.replace(/[\s-]/g, '');
       // un ISBN porta ai libri (se non sei già in fumetti o manga)
-      if (isISBN(digits) && !['libri', 'fumetti', 'manga'].includes(type())) { form().type.value = 'libri'; form().type.dispatchEvent(new Event('change')); }
+      if (isISBN(digits) && !['libri', 'fumetti', 'manga', 'riviste'].includes(type())) { form().type.value = 'libri'; form().type.dispatchEvent(new Event('change')); }
       setCode(digits);
       $('#lk-q').value = digits;
       toast(`▦ ${digits}`);
@@ -1224,7 +1289,7 @@ const Lookup = (() => {
     if (r.book) return openEditions(r);
     return fill(r.data);
   }
-  const search = (t, q) => t === 'musica' ? searchMusic(q) : t === 'film' ? searchMovies(q) : t === 'giochi' ? searchGames(q) : t === 'videogiochi' ? searchVideoGames(q) : searchBooks(q, t);
+  const search = (t, q) => t === 'riviste' ? searchMagazines(q) : t === 'musica' ? searchMusic(q) : t === 'film' ? searchMovies(q) : t === 'giochi' ? searchGames(q) : t === 'videogiochi' ? searchVideoGames(q) : searchBooks(q, t);
   return {
     // per la ricerca dalla barra in alto (explore.js)
     sim, search, use: fill,
