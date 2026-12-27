@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · MAGPIE · v177 — prezzi Pokémon: le carte che esistono solo holo usano il prezzo base di Cardmarket (prima «-holo», quasi sempre troppo basso); valore e storico già salvati si riportano in scala una volta (market.wasHolo, fixHoloPrices) (cardimages.js, charts.js, app.js)
 - 2026-12-27 · MAGPIE · v176 — scheda: il pulsante Gallery apre di nuovo la galleria (l'etichetta non era più collegata al campo) (index.html)
 - 2026-12-27 · Grafica, avvio e animazioni · v175 — icone bianche a linea (Phosphor, MIT) al posto delle emoji per categorie, giochi, liste ed etichette sulle schede; filtri per supporto e piattaforma senza icone. Comics: fumetto ovale, anche nel disegno grande; Cards: due carte a ventaglio (disegni originali, tools/icons/originali.py). Nuovo icons.js con ico(nome): TYPES, SPECIAL_TABS, WANT e GAME_ICONS ora contengono SVG, non emoji (icons.js, app.js, charts.js, sets.js, explore.js, import.js, index.html, sw.js, style.css)
 - 2026-12-27 · MAGPIE · v174 — Dopo un import immagini e prezzi si cercano a gruppi (molto più veloce) e riprendono se l'app viene chiusa prima della fine: finishCards() (app.js, import.js)

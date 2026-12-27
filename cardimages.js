@@ -248,7 +248,9 @@ const CardImages = (() => {
       if (!cm && !tp) continue;
       // 0 vuol dire "nessun prezzo" (es. trend-holo delle carte che esistono solo holo)
       const pos = v => (num(v) > 0 ? num(v) : null);
-      const foil = isFoil(i), h = k => foil ? pos(cm?.[k + '-holo']) ?? pos(cm?.[k]) : pos(cm?.[k]) ?? pos(cm?.[k + '-holo']);
+      // carte che esistono solo holo: su Cardmarket il loro prezzo è quello base; "-holo" è un'altra cosa (la reverse, o annunci segnati foil)
+      const holoOnly = isFoil(i) && !/reverse/i.test(i.fields?.finish || '') && r.lang !== 'ja' && !isJP(i) && c?.variants?.normal === false && c.variants.holo;
+      const foil = isFoil(i), h = k => foil && !holoOnly ? pos(cm?.[k + '-holo']) ?? pos(cm?.[k]) : pos(cm?.[k]) ?? pos(cm?.[k + '-holo']);
       // set vecchi: TCGplayer divide per edizione invece che per finitura
       const ed = e => tp?.[e] || tp?.[e + '-holofoil'], tpEd = first ? ed('1st-edition') || ed('unlimited') : ed('unlimited') || ed('1st-edition');
       const tpv = tp && (foil ? (tp['reverse-holofoil'] || tp.holofoil || tp.normal) : (tp.normal || tp.holofoil || tp['reverse-holofoil'])) || tpEd;
@@ -258,6 +260,7 @@ const CardImages = (() => {
         tpId: (c.variants_detailed || []).map(v => v.thirdParty?.tcgplayer).find(Boolean) || (r.lang === 'ja' ? (await jpCard(r.id.slice(0, r.id.lastIndexOf('-')), r.id.slice(r.id.lastIndexOf('-') + 1)).catch(() => null))?.id : undefined) || undefined };
       // Le carte giapponesi hanno prezzi diversi dalla versione inglese: non si aggiornano da sole
       // (tranne quelle trovate sul TCGdex giapponese: lì il prezzo è proprio quello della carta JP)
+      if (holoOnly && pos(cm?.['trend-holo']) && pos(cm?.trend)) m.wasHolo = pos(cm['trend-holo']);   // il prezzo usato prima per sbaglio: serve a correggere valore e storico una volta
       m.auto = r.lang === 'ja' || (!isJP(i) && i.imageExact !== false) ? m.cm?.trend ?? null : null;
       out.set(i.id, m);
     }

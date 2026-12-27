@@ -477,13 +477,16 @@ let priceJob = false;
 const autoPricesOn = () => localStorage.getItem('autoPrices') !== '0';
 
 function applyMarket(it, m) {
-  const wasOdd = !!it.market?.cmOdd;
+  const wasOdd = !!it.market?.cmOdd, old = it.market;
   it.market = m;
   if (autoPricesOn() && m.auto > 0 && !it.valueManual) {
     const v = Math.round(m.auto * 100) / 100, cur = Number(it.value) || 0;
     // Cardmarket inaffidabile (es. Smaug gleaming gold a €300 contro $24.500): il valore passa a TCGplayer
     // e lo storico già salvato si riporta in scala, così la curva non fa un salto finto
     if (m.cmOdd && !wasOdd && cur > 0 && v / cur > 4) { it.value = v; rescaleHistory(it.id, v / cur); return true; }
+    // Holo che seguivano il prezzo Cardmarket sbagliato: valore giusto, e lo storico si riporta in scala (nessun guadagno finto)
+    const off = x => Math.abs(Math.log(cur / x));
+    if (m.wasHolo && old && !old.wasHolo && cur > 0 && off(m.wasHolo) < off(v)) { it.value = v; rescaleHistory(it.id, v / m.wasHolo); return true; }
     // Un salto enorme di solito vuol dire che il mercato si riferisce a un'altra variante: meglio non toccare
     if (cur > 0 && (v / cur > 4 || v / cur < 0.25)) return false;
     if (Number(it.value) !== v) { it.value = v; return true; }
@@ -507,6 +510,16 @@ function fixOddHistory() {
     rescaleHistory(i.id, v / m.cm.trend, x => x * 4 < v);
   }
   localStorage.setItem('fix:cmOdd-1', '1');
+}
+
+// Una volta: le holo Pokémon prezzate prima della correzione si riprezzano subito, senza aspettare l'aggiornamento del giorno
+async function fixHoloPrices() {
+  if (localStorage.getItem('fix:holo-1') || navigator.onLine === false) return;
+  const at = Date.now();
+  const list = items.filter(i => i.type === 'carte' && !gone(i) && i.market && !i.market.wasHolo && colorKey(i) === 'pokemon' && i.pref?.lang !== 'ja' && !/jp|ja/i.test(i.fields?.language || '') &&
+    /foil|holo/i.test(i.fields?.finish || '') && !/reverse/i.test(i.fields.finish));
+  if (list.length) await priceMany(list);
+  if (list.every(i => { const c = items.find(x => x.id === i.id); return !c || (c.market?.at || 0) >= at; })) localStorage.setItem('fix:holo-1', '1');
 }
 
 async function refreshPrices(manual = false) {
