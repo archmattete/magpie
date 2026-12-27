@@ -124,7 +124,8 @@ const SetsView = (() => {
         const fx = c.frame_effects || [];
         const plain = /^\d+$/.test(c.collector_number);
         const main = ps ? plain && Number(c.collector_number) <= ps
-          : plain && c.border_color !== 'borderless' && !fx.includes('extendedart') && !fx.includes('showcase') && !c.promo;
+          : plain && c.border_color !== 'borderless' && !fx.includes('extendedart') && !fx.includes('showcase') && !c.promo
+            && ((c.finishes || []).includes('nonfoil') || !(c.promo_types || []).some(t => /foil$/.test(t)));   // surge foil e simili: doppioni speciali delle carte normali
         const p = c.prices || {};
         const eur = Number(p.eur || p.eur_foil) || null;
         return { k: c.id, cn: c.collector_number, n: numOf(c.collector_number), name: c.name, img: im.small, big: im.normal || im.large,
@@ -560,7 +561,7 @@ const SetsView = (() => {
           const own = (ownedIn(s, grp(), card) || []).find(i => foilish(i.fields?.finish) === fk);
           if (own) {
             kept++;
-            if (fp && !own.scanfp) { own.scanfp = fp; own.updatedAt = now; put.set(own.id, own); }
+            if (fp && !(own.scanfp && Scan.unpackFp(own.scanfp))) { own.scanfp = fp; own.updatedAt = now; put.set(own.id, own); }
             continue;
           }
           const wish = (ownedIn(s, grp(), card, 'wish') || []).find(i => !put.has(i.id));
