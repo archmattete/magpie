@@ -190,6 +190,8 @@ const CardImages = (() => {
     if ((m = u.match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//))) return { src: 'tcgdex', id: `${m[1]}-${m[2]}` };
     if ((m = u.match(/images\.ygoprodeck\.com\/images\/cards(?:_small)?\/(\d+)\./))) return { src: 'ygo', id: m[1] };
     if ((m = u.match(/optcgapi\.com\/.*\/([A-Z]{2,4}\d{2}-\d{3}[^/.]*)\.\w+$/))) return { src: 'optcg', id: m[1] };
+    // carte giapponesi vecchie (senza numero): la stampa è quella dell'immagine TCGplayer
+    if (isJP(item) && (m = u.match(/tcgplayer-cdn\.tcgplayer\.com\/product\/(\d+)_/))) return { src: 'tcgjp', id: m[1] };
     // carte Pokémon con un'immagine propria ma riconosciute su TCGdex
     if (item.pref?.set && item.pref?.n) return { src: 'tcgdex', id: `${item.pref.set}-${item.pref.n}` };
     return null;
@@ -263,6 +265,17 @@ const CardImages = (() => {
       if (holoOnly && pos(cm?.['trend-holo']) && pos(cm?.trend)) m.wasHolo = pos(cm['trend-holo']);   // il prezzo usato prima per sbaglio: serve a correggere valore e storico una volta
       m.auto = r.lang === 'ja' || (!isJP(i) && i.imageExact !== false) ? m.cm?.trend ?? null : null;
       out.set(i.id, m);
+    }
+
+    // Giapponesi vecchie: prezzo TCGplayer della stampa giapponese (file preparati ogni notte da tools/build_history.py)
+    const jpPacks = new Map();
+    for (const { i, r } of withRef.filter(x => x.r.src === 'tcgjp')) {
+      const n = `jp-${Math.floor(r.id / 1000)}`;
+      if (!jpPacks.has(n)) jpPacks.set(n, await fetch(HIST_URL + n + '.json').then(x => (x.ok ? x.json() : null)).catch(() => null));
+      tick();
+      const pack = jpPacks.get(n), ser = pack && histSeries(i, pack, pack.cards[r.id]), usd = num(ser?.[ser.length - 1]);
+      if (!(usd > 0)) continue;
+      out.set(i.id, { at, cm: null, us: { price: usd, label: 'TCGplayer · Japanese print' }, auto: Math.round(usd * USD_EUR * 100) / 100, autoUs: true, jpPrint: true, tpId: Number(r.id) });
     }
 
     // Yu-Gi-Oh!: YGOPRODeck, più carte per richiesta

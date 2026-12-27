@@ -411,7 +411,7 @@ function renderItemMarket(item) {
   const jp = /^(jp|ja|japanese)/i.test(item.fields?.language || '');
   const notes = [];
   if (m?.at) notes.push(`Market prices updated ${longDay(new Date(m.at).toISOString().slice(0, 10))}.`);
-  if (m && jp && item.pref?.lang !== 'ja') notes.push('Prices are for the English print of this card.');
+  if (m && jp && !m.jpPrint && item.pref?.lang !== 'ja') notes.push('Prices are for the English print of this card.');
   if (rows.some(r => r[3])) notes.push('Tap a price source to open the card on that site.');
   if (m?.cmOdd) notes.push('The Cardmarket price looks unreliable for this card (too few sales): the value follows TCGplayer, converted to euro.');
   if (m?.auto != null) notes.push(item.valueManual ? `You set this value by hand: clear it to follow ${m.cmOdd ? 'the market' : m.autoUs ? 'TCGplayer' : 'Cardmarket'} again.` : m.autoUs ? 'The value follows the TCGplayer price every day, converted to euro.' : m.cmOdd ? 'The value follows TCGplayer every day.' : 'The value follows the Cardmarket trend every day.');
@@ -488,10 +488,26 @@ function applyMarket(it, m) {
     const off = x => Math.abs(Math.log(cur / x));
     if (m.wasHolo && old && !old.wasHolo && cur > 0 && off(m.wasHolo) < off(v)) { it.value = v; rescaleHistory(it.id, v / m.wasHolo); return true; }
     // Un salto enorme di solito vuol dire che il mercato si riferisce a un'altra variante: meglio non toccare
-    if (cur > 0 && (v / cur > 4 || v / cur < 0.25)) return false;
+    // (ma se ieri la carta seguiva già questo mercato, è il valore di adesso a essere vecchio)
+    if (cur > 0 && (v / cur > 4 || v / cur < 0.25) && !staleValue(it, v)) return false;
     if (Number(it.value) !== v) { it.value = v; return true; }
   }
   return false;
+}
+
+// Il valore salvato è molto più lontano dal mercato di quello di ieri: è un valore vecchio tornato con la sincronizzazione
+function staleValue(it, v) {
+  const td = today(), y = [...history].reverse().find(e => e.day < td && e.v[it.id])?.v[it.id][0], off = x => Math.abs(Math.log(x / v));
+  return y > 0 && Number(it.value) > 0 && off(y) < 0.7 && off(Number(it.value)) > off(y) + 0.25;
+}
+// All'avvio: rimette a posto le carte rimaste con un valore vecchio
+async function fixStaleValues() {
+  if (!autoPricesOn()) return 0;
+  const put = items.filter(i => i.type === 'carte' && !i.valueManual && !gone(i) && i.market?.auto > 0 && staleValue(i, i.market.auto));
+  if (!put.length) return 0;
+  put.forEach(i => { i.value = Math.round(i.market.auto * 100) / 100; });
+  await DB.putMany(put); render();
+  return put.length;
 }
 
 function rescaleHistory(id, k, only = () => true) {
@@ -608,6 +624,8 @@ function histRef(i, index) {
     const a = index.alias?.[`pokemon|${histNorm(f.set)}`];
     if (a && f.number) return { pack: a, key: histNum(String(f.number).split('/')[0]) };   // set giapponesi (es. M6a) con il numero giapponese
     if (i.pref?.lang === 'ja') return null;
+    const j = /^(jp|ja|japanese|giapponese)/i.test(f.language || '') && String(i.imageUrl || '').match(/tcgplayer-cdn\.tcgplayer\.com\/product\/(\d+)_/);
+    if (j) return { pack: `jp-${Math.floor(j[1] / 1000)}`, key: j[1] };   // giapponesi vecchie, senza numero
     const m = String(i.imageUrl || '').match(/assets\.tcgdex\.net\/en\/[^/]+\/([^/]+)\/([^/]+)\//);
     if (i.pref?.set && i.pref?.n) return { pack: `pokemon-${i.pref.set}`, key: histNum(i.pref.n) };
     if (m) return { pack: `pokemon-${m[1]}`, key: histNum(m[2]) };

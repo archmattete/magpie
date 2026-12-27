@@ -215,7 +215,7 @@ if 'series' in state:                        # compact form: product → price o
             if v is not None:
                 state['days'][d][k] = v
     del ser_
-maps = state['maps']          # "pokemon:<set>" / "yugioh:<abbr>" / "jp:<group>" → {card: [[productId, rarity]]}
+maps = state['maps']          # "pokemon:<set>" / "yugioh:<abbr>" / "jp:<group>" → {card: [[productId, rarity]]}; "jpid:<id // 1000>" → {productId: …}
 num = lambda s: str(int(s)) if str(s).isdigit() else str(s).upper()
 
 # Pokémon: every English set of TCGdex (not the TCG Pocket ones). Each set is mapped once.
@@ -300,6 +300,24 @@ for jp in cfg.get('pokemon_jp', []):
             m.setdefault(num(ext['Number'].split('/')[0]), []).append([p['productId'], ext.get('Rarity', '')])
     maps[key] = m
 
+# Old Japanese sets: their cards have no number, so the packs are by TCGplayer product (jp-<thousands of the id>)
+if cfg.get('pokemon_jp_before'):
+    groups = state.setdefault('jpgroups', [])
+    for g in get('https://tcgcsv.com/tcgplayer/85/groups')['results']:
+        if g['groupId'] in groups or g['publishedOn'] >= cfg['pokemon_jp_before']:
+            continue
+        time.sleep(0.4)
+        try:
+            products = get(f"https://tcgcsv.com/tcgplayer/85/{g['groupId']}/products")['results']
+        except Exception as e:
+            print('  skip', g['name'], e, flush=True)
+            continue
+        for p in products:
+            if any(e['name'] == 'Rarity' for e in p.get('extendedData', [])):     # not the sealed products
+                maps.setdefault(f"jpid:{p['productId'] // 1000}", {})[str(p['productId'])] = [[p['productId'], '']]
+        groups.append(g['groupId'])
+    print('Old Japanese sets', len(groups), 'cards', sum(len(m) for k, m in maps.items() if k.startswith('jpid:')), flush=True)
+
 want = sorted({p for m in maps.values() for lst in m.values() for p, _ in lst})
 if set(want) - set(state['pids']):
     state['days'] = {}                       # new products: read the past days again
@@ -383,7 +401,7 @@ if tdays:
                     e.update(entry(pid))
             if e:
                 cards[card] = e
-        name = {'pokemon': f'pokemon-{sid}', 'yugioh': f'yugioh-{sid.lower()}', 'jp': f'tcg-85-{sid}'}[kind]
+        name = {'pokemon': f'pokemon-{sid}', 'yugioh': f'yugioh-{sid.lower()}', 'jp': f'tcg-85-{sid}', 'jpid': f'jp-{sid}'}[kind]
         write(name, {'cur': '$', 'days': tdays, 'cards': cards})
         packs.append(name)
         print(' ', name, len(cards), flush=True)

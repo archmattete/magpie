@@ -98,6 +98,14 @@ const Sync = (() => {
   // confronto che non dipende dall'ordine delle chiavi (il database le riordina)
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 
+  // I prezzi del giorno non cambiano la data della carta, quindi sul server il valore può essere vecchio:
+  // scaricando una carta si tiene il prezzo di mercato più recente dei due (mai al posto di un valore messo a mano)
+  function freshPrice(r, l) {
+    if (l && r.type === 'carte' && !r.valueManual && !l.valueManual && (l.market?.at || 0) > (r.market?.at || 0) && r.imageUrl === l.imageUrl
+      && r.fields?.finish === l.fields?.finish && r.fields?.edition === l.fields?.edition) { r.market = l.market; r.value = l.value; }
+    return r;
+  }
+
   /* ---------- Sincronizzazione ---------- */
   async function run(full = false) {
     const startedAt = Date.now();
@@ -115,7 +123,7 @@ const Sync = (() => {
         const local = byId.get(r.id);
         const localAt = local?.updatedAt || 0;
         if (r.deleted) { if (local && r.updated_at >= localAt) del.push(r.id); }
-        else if (r.data && (!local || r.updated_at > localAt)) put.push(r.data);
+        else if (r.data && (!local || r.updated_at > localAt)) put.push(freshPrice(r.data, local));
       }
       if (put.length) await DB.putMany(put);
       for (const id of del) await DB.delete(id);
@@ -139,7 +147,7 @@ const Sync = (() => {
       let got = 0;
       for (let k = 0; k < want.length; k += 50) {
         const l = await rest(`items?select=id,data&id=in.(${want.slice(k, k + 50).map(x => encodeURIComponent(`"${x}"`)).join(',')})`);
-        const put = l.filter(r => r.data).map(r => r.data);
+        const put = l.filter(r => r.data).map(r => freshPrice(r.data, local.get(r.id)));
         if (put.length) { await DB.putMany(put); got += put.length; }
       }
       const gone = items.filter(i => { const r = remote.get(i.id); return r?.deleted && r.updated_at >= (i.updatedAt || 0); });
