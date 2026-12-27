@@ -50,7 +50,7 @@ const Wish = (() => {
       if (!index?.lastDay) return;
       let tried = {};
       try { tried = JSON.parse(localStorage.getItem('wishSeed') || '{}'); } catch { }
-      const stamp = index.lastDay, td = today();
+      const stamp = index.built || index.lastDay, td = today();
       const list = items.filter(i => isWish(i) && i.type === 'carte' && tried[i.id] !== stamp);
       const refs = new Map();
       for (const i of list) { const r = histRef(i, index); tried[i.id] = stamp; if (r && index.packs.includes(r.pack)) refs.set(i.id, r); }

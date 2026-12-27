@@ -845,5 +845,5 @@ const SetsView = (() => {
     window.addEventListener('resize', () => { if (!$('#print-view').hidden) fitSheets(); });
   }
 
-  return { open, bind, refFor, cj, show, wish, dateOf, loadDates };
+  return { ensureMagicRefs, open, bind, refFor, cj, show, wish, dateOf, loadDates };
 })();

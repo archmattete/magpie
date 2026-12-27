@@ -620,7 +620,8 @@ async function backfillRun() {
   if (!index?.lastDay) return 0;
   let tried = {};
   try { tried = JSON.parse(localStorage.getItem('histTried') || '{}'); } catch { }
-  const stamp = index.lastDay;
+  const stamp = index.built || index.lastDay;   // si riprova a ogni nuova pubblicazione dei prezzi
+  await SetsView.ensureMagicRefs().catch(() => {});   // carte Magic con l'immagine ma senza set e numero di Scryfall
   // giorni mancanti (app non aperta), negli ultimi 90 giorni
   const have = new Set(history.map(e => e.day));
   const gaps = [];

@@ -7,7 +7,7 @@ uses them as percentage changes of the card's own value).
 Usage: python tools/build_history.py hist/sets.json OUT_DIR
 OUT_DIR keeps state/ between runs, so each night only the new day's archive is downloaded.
 """
-import datetime, gzip, io, json, lzma, os, re, shutil, sys, tempfile, time, urllib.error, urllib.request
+import concurrent.futures, datetime, gzip, io, json, lzma, os, re, shutil, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 import py7zr
 
@@ -171,28 +171,32 @@ if cfg.get('magic'):
     allp = json.load(lzma.open(io.BytesIO(get('https://mtgjson.com/api/v5/AllPrices.json.xz', binary=True))))['data']
     mdays = sorted({d for p in allp.values() for f in p.get('paper', {}).get('cardmarket', {}).get('retail', {}).values() for d in f})
     mdays = mdays[-DAYS_KEPT:]
-    for code in cfg['magic']:
+    print('Magic: downloading AllIdentifiers…', flush=True)
+    ids = json.load(lzma.open(io.BytesIO(get('https://mtgjson.com/api/v5/AllIdentifiers.json.xz', binary=True))))['data']
+    msets_all = {}                               # every set, not only the ones in the list
+    for uuid, c in ids.items():
+        if uuid not in allp or not c.get('setCode') or not c.get('number'):
+            continue
+        p = allp[uuid].get('paper', {})
+        e = {}
+        for fin, key in (('normal', 'n'), ('foil', 'f')):
+            cm = p.get('cardmarket', {}).get('retail', {}).get(fin)
+            ser = series(cm, mdays) if cm else series(p.get('tcgplayer', {}).get('retail', {}).get(fin), mdays, 0.93)
+            if ser:
+                e[key] = ser
+        if e:
+            msets_all.setdefault(c['setCode'].lower(), {})[c['number']] = e
+    del ids
+    for code, cards in sorted(msets_all.items()):
+        write(f'magic-{code}', {'cur': '€', 'days': mdays, 'cards': cards})
+        packs.append(f'magic-{code}')
+    print('  sets', len(msets_all), 'cards', sum(map(len, msets_all.values())), flush=True)
+    del msets_all
+    for code in cfg['magic']:                    # where to find each card: only the sets in the list
         try:
-            s = get(f'https://mtgjson.com/api/v5/{code}.json')['data']
+            msets[code] = get(f'https://mtgjson.com/api/v5/{code}.json')['data']
         except Exception as e:
             print('  skip', code, e)
-            continue
-        msets[code] = s
-        cards = {}
-        for c in s['cards']:
-            p = allp.get(c['uuid'], {}).get('paper', {})
-            e = {}
-            for fin, key in (('normal', 'n'), ('foil', 'f')):
-                cm = p.get('cardmarket', {}).get('retail', {}).get(fin)
-                ser = series(cm, mdays) if cm else series(p.get('tcgplayer', {}).get('retail', {}).get(fin), mdays, 0.93)
-                if ser:
-                    e[key] = ser
-            if e:
-                cards[c['number']] = e
-        name = f'magic-{code.lower()}'
-        write(name, {'cur': '€', 'days': mdays, 'cards': cards})
-        packs.append(name)
-        print(' ', name, len(cards), flush=True)
     del allp
     try:
         build_where(msets)
@@ -206,37 +210,72 @@ state = json.load(gzip.open(st_path)) if os.path.exists(st_path) else {'maps': {
 maps = state['maps']          # "pokemon:<set>" / "yugioh:<abbr>" / "jp:<group>" → {card: [[productId, rarity]]}
 num = lambda s: str(int(s)) if str(s).isdigit() else str(s).upper()
 
-for sid in cfg.get('pokemon', []):
-    key = f'pokemon:{sid}'
-    if key in maps:
-        continue
-    print('Pokémon map', sid, flush=True)
-    m = {}
-    for c in get(f'https://api.tcgdex.net/v2/en/sets/{sid}')['cards']:
-        try:
-            tp = (get(f"https://api.tcgdex.net/v2/en/cards/{c['id']}").get('pricing') or {}).get('tcgplayer') or {}
-        except Exception:
-            continue
-        pids = sorted({v['productId'] for v in tp.values() if isinstance(v, dict) and v.get('productId')})
-        if pids:
-            m[num(c['localId'])] = [[p, ''] for p in pids]
-    maps[key] = m
+# Pokémon: every English set of TCGdex (not the TCG Pocket ones). Each set is mapped once.
+def pk_card(cid):
+    try:
+        tp = (get(f'https://api.tcgdex.net/v2/en/cards/{urllib.parse.quote(cid)}').get('pricing') or {}).get('tcgplayer') or {}
+    except Exception:
+        return None
+    return sorted({v['productId'] for v in tp.values() if isinstance(v, dict) and v.get('productId')})
 
-ygroups = None
-for abbr in cfg.get('yugioh', []):
-    key = f'yugioh:{abbr}'
-    if key in maps:
-        continue
-    if ygroups is None:
-        ygroups = get('https://tcgcsv.com/tcgplayer/2/groups')['results']
-    print('Yu-Gi-Oh! map', abbr, flush=True)
-    m = {}
-    for g in [g for g in ygroups if (g.get('abbreviation') or '').upper() == abbr.upper()]:
-        for p in get(f"https://tcgcsv.com/tcgplayer/2/{g['groupId']}/products")['results']:
+
+if cfg.get('pokemon'):
+    sids = list(cfg['pokemon'])
+    try:
+        pocket = {x['id'] for x in get('https://api.tcgdex.net/v2/en/series/tcgp')['sets']}
+        sids += [x['id'] for x in get('https://api.tcgdex.net/v2/en/sets') if x['id'] not in pocket and x['id'] not in sids]
+    except Exception as e:
+        print('  Pokémon set list:', e, flush=True)
+    todo = [x for x in sids if not maps.get(f'pokemon:{x}')]
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        for sid in todo:
+            try:
+                cs = get(f'https://api.tcgdex.net/v2/en/sets/{urllib.parse.quote(sid)}')['cards']
+            except Exception as e:
+                print('  skip', sid, e, flush=True)
+                continue
+            got = list(ex.map(pk_card, [c['id'] for c in cs]))
+            if got.count(None) > len(got) * 0.05:    # the site did not answer: try again next night
+                print('  skip', sid, 'too many errors', flush=True)
+                continue
+            m = {num(c['localId']): [[p, ''] for p in pids] for c, pids in zip(cs, got) if pids}
+            if m:
+                maps[f'pokemon:{sid}'] = m
+    print('Pokémon sets', sum(k.startswith('pokemon:') for k in maps), flush=True)
+
+# Yu-Gi-Oh!: every TCGplayer group, sorted by the prefix of the card number (LOB-EN001 → LOB)
+if cfg.get('yugioh'):
+    if 'ygroups' not in state:
+        state['ygroups'] = []
+        for k in [k for k in maps if k.startswith('yugioh:')]:
+            del maps[k]
+    try:
+        groups = get('https://tcgcsv.com/tcgplayer/2/groups')['results']
+    except Exception as e:
+        print('  Yu-Gi-Oh! groups:', e, flush=True)
+        groups = []
+    for g in groups:
+        if g['groupId'] in state['ygroups']:
+            continue
+        time.sleep(0.15)
+        try:
+            prods = get(f"https://tcgcsv.com/tcgplayer/2/{g['groupId']}/products", tries=2)['results']
+        except Exception as e:
+            print('  skip group', g['groupId'], e, flush=True)
+            continue
+        for p in prods:
             ext = {e['name']: e['value'] for e in p.get('extendedData', [])}
-            if ext.get('Number'):
-                m.setdefault(ext['Number'].upper(), []).append([p['productId'], ext.get('Rarity', '')])
-    maps[key] = m
+            n = str(ext.get('Number') or '').upper().strip()
+            m = re.match(r'([A-Z0-9]+)-', n)
+            if not m:
+                continue
+            lst = maps.setdefault(f'yugioh:{m[1]}', {}).setdefault(n, [])
+            if all(x[0] != p['productId'] for x in lst):
+                # the set's own printing first, then the reprints sold in other groups
+                lst.insert(0 if (g.get('abbreviation') or '').upper() == m[1] else len(lst), [p['productId'], ext.get('Rarity', '')])
+        if prods:
+            state['ygroups'].append(g['groupId'])
+    print('Yu-Gi-Oh! sets', sum(k.startswith('yugioh:') for k in maps), flush=True)
 
 for jp in cfg.get('pokemon_jp', []):
     key = f"jp:{jp['group']}"
