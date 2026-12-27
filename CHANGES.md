@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · MAGPIE · v167 — menu: «📥 Import list» al posto di «Import from Collectr»; formati testo incollato, Collectr, ManaBox, Moxfield, foglio MAGPIE, altro CSV (riconosciuti dalle colonne); anteprima con portfolio, Collection/Wishlist, prezzo pagato e carte già presenti; Magic risolto su Scryfall; niente più etichetta «collectr» (nuovo import.js, tolto importCollectr da app.js; index.html, style.css, sw.js)
 - 2026-12-27 · MAGPIE · v166 — ricerca di una lista: tolta la scritta «filtered out» sbagliata su carte che non hai ma simili a un'altra (app.js, sw.js)
 - 2026-12-27 · MAGPIE · v165 — ricerca di una lista: nomi separati da «;» o incollati uno per riga; riepilogo «n of m found» con i mancanti e dove si trovano; nomi in altre lingue chiesti a Scryfall (ListQ in app.js, index.html, style.css, sw.js)
 - 2026-12-27 · MAGPIE · v164 — selezione multipla nella collezione: «💶 Purchase price» imposta il prezzo d'acquisto a tutti (prezzo a pezzo o totale da dividere per le copie); chi ha già un prezzo resta com'è salvo spunta (openPaid in wish.js, index.html, style.css, sw.js)
