@@ -207,6 +207,19 @@ const CardImages = (() => {
   const isFoil = item => /foil|holo/i.test(item.fields?.finish || '');
   const isJP = item => /^(jp|ja|japanese|giapponese)/i.test(item.fields?.language || '');
 
+  // Pokémon: il trend Cardmarket a volte è rotto (€0,02 per una carta da €400) o è quello di un'altra carta
+  // (molte comuni Gym e Neo sono collegate al prodotto sbagliato). Si confronta con l'annuncio più basso, le medie e TCGplayer.
+  // wasOdd: soglia più bassa se era già segnata, così il valore non va avanti e indietro
+  function checkCm(m, wasOdd) {
+    const us = m.us?.price > 0 ? Math.round(m.us.price * USD_EUR * 100) / 100 : null, t = m.cm?.trend, low = m.cm?.low || 0;
+    if (!t) return us ? { auto: us, autoUs: true } : {};
+    const over = v => us != null && v >= 5 && v > us * (wasOdd ? 2 : 3), under = v => v < low * 0.5 || (us != null && us >= 43 && v * 10 < us);
+    if (over(t)) return { auto: us, autoUs: true, cmOdd: true };
+    if (!under(t)) return {};
+    const avg = [m.cm.avg30, m.cm.avg7].find(v => v > 0 && !over(v) && !under(v));
+    return avg ? { auto: avg, cmOdd: 'avg' } : us ? { auto: us, autoUs: true, cmOdd: true } : {};
+  }
+
   async function prices(list, onProgress = () => {}) {
     const out = new Map();
     const withRef = list.map(i => ({ i, r: refOf(i) })).filter(x => x.r);
@@ -255,7 +268,7 @@ const CardImages = (() => {
       const foil = isFoil(i), h = k => foil && !holoOnly ? pos(cm?.[k + '-holo']) ?? pos(cm?.[k]) : pos(cm?.[k]) ?? pos(cm?.[k + '-holo']);
       // set vecchi: TCGplayer divide per edizione invece che per finitura
       const ed = e => tp?.[e] || tp?.[e + '-holofoil'], tpEd = first ? ed('1st-edition') || ed('unlimited') : ed('unlimited') || ed('1st-edition');
-      const tpv = tp && (foil ? (tp['reverse-holofoil'] || tp.holofoil || tp.normal) : (tp.normal || tp.holofoil || tp['reverse-holofoil'])) || tpEd;
+      const tpv = tp && (foil ? (/reverse/i.test(i.fields?.finish || '') ? tp['reverse-holofoil'] || tp.holofoil || tp.normal : tp.holofoil || tp['reverse-holofoil'] || tp.normal) : (tp.normal || tp.holofoil || tp['reverse-holofoil'])) || tpEd;
       const m = { at, cm: cm ? { trend: h('trend'), avg30: h('avg30'), avg7: h('avg7'), low: h('low') } : null,
         us: num(tpv?.marketPrice) != null ? { price: num(tpv.marketPrice), label: 'TCGplayer market' } : null,
         // per aprire la pagina della carta su TCGplayer
@@ -264,6 +277,7 @@ const CardImages = (() => {
       // (tranne quelle trovate sul TCGdex giapponese: lì il prezzo è proprio quello della carta JP)
       if (holoOnly && pos(cm?.['trend-holo']) && pos(cm?.trend)) m.wasHolo = pos(cm['trend-holo']);   // il prezzo usato prima per sbaglio: serve a correggere valore e storico una volta
       m.auto = r.lang === 'ja' || (!isJP(i) && i.imageExact !== false) ? m.cm?.trend ?? null : null;
+      if (r.lang !== 'ja' && !isJP(i) && i.imageExact !== false) Object.assign(m, checkCm(m, !!i.market?.cmOdd));
       out.set(i.id, m);
     }
 

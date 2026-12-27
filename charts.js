@@ -122,7 +122,13 @@ function niceTicks(lo, hi, n = 3) {
   for (let v = a; v <= b + step / 2; v += step) t.push(Math.round(v * 100) / 100);
   return t;
 }
-const axisMoney = v => (Math.abs(v) >= 1000 ? `€${+(v / 1000).toFixed(1)}k` : `€${+v.toFixed(v < 10 && v % 1 ? 2 : 0)}`);
+// etichette dell'asse: tanti decimali quanti ne servono perché due righe non mostrino lo stesso numero
+function axisLabels(ticks) {
+  const all = d => ticks.map(v => `€${d ? v.toFixed(d) : Math.round(v)}`), k = d => ticks.map(v => (v ? `€${+(v / 1000).toFixed(d)}k` : '€0'));
+  const ok = l => new Set(l).size === l.length, exact = d => ticks.every(v => Math.abs(v - +v.toFixed(d)) < 1e-6);
+  if (Math.max(...ticks.map(Math.abs)) >= 1000) return [k(1), k(2)].find((l, j) => ok(l) && ticks.every(v => Math.abs(v / 1000 - +(v / 1000).toFixed(j + 1)) < 1e-6)) || all(exact(0) ? 0 : 2);
+  return all(exact(0) ? 0 : 2);
+}
 
 /* Grafico a linee con mirino al tocco.
    opts: { days, series: [{ vals, color, width, area, label, name }], height, zero, endLabels } */
@@ -131,20 +137,20 @@ function drawChart(host, opts) {
   const { days, series } = opts;
   const W = Math.max(240, host.clientWidth || 320), H = opts.height || 200;
   const endLabels = opts.endLabels && series.some(s => s.label);
-  const L = 44, R = endLabels ? 66 : 10, T = 10, B = 22;
+  const L = 48, R = endLabels ? 66 : 10, T = 10, B = 22;
   const svg = svgEl('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'chart' }, host);
   const all = series.flatMap(s => s.vals).filter(v => v != null);
   let lo = Math.min(...all), hi = Math.max(...all);
   if (opts.zero) lo = Math.min(0, lo);
-  const ticks = niceTicks(lo, hi);
+  const ticks = niceTicks(lo, hi), labels = axisLabels(ticks);
   lo = ticks[0]; hi = ticks[ticks.length - 1];
   const xs = days.map(e => dayNum(e.day)), x0 = xs[0], x1 = xs[xs.length - 1];
   const x = k => (x1 === x0 ? (L + W - R) / 2 : L + (xs[k] - x0) / (x1 - x0) * (W - L - R));
   const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
 
-  for (const t of ticks) {
+  for (const [n, t] of ticks.entries()) {
     svgEl('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), class: 'grid' }, svg);
-    svgEl('text', { x: L - 6, y: y(t) + 4, 'text-anchor': 'end', class: 'tick' }, svg).textContent = axisMoney(t);
+    svgEl('text', { x: L - 6, y: y(t) + 4, 'text-anchor': 'end', class: 'tick' }, svg).textContent = labels[n];
   }
   const xl = days.length > 2 ? [0, Math.floor((days.length - 1) / 2), days.length - 1] : days.map((_, k) => k);
   [...new Set(xl)].forEach((k, j, arr) => {
@@ -413,8 +419,8 @@ function renderItemMarket(item) {
   if (m?.at) notes.push(`Market prices updated ${longDay(new Date(m.at).toISOString().slice(0, 10))}.`);
   if (m && jp && !m.jpPrint && item.pref?.lang !== 'ja') notes.push('Prices are for the English print of this card.');
   if (rows.some(r => r[3])) notes.push('Tap a price source to open the card on that site.');
-  if (m?.cmOdd) notes.push('The Cardmarket price looks unreliable for this card (too few sales): the value follows TCGplayer, converted to euro.');
-  if (m?.auto != null) notes.push(item.valueManual ? `You set this value by hand: clear it to follow ${m.cmOdd ? 'the market' : m.autoUs ? 'TCGplayer' : 'Cardmarket'} again.` : m.autoUs ? 'The value follows the TCGplayer price every day, converted to euro.' : m.cmOdd ? 'The value follows TCGplayer every day.' : 'The value follows the Cardmarket trend every day.');
+  if (m?.cmOdd) notes.push(m.cmOdd === 'avg' ? 'Today\'s Cardmarket trend looks wrong for this card: the value follows the Cardmarket average.' : 'The Cardmarket price looks unreliable for this card: the value follows TCGplayer, converted to euro.');
+  if (m?.auto != null) notes.push(item.valueManual ? `You set this value by hand: clear it to follow ${m.cmOdd ? 'the market' : m.autoUs ? 'TCGplayer' : 'Cardmarket'} again.` : m.cmOdd ? 'The value updates every day.' : m.autoUs ? 'The value follows the TCGplayer price every day, converted to euro.' : 'The value follows the Cardmarket trend every day.');
   if (isCard) ctMaybeLoad(item);
   if (isCard && !m) notes.push(item.imageUrl ? 'No market prices yet: use "Update prices" in the menu.' : 'Market prices need the card to be recognised (automatic image).');
 
@@ -483,21 +489,32 @@ function applyMarket(it, m) {
     const v = Math.round(m.auto * 100) / 100, cur = Number(it.value) || 0;
     // Cardmarket inaffidabile (es. Smaug gleaming gold a €300 contro $24.500): il valore passa a TCGplayer
     // e lo storico già salvato si riporta in scala, così la curva non fa un salto finto
-    if (m.cmOdd && !wasOdd && cur > 0 && v / cur > 4) { it.value = v; rescaleHistory(it.id, v / cur); return true; }
+    // (e viceversa). Si toccano solo i giorni più vicini al prezzo sbagliato, così un secondo passaggio non cambia più niente
+    if (!!m.cmOdd !== wasOdd && old && cur > 0 && Math.abs(Math.log(v / cur)) > 0.9) { it.value = v; rescaleHistory(it.id, v / cur, x => Math.abs(Math.log(x / cur)) < Math.abs(Math.log(x / v))); return true; }
     // Holo che seguivano il prezzo Cardmarket sbagliato: valore giusto, e lo storico si riporta in scala (nessun guadagno finto)
     const off = x => Math.abs(Math.log(cur / x));
     if (m.wasHolo && old && !old.wasHolo && cur > 0 && off(m.wasHolo) < off(v)) { it.value = v; rescaleHistory(it.id, v / m.wasHolo); return true; }
     // Un salto enorme di solito vuol dire che il mercato si riferisce a un'altra variante: meglio non toccare
     // (ma se ieri la carta seguiva già questo mercato, è il valore di adesso a essere vecchio)
-    if (cur > 0 && (v / cur > 4 || v / cur < 0.25) && !staleValue(it, v)) return false;
+    if (staleValue(it, v)) { healValue(it, v); return true; }
+    if (cur > 0 && (v / cur > 4 || v / cur < 0.25)) return false;
     if (Number(it.value) !== v) { it.value = v; return true; }
   }
   return false;
 }
 
+const lastDays = id => { const td = today(), from = dayAdd(td, -7); return history.filter(e => e.day >= from && e.day < td && e.v[id]); };
+// Rimette il valore giusto, anche nei giorni appena passati che avevano già preso quello vecchio
+function healValue(it, v) {
+  const old = Number(it.value), ch = lastDays(it.id).filter(e => Math.abs(e.v[it.id][0] - old) < 0.011);
+  it.value = v;
+  ch.forEach(e => { e.v[it.id] = [v, e.v[it.id][1]]; e.p = Date.now(); });
+  if (ch.length) { DB.putDays(ch).catch(() => {}); histDirty(ch.map(e => e.day)); }
+}
 // Il valore salvato è molto più lontano dal mercato di quello di ieri: è un valore vecchio tornato con la sincronizzazione
 function staleValue(it, v) {
-  const td = today(), y = [...history].reverse().find(e => e.day < td && e.v[it.id])?.v[it.id][0], off = x => Math.abs(Math.log(x / v));
+  // il prezzo degli ultimi giorni (quello di mezzo: un giorno solo può essere già sbagliato)
+  const l = lastDays(it.id).map(e => e.v[it.id][0]).sort((a, b) => a - b), y = l[(l.length - 1) >> 1], off = x => Math.abs(Math.log(x / v));
   return y > 0 && Number(it.value) > 0 && off(y) < 0.7 && off(Number(it.value)) > off(y) + 0.25;
 }
 // All'avvio: rimette a posto le carte rimaste con un valore vecchio
@@ -505,7 +522,7 @@ async function fixStaleValues() {
   if (!autoPricesOn()) return 0;
   const put = items.filter(i => i.type === 'carte' && !i.valueManual && !gone(i) && i.market?.auto > 0 && staleValue(i, i.market.auto));
   if (!put.length) return 0;
-  put.forEach(i => { i.value = Math.round(i.market.auto * 100) / 100; });
+  put.forEach(i => healValue(i, Math.round(i.market.auto * 100) / 100));
   await DB.putMany(put); render();
   return put.length;
 }
@@ -538,9 +555,18 @@ async function fixHoloPrices() {
   if (list.every(i => { const c = items.find(x => x.id === i.id); return !c || (c.market?.at || 0) >= at; })) localStorage.setItem('fix:holo-1', '1');
 }
 
+// Una volta: tutte le Pokémon occidentali si riprezzano con il controllo dei prezzi Cardmarket sbagliati (checkCm)
+async function fixOddPrices() {
+  if (localStorage.getItem('fix:cmcheck-1') || navigator.onLine === false) return;
+  const at = Date.now(), list = items.filter(i => i.type === 'carte' && !gone(i) && colorKey(i) === 'pokemon' && CardImages.refOf(i)?.src === 'tcgdex' && CardImages.refOf(i).lang !== 'ja');
+  for (let k = 0; k < list.length; k += 40) await priceMany(list.slice(k, k + 40));
+  const left = list.filter(i => { const c = items.find(x => x.id === i.id); return c?.market && (c.market.at || 0) < at; }).length;
+  if (left <= list.length * 0.02) localStorage.setItem('fix:cmcheck-1', '1');   // poche senza risposta: ci pensa l'aggiornamento del giorno
+}
+
 async function refreshPrices(manual = false) {
   if (priceJob) return;
-  const list = items.filter(i => i.type === 'carte' && i.imageUrl && !gone(i));
+  const list = items.filter(i => i.type === 'carte' && CardImages.refOf(i) && !gone(i));
   if (!list.length) { if (manual) toast('No recognised cards to price yet'); return; }
   priceJob = true;
   const btn = $('#btn-prices');

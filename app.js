@@ -1039,7 +1039,7 @@ function openItem(item) {
   updateProfit();
   renderItemMarket(item);
   // carta senza prezzi di mercato (es. aggiunta da un set) o con prezzi vecchi: li prende adesso
-  if (item?.type === 'carte' && item.imageUrl && !gone(item) && (!item.market || Date.now() - (item.market.at || 0) > 20 * 3600e3)) priceOne(item);
+  if (item?.type === 'carte' && CardImages.refOf(item) && !gone(item) && (!item.market || Date.now() - (item.market.at || 0) > 20 * 3600e3)) priceOne(item);
   Wish.renderSheet(item);
   CardAttrs.render(item);
   Where.render(item);
@@ -1256,7 +1256,7 @@ async function saveItem(e) {
   if (!editing) playTreasure(false, item.want ? 'soft' : item.wishlist ? 'star' : 'treasure');
   toast(editing ? (item.gifted && !editing.gifted ? `🎁 Gift to ${item.giftTo || 'someone'} saved` : 'Changes saved') : 'Added to collection');
   if (needsImage(item)) autoImage(item);
-  else if (item.type === 'carte' && item.imageUrl && !item.market) priceOne(item);
+  else if (item.type === 'carte' && CardImages.refOf(item) && !item.market) priceOne(item);
   // storico prezzi dei giorni passati subito, non alla prossima apertura
   if (item.type === 'carte' && counted(item)) setTimeout(() => backfillHistory().catch(() => {}), 1500);
 }
@@ -1842,18 +1842,18 @@ async function autoImage(item) {
   } catch { /* senza rete si riprova dal menu */ }
 }
 
-/* Immagini e prezzi delle carte aggiunte da poco (es. un elenco importato), a gruppi. Se l'app si chiude
+/* Immagini delle carte aggiunte da poco (es. un elenco importato) e prezzi di quelle mai prezzate, a gruppi. Se l'app si chiude
    prima della fine, riprende alla riapertura o quando torna in primo piano. */
 let finishing = false;
 const finishTried = new Set();   // già cercate in questa sessione, trovate o no
 async function finishCards() {
   if (finishing || navigator.onLine === false) return;
   finishing = true;
-  const recent = i => i.type === 'carte' && !gone(i) && Date.now() - (i.createdAt || 0) < 3 * 864e5;
-  const next = (ok, k, n) => items.filter(i => recent(i) && ok(i) && !finishTried.has(k + i.id)).slice(0, n);
+  const recent = i => Date.now() - (i.createdAt || 0) < 3 * 864e5;
+  const next = (ok, k, n) => items.filter(i => i.type === 'carte' && !gone(i) && ok(i) && !finishTried.has(k + i.id)).slice(0, n);
   let did = false, errors = 0;
   try {
-    for (let l; errors < 3 && (l = next(needsImage, 'i', 24)).length;) {
+    for (let l; errors < 3 && (l = next(i => recent(i) && needsImage(i), 'i', 24)).length;) {
       const got = [];
       for (const it of l) {
         try { const r = await CardImages.find(it); finishTried.add('i' + it.id); errors = 0; if (r) got.push([it.id, r]); }
@@ -1863,7 +1863,7 @@ async function finishCards() {
       for (const [id, r] of got) { const cur = items.find(i => i.id === id); if (cur && needsImage(cur)) { applyImage(cur, r); put.push(cur); } }
       if (put.length) { await DB.putMany(put); render(); did = true; }
     }
-    for (let l; errors < 3 && !document.hidden && (l = next(i => i.imageUrl && !i.market, 'p', 24)).length;) {
+    for (let l; errors < 3 && !document.hidden && (l = next(i => !i.market && CardImages.refOf(i), 'p', 24)).length;) {
       l.forEach(i => finishTried.add('p' + i.id));
       await priceMany(l); did = true;
     }
@@ -2171,7 +2171,7 @@ async function init() {
   setTimeout(() => items.filter(i => i.pref?.lang === 'ja' && needsImage(i)).slice(0, 30).forEach(autoImage), 3000);
   maybeRefreshPrices();
   setTimeout(finishCards, 5000);
-  setTimeout(() => fixStaleValues().then(fixHoloPrices).catch(() => {}), 9000);   // dopo la prima sincronizzazione
+  setTimeout(() => fixStaleValues().then(fixHoloPrices).then(fixOddPrices).catch(() => {}), 9000);   // dopo la prima sincronizzazione
   Sync.init();
   Notify.listen();
   Notify.deepLink();

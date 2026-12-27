@@ -51,9 +51,37 @@ const CardTrader = (() => {
     return { code: m ? m[1] : null, number: n };
   }
 
+  // Giapponesi vecchie: la carta porta set e numero inglesi, ma la stampa è quella del prodotto TCGplayer dell'immagine.
+  // Su CardTrader si cerca lo stesso prodotto nelle espansioni giapponesi; senza, il nome (se è uno solo) nel set che corrisponde
+  const JP_SET = { 'base set': 'expansion pack', jungle: 'pokemon jungle', fossil: 'mystery of the fossils', 'team rocket': 'rocket gang', 'gym heroes': 'leaders stadium',
+    'gym challenge': 'challenge from the darkness', 'neo genesis': 'gold silver to a new world', 'neo discovery': 'crossing the ruins', 'neo revelation': 'awakening legends', 'neo destiny': 'darkness and to light' };
+  const oldJp = item => { const r = CardImages.refOf(item); return r?.src === 'tcgjp' ? r.id : null; };
+  const isJa = item => item.pref?.lang === 'ja' || !!oldJp(item);
+  const plain = s => clean(String(s || '').replace(/['’]/g, '')).replace(/\b(japanese|japan|jpn|jp|ja)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  async function findOldJp(item, pid) {
+    const ids = (await games()).filter(g => GAME_RX.pokemon.test(`${g.name} ${g.display_name || ''}`)).map(g => g.id);
+    const en = plain(item.fields?.set), names = [en, JP_SET[en]].filter(Boolean), name = plain(item.title.replace(/\(.*?\)/g, ''));
+    const premium = /premium file/i.test(item.notes || '');
+    const score = e => { const n = plain(e.name); return names.includes(n) ? 3 : /premium file/.test(n) ? (premium ? 4 : 1) : names.some(x => x && n.includes(x)) ? 2 : 0; };
+    const cands = (await expansions()).filter(e => ids.includes(e.game_id) && /japan|jpn|\bjp\b|\(ja\)/i.test(`${e.name} ${e.code}`))
+      .map(e => [score(e), e]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 8);
+    const out = (b, e) => ({ bp: b.id, exp: e.id, name: b.name, set: e.name, jp: 1 });
+    let byName = null;
+    for (const [s, e] of cands) {
+      const bps = await blueprints(e.id), hit = bps.find(b => String(b.tcg_player_id ?? '') === String(pid));
+      if (hit) return out(hit, e);
+      const same = s >= 3 && !(premium && s === 3) ? bps.filter(b => plain(b.name) === name) : [];
+      // un prodotto con un altro codice TCGplayer è un'altra stampa
+      if (!byName && same.length === 1 && !same[0].tcg_player_id) byName = out(same[0], e);
+    }
+    return byName;
+  }
+
   async function findBlueprint(item) {
     const key = colorKey(item);
     if (!GAME_RX[key]) return null;
+    const pid = oldJp(item);
+    if (pid) return findOldJp(item, pid);
     const game = (await games()).find(g => GAME_RX[key].test(`${g.name} ${g.display_name || ''}`));
     if (!game) return null;
     const ref = CardImages.refOf(item);
@@ -91,7 +119,7 @@ const CardTrader = (() => {
   }
   async function market(item) {
     let ct = item.ct;
-    if (!ct?.bp || (item.pref?.lang === 'ja' && ct.jp !== 1)) {   // (le giapponesi trovate prima nel set inglese vanno ricercate)
+    if (!ct?.bp || (isJa(item) && ct.jp !== 1)) {   // (le giapponesi trovate prima nel set inglese vanno ricercate)
       ct = await findBlueprint(item);
       if (!ct) return { none: true };
     }
@@ -237,7 +265,7 @@ const CardTrader = (() => {
   }
   const list_ = list;
 
-  return { sendWishlist, call, test, market, diagnose, loadFor, fresh, link, search, purchases, findBlueprint, clean };
+  return { isJa, sendWishlist, call, test, market, diagnose, loadFor, fresh, link, search, purchases, findBlueprint, clean };
 })();
 
 /* ---------- Interfaccia ---------- */
@@ -257,7 +285,7 @@ function ctRows(item) {
 }
 
 function ctMaybeLoad(item) {
-  if (item?.type !== 'carte' || !Sync.user() || (CardTrader.fresh(item.ct) && !(item.pref?.lang === 'ja' && item.ct?.bp && item.ct.jp !== 1))) return;
+  if (item?.type !== 'carte' || !Sync.user() || (CardTrader.fresh(item.ct) && !(CardTrader.isJa(item) && item.ct?.bp && item.ct.jp !== 1))) return;
   CardTrader.loadFor(item, (cur, err) => {
     if (err) { item.ct = { ...(item.ct || {}), err: err.message, at: Date.now() }; }
     const open = $('#dlg-item').open && editing && editing.id === item.id;
