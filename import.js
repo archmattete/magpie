@@ -176,7 +176,7 @@ const ImportList = (() => {
     $('#imp-back').hidden = false; $('#imp-title').textContent = 'Preview';
     body().innerHTML = '<div class="scan-busy"><div class="spin"></div><p id="imp-step">Looking up the cards…</p></div>';
     try { await resolve(S.rows, (d, n) => { const p = $('#imp-step'); if (p && my === tok) p.textContent = `Looking up the cards… ${d}/${n}`; }); S.net = false; } catch { S.net = true; }
-    if (my === tok) preview();
+    if (my === tok) { preview(); shownAt = performance.now(); }
   }
   // prezzo già scritto nel file: si vede in corsivo dentro il campo; se scrivi un prezzo, vale il tuo per tutte
   function fromFile(l) {
@@ -185,6 +185,7 @@ const ImportList = (() => {
     return p.length < l.length ? `${p.length} of ${l.length} from file` : one ? `${eur(p[0])} from file` : 'mixed, from file';
   }
   const eur = v => '€' + Number(v).toFixed(2);
+  let shownAt = 0;   // un doppio tocco sul file arriverebbe sul pulsante Import: per un attimo non conta
   function preview() {
     dups();
     const on = S.rows.filter(r => !r.off), qty = on.reduce((s, r) => s + r.quantity, 0), same = on.filter(r => r.same).length, wished = on.filter(r => r.wished).length, add = S.dup === 'skip' ? on.length - same : on.length;
@@ -264,7 +265,7 @@ const ImportList = (() => {
       if (b.dataset.idest) S.dest = b.dataset.idest;
       if (b.dataset.idup) S.dup = b.dataset.idup;
       if (b.dataset.ir) { const r = S.rows[b.dataset.ir]; r.off = !r.off; }
-      if ('igo' in b.dataset) { b.disabled = true; await run(); return; }
+      if ('igo' in b.dataset) { if (performance.now() - shownAt < 900) return; b.disabled = true; await run(); return; }
       preview(); d.querySelector('.dlg-body').scrollTop = top;
     });
   }
