@@ -517,6 +517,24 @@ function staleValue(it, v) {
   const l = lastDays(it.id).map(e => e.v[it.id][0]).sort((a, b) => a - b), y = l[(l.length - 1) >> 1], off = x => Math.abs(Math.log(x / v));
   return y > 0 && Number(it.value) > 0 && off(y) < 0.7 && off(Number(it.value)) > off(y) + 0.25;
 }
+// Un picco finto nelle ultime due settimane: uno o due giorni molto lontani da quelli prima e dopo, che invece si somigliano
+// (un valore vecchio tornato con la sincronizzazione e poi corretto). Quei giorni prendono il valore del giorno prima.
+function fixSpikes() {
+  const from = dayAdd(today(), -14), ch = new Set(), far = (a, b) => Math.abs(Math.log(a / b));
+  for (const it of items) {
+    if (it.type !== 'carte' || it.valueManual) continue;
+    const l = history.filter(e => e.day >= from && e.v[it.id]?.[0] > 0), v = k => l[k].v[it.id][0];
+    for (let k = 1; k < l.length - 1; k++) for (const n of [1, 2]) {
+      if (k + n >= l.length) break;
+      const a = v(k - 1), b = v(k + n), days = l.slice(k, k + n);
+      if (far(a, b) > 0.22 || !days.every(e => far(e.v[it.id][0], a) > 0.9 && far(e.v[it.id][0], b) > 0.9 && Math.abs(e.v[it.id][0] - a) >= 1)) continue;
+      days.forEach(e => { e.v[it.id] = [a, e.v[it.id][1]]; e.p = Date.now(); ch.add(e); });
+      break;
+    }
+  }
+  if (ch.size) { DB.putDays([...ch]).catch(() => {}); histDirty([...ch].map(e => e.day)); render(); syncSoon(); }
+  return ch.size;
+}
 // All'avvio: rimette a posto le carte rimaste con un valore vecchio
 async function fixStaleValues() {
   if (!autoPricesOn()) return 0;

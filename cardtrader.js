@@ -58,21 +58,31 @@ const CardTrader = (() => {
   const oldJp = item => { const r = CardImages.refOf(item); return r?.src === 'tcgjp' ? r.id : null; };
   const isJa = item => item.pref?.lang === 'ja' || !!oldJp(item);
   const plain = s => clean(String(s || '').replace(/['’]/g, '')).replace(/\b(japanese|japan|jpn|jp|ja)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const noLv = s => plain(String(s || '').replace(/\(.*?\)/g, ' ').replace(/\blv\.?\s*\d+/ig, ' '));   // "Dark Dugtrio Lv.18" → "dark dugtrio"
+  // parole in comune tra due nomi di set (da 0 a 1), per piccole differenze di scrittura
+  const share = (a, b) => { const A = a.split(' '), B = b.split(' '); return A.length < 3 ? 0 : A.filter(w => B.includes(w)).length / Math.max(A.length, B.length); };
   async function findOldJp(item, pid) {
     const ids = (await games()).filter(g => GAME_RX.pokemon.test(`${g.name} ${g.display_name || ''}`)).map(g => g.id);
-    const en = plain(item.fields?.set), names = [en, JP_SET[en]].filter(Boolean), name = plain(item.title.replace(/\(.*?\)/g, ''));
+    const en = plain(item.fields?.set), jpName = JP_SET[en] || '', name = noLv(item.title);
     const premium = /premium file/i.test(item.notes || '');
-    const score = e => { const n = plain(e.name); return names.includes(n) ? 3 : /premium file/.test(n) ? (premium ? 4 : 1) : names.some(x => x && n.includes(x)) ? 2 : 0; };
-    const cands = (await expansions()).filter(e => ids.includes(e.game_id) && /japan|jpn|\bjp\b|\(ja\)/i.test(`${e.name} ${e.code}`))
+    // i set giapponesi hanno di solito il loro nome ("Rocket Gang"); con il nome inglese valgono solo se segnati come giapponesi
+    const jpMark = e => /japan|jpn|\bjp\b|\(ja\)/i.test(`${e.name} ${e.code}`);
+    const score = e => {
+      const n = plain(e.name), mark = jpMark(e);
+      if (/premium file/.test(n)) return premium ? 4 : 1;
+      if (jpName && (n === jpName || share(jpName, n) >= 0.6)) return 3;
+      if (mark && n === en) return 3;
+      return (jpName && n.includes(jpName)) || (mark && n.includes(en)) ? 2 : 0;
+    };
+    const cands = (await expansions()).filter(e => ids.includes(e.game_id))
       .map(e => [score(e), e]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 8);
     const out = (b, e) => ({ bp: b.id, exp: e.id, name: b.name, set: e.name, jp: 1 });
     let byName = null;
     for (const [s, e] of cands) {
       const bps = await blueprints(e.id), hit = bps.find(b => String(b.tcg_player_id ?? '') === String(pid));
       if (hit) return out(hit, e);
-      const same = s >= 3 && !(premium && s === 3) ? bps.filter(b => plain(b.name) === name) : [];
-      // un prodotto con un altro codice TCGplayer è un'altra stampa
-      if (!byName && same.length === 1 && !same[0].tcg_player_id) byName = out(same[0], e);
+      const same = s >= 3 && !(premium && s === 3) ? bps.filter(b => noLv(b.name) === name) : [];
+      if (!byName && same.length === 1) byName = out(same[0], e);
     }
     return byName;
   }
@@ -151,7 +161,7 @@ const CardTrader = (() => {
       const m = await market(item);
       const cur = items.find(i => i.id === item.id);
       if (cur) {
-        if (m.none) cur.ct = { none: true, at: Date.now() };
+        if (m.none) cur.ct = { none: true, at: Date.now(), jv: 2 };
         else cur.ct = m;
         await DB.put(cur);
         onDone(cur);
@@ -285,7 +295,7 @@ function ctRows(item) {
 }
 
 function ctMaybeLoad(item) {
-  if (item?.type !== 'carte' || !Sync.user() || (CardTrader.fresh(item.ct) && !(CardTrader.isJa(item) && item.ct?.bp && item.ct.jp !== 1))) return;
+  if (item?.type !== 'carte' || !Sync.user() || (CardTrader.fresh(item.ct) && !(CardTrader.isJa(item) && (item.ct?.bp ? item.ct.jp !== 1 : item.ct?.none && item.ct.jv !== 2)))) return;
   CardTrader.loadFor(item, (cur, err) => {
     if (err) { item.ct = { ...(item.ct || {}), err: err.message, at: Date.now() }; }
     const open = $('#dlg-item').open && editing && editing.id === item.id;
