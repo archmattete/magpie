@@ -252,6 +252,7 @@ const Scan = (() => {
         }
       }
       for (let i = 0; i < n; i++) { const j = refs.rep[i]; if (j !== i) { sc[i] = sc[j]; at[i] = at[j]; if (pos.has(j)) pos.set(i, pos.get(j)); } }
+      const sc0 = sc.slice();   // punteggi senza le tue foto: per le versioni non conta quale hai già
       // le tue foto salvate contano come riferimento in più
       for (const [k, fp] of fps) { const i = refs.keys.indexOf(k); if (i < 0) continue; let best = -9; for (const f of F) { let t = 0; for (let j = 0; j < FD; j++) t += fp[j] * f[j]; if (t > best) best = t; } if (best > sc[i]) sc[i] = best; }
       const order = [...sc.keys()].sort((a, b) => sc[b] - sc[a]);
@@ -262,7 +263,8 @@ const Scan = (() => {
       if (exp && !cands.some(x => x.c.k === exp.k)) cands.push({ c: exp, score: expScore });
       const second = cands.find(x => x.c.name !== cands[0].c.name);
       const same = cands.filter(x => x.c.name === cands[0].c.name && best - x.score < 0.01);
-      const twins = s.g === 'magic' ? refs.keys.map((k, i) => [byK.get(k), sc[i]]).filter(([c, v]) => c?.name === cands[0].c.name && best - v < 0.15).map(x => x[0]) : [];   // stesso disegno: si distinguono dopo, in versions()   // stessa illustrazione, più versioni
+      const group = s.g === 'magic' ? refs.keys.map((k, i) => [byK.get(k), sc0[i]]).filter(([c]) => c?.name === cands[0].c.name) : [];
+      const gmax = Math.max(...group.map(x => x[1])), twins = group.filter(x => gmax - x[1] < 0.15).map(x => x[0]);   // stesso disegno: si distinguono dopo, in versions()   // stessa illustrazione, più versioni
       const glare = st.white > 0.22;
       let pick = cands[0].c, status = 'ok', note = '';
       if (exp && expScore >= best - 0.03 && expScore > 0.45) pick = exp;                       // la carta attesa è al suo posto
