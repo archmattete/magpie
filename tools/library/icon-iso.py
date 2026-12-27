@@ -8,6 +8,7 @@ def pose(n, flip=False):
 H = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 K, W, S = H('#1b2136'), H('#f3efe2'), H('#cfc9b8')
 VIO = [H(x) for x in ('#9a5cc2', '#6b3a8c', '#c795e4', '#f0c75e')]; BLU = [H(x) for x in ('#2f8fbd', '#1d5f80', '#6fc3e2', '#f0c75e')]; COR = [H(x) for x in ('#e0714f', '#a84a33', '#f6a586', '#ffe3a0')]
+VER = [H(x) for x in ('#3fa862', '#256b41', '#8bdc9c', '#f0c75e')]
 CREAM = H('#f4ead0')
 class Img:
     def __init__(s): s.im = Image.new('RGBA', (N, N)); s.p = s.im.load()
@@ -69,6 +70,8 @@ def B(p='front', flip=False, w=30, h=42, t=11):   # uno in piedi sopra uno sdrai
 def C(p='front', flip=False, w=36, l=42):   # sdraiati, impilati, Maggie sulla copertina di sopra
     b = Image.new('RGBA', (N, N)); s = pose(p, flip)
     layer(b, lambda I: lie(I, 63, 110, w + 2, l + 2, 10, BLU)); layer(b, lambda I: lie(I, 60, 98, w, l, 10, VIO, s)); return b
+def solo(p='front', flip=False, w=26, h=40, t=11, col=VER):   # un libro solo, verticale
+    b = Image.new('RGBA', (N, N)); s = pose(p, flip); layer(b, lambda I: stand(I, 50, 110, w, t, h, col, s)); return b
 def icon(b, bg='#0d5263', m=None):
     c = b.crop(b.getbbox()); m = m or max(c.size) + 14; o = Image.new('RGBA', (m, m), bg); o.alpha_composite(c, ((m - c.width) // 2, (m - c.height) // 2)); return o
 if __name__ == '__main__':
