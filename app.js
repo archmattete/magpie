@@ -304,6 +304,82 @@ function searchText(item) {
     item.location, item.notes, item.loanedTo, item.giftFrom, item.giftTo, TYPES[item.type]?.label].join(' '));
 }
 
+/* ===================== Ricerca di una lista =====================
+   Più nomi separati da ";" (o incollati uno per riga): si vedono tutte le carte della lista, e sopra quali mancano.
+   Per ogni nome: tutte le parole → senza parole come "foil" o "alt" → nome in un'altra lingua, chiesto a Scryfall (Magic). */
+const ListQ = (() => {
+  const EXTRA = /^(foil|holo|reverse|alt|alternat\w*|promo|prerelease|special\w*|showcase|borderless|extended|art|fullart|full)$/;
+  const SMALL = /^(di|del|dello|della|dei|degli|delle|dal|dalla|il|lo|la|i|gli|le|the|of|and|e|a|da|x\d+|\d+x)$/;
+  const names = new Map();   // termine → nomi inglesi trovati online ([] = nessuno)
+  const words = t => norm(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  let timer = 0, back = '', busy = false;
+  const parse = q => { const l = [...new Map(q.split(/[;\n]/).map(t => t.replace(/^\s*(\d+\s*x\s+|[-•*]\s*)/i, '').trim()).filter(t => words(t).length).map(t => [norm(t), t])).values()]; return /[;\n]/.test(q) && l.length > 1 ? l : null; };
+  function find(term, pool) {
+    const w = words(term), hit = ws => ws.length ? pool.filter(({ t }) => ws.every(x => t.includes(x))) : [];
+    let r = hit(w);
+    if (!r.length) r = hit(w.filter(x => !EXTRA.test(x)));
+    if (!r.length) { const n = names.get(norm(term)); if (n?.length) r = pool.filter(({ i }) => n.includes(norm(i.title))); }
+    return r.map(x => x.i);
+  }
+  // ultima possibilità: solo l'inizio del nome ("Traumatize spider man" → Traumatize); si segnala come simile
+  function near(term, p) {
+    const w = words(term).filter(x => !EXTRA.test(x));
+    for (let n = w.length - 1; n > 0; n--) { const h = w.slice(0, n); if (!h.some(x => x.length > 4)) break; const l = p.filter(({ i }) => { const t = words(i.title); return h.every(x => t.includes(x)); }); if (l.length) return l.map(x => x.i); }
+    return [];
+  }
+  const pool = l => l.map(i => ({ i, t: searchText(i) }));
+  // un nome alla volta (Scryfall chiede una pausa tra le richieste); l'elenco si aggiorna man mano
+  async function online(terms) {
+    if (busy) return;
+    busy = true;
+    for (const t of terms) {
+      const k = norm(t); if (names.has(k)) continue;
+      const w = words(t).filter(x => !EXTRA.test(x) && !SMALL.test(x)); let l = [];
+      if (w.length) {
+        try { l = [...new Set(((await SetsView.cj(`https://api.scryfall.com/cards/search?q=${encodeURIComponent('lang:any ' + w.join(' '))}`)).data || []).map(c => norm(c.name)))]; }
+        catch { /* nessun risultato o niente rete */ }
+        await new Promise(r => setTimeout(r, 100));
+      }
+      names.set(k, l); if (l.length) render();
+    }
+    busy = false; render();
+  }
+  // toglie dall'elenco ciò che non è nella lista e disegna il riepilogo
+  function filter(list, q) {
+    const el = $('#listq'), terms = parse(q);
+    clearTimeout(timer);
+    if (!terms) { el.hidden = !back; if (back) el.innerHTML = '<button type="button" class="btn sm" data-lqback>‹ Back to the list</button>'; return null; }
+    back = '';
+    const p = pool(list), keep = new Set(), miss = [], like = [];
+    for (const t of terms) {
+      let r = find(t, p);
+      if (!r.length && names.has(norm(t)) && !names.get(norm(t)).length && (r = near(t, p)).length) like.push(`${t} → ${r[0].title}`);
+      if (r.length) r.forEach(i => keep.add(i)); else miss.push(t);
+    }
+    const todo = miss.filter(t => !names.has(norm(t)));
+    const rest = miss.length ? pool(items.filter(i => !gone(i))) : [];
+    const where = t => { const i = find(t, rest)[0] || (names.has(norm(t)) && near(t, rest)[0]); return !i ? '' : i.wishlist && !showWish ? '⭐ Wishlist' : !i.wishlist && showWish ? '📦 Collection' : !inPortfolio(i) ? `📁 ${pfName(pf(i))}` : i.type !== currentTab && TYPES[currentTab] ? TYPES[i.type]?.label || '' : 'filtered out'; };
+    el.hidden = false;
+    el.innerHTML = `<div class="lq-top">📋 <b>${terms.length - miss.length} of ${terms.length}</b> found${todo.length ? '<span class="lq-wait"> · checking other languages…</span>' : ''}</div>${like.length ? `<div class="lq-like">≈ Similar, check: ${like.map(esc).join(' · ')}</div>` : ''}${miss.length ? `<div class="lq-miss"><span>Not here:</span>${miss.map(t => { const w = where(t); return `<button type="button" class="fchip" data-lq="${esc(t)}">${esc(t)}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('')}</div>` : ''}`;
+    if (todo.length && !busy) timer = setTimeout(() => online(todo), 600);
+    return list.filter(i => keep.has(i));
+  }
+  function bind() {
+    $('#listq').addEventListener('click', e => {
+      const s = $('#search'), b = e.target.closest('[data-lq]');
+      if (b) { back = s.value; s.value = b.dataset.lq; render(); } else if (e.target.closest('[data-lqback]')) { s.value = back; render(); }
+    });
+    $('#search').addEventListener('input', () => { back = ''; });
+    // elenco incollato, un nome per riga: la barra toglierebbe gli a capo
+    $('#search').addEventListener('paste', e => {
+      const t = e.clipboardData?.getData('text') || ''; if (!/\S\s*\n\s*\S/.test(t)) return;
+      e.preventDefault(); const s = e.target;
+      s.setRangeText(t.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('; '), s.selectionStart, s.selectionEnd, 'end'); s.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+  return { parse, filter, bind };
+})();
+
 /* ===================== Elenco ===================== */
 
 function tabFilter(tab) {
@@ -532,7 +608,7 @@ function sorted(list) {
 
 function render() {
   renderAll();
-  Explore.update($('#search').value);   // sotto l'elenco: i risultati online
+  Explore.update(ListQ.parse($('#search').value) ? '' : $('#search').value);   // sotto l'elenco: i risultati online
 }
 function renderAll() {
   applyPrivacy();
@@ -547,7 +623,9 @@ function renderAll() {
   renderMagPanel();
   Wish.renderBar(list);
   list = Wish.filter(list);
-  if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
+  const inList = ListQ.filter(list, $('#search').value);
+  if (inList) list = inList;
+  else if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
   sortOptions();
   if ($('#sort').value === 'year') SetsView.loadDates(list, render);
   list = sorted(list);
@@ -1902,6 +1980,7 @@ function bindEvents() {
     }
   });
   $('#magpanel').addEventListener('click', e => { const b = e.target.closest('[data-magwish]'); if (b) magWish(Number(b.dataset.magwish)); });
+  ListQ.bind();
   $('#search').addEventListener('input', render);
   Explore.bind();
   $('#sort').addEventListener('change', () => { localStorage.setItem('sort', $('#sort').value); render(); });
