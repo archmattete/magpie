@@ -238,11 +238,7 @@ const ImportList = (() => {
     renderPortfolioSelect(); render();
     $('#dlg-import').close(); $('#dlg-menu').close();
     toast([`${added} added`, moved ? `${moved} off the wishlist` : '', updated ? `${updated} updated` : '', skipped ? `${skipped} already here` : ''].filter(Boolean).join(' · '), 5000);
-    // immagini degli altri giochi, una alla volta
-    (async () => {
-      for (const it of fresh.values()) if (needsImage(it)) await autoImage(it);
-      await backfillHistory().catch(() => {}); await Wish.seed();   // andamento passato delle carte appena aggiunte
-    })().catch(() => {});
+    finishCards();   // immagini, prezzi e andamento passato
   }
 
   function bind() {

@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · MAGPIE · v174 — Dopo un import immagini e prezzi si cercano a gruppi (molto più veloce) e riprendono se l'app viene chiusa prima della fine: finishCards() (app.js, import.js)
 - 2026-12-27 · MAGPIE · v173 — Import list: un doppio tocco sul file non conferma più l'import saltando l'anteprima (import.js)
 - 2026-12-27 · Grafica, avvio e animazioni · main, senza nuova versione — nuova icona di Maggie's Library: un libro verde acqua in isometria con Maggie in copertina, anche nella pagina della Libreria (tools/library)
 - 2026-12-27 · MAGPIE · v172 — Import list: lingue ed edizioni diverse restano voci separate; le carte importate nella collezione che erano in wishlist si spostano (riga ⭐ nell'anteprima); giapponesi: immagine per numero e nome quando coincidono; «Other CSV» legge anche la colonna Image (import.js, cardimages.js)

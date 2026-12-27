@@ -1842,6 +1842,36 @@ async function autoImage(item) {
   } catch { /* senza rete si riprova dal menu */ }
 }
 
+/* Immagini e prezzi delle carte aggiunte da poco (es. un elenco importato), a gruppi. Se l'app si chiude
+   prima della fine, riprende alla riapertura o quando torna in primo piano. */
+let finishing = false;
+const finishTried = new Set();   // già cercate in questa sessione, trovate o no
+async function finishCards() {
+  if (finishing || navigator.onLine === false) return;
+  finishing = true;
+  const recent = i => i.type === 'carte' && !gone(i) && Date.now() - (i.createdAt || 0) < 3 * 864e5;
+  const next = (ok, k, n) => items.filter(i => recent(i) && ok(i) && !finishTried.has(k + i.id)).slice(0, n);
+  let did = false, errors = 0;
+  try {
+    for (let l; errors < 3 && (l = next(needsImage, 'i', 24)).length;) {
+      const got = [];
+      for (const it of l) {
+        try { const r = await CardImages.find(it); finishTried.add('i' + it.id); errors = 0; if (r) got.push([it.id, r]); }
+        catch { if (++errors >= 3) break; }   // senza rete: si riprova più tardi
+      }
+      const put = [];
+      for (const [id, r] of got) { const cur = items.find(i => i.id === id); if (cur && needsImage(cur)) { applyImage(cur, r); put.push(cur); } }
+      if (put.length) { await DB.putMany(put); render(); did = true; }
+    }
+    for (let l; errors < 3 && !document.hidden && (l = next(i => i.imageUrl && !i.market, 'p', 24)).length;) {
+      l.forEach(i => finishTried.add('p' + i.id));
+      await priceMany(l); did = true;
+    }
+    if (did) { await backfillHistory().catch(() => {}); await Wish.seed(); }   // andamento passato delle carte appena aggiunte
+  } catch { /* si riprova più tardi */ } finally { finishing = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(finishCards, 1500); });
+
 let imageJob = null;   // ricerca in corso (dal menu)
 async function findAllImages() {
   const btn = $('#btn-images');
@@ -2140,6 +2170,7 @@ async function init() {
   // carte Pokémon giapponesi ancora senza immagine: la cerca (TCGdex giapponese o TCGplayer)
   setTimeout(() => items.filter(i => i.pref?.lang === 'ja' && needsImage(i)).slice(0, 30).forEach(autoImage), 3000);
   maybeRefreshPrices();
+  setTimeout(finishCards, 5000);
   Sync.init();
   Notify.listen();
   Notify.deepLink();
