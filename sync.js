@@ -63,7 +63,7 @@ const Sync = (() => {
     LS.del('session'); resetMarks();
     renderSync();
   }
-  function resetMarks() { ['pulledAt', 'histPulledAt', 'pushedAt', 'histPushed', 'lastSync'].forEach(LS.del); }
+  function resetMarks() { ['pulledAt', 'histPulledAt', 'pushedAt', 'histPushed', 'lastSync', 'checkedAt'].forEach(LS.del); }
 
   /* ---------- REST ---------- */
   async function rest(path, { method = 'GET', body, prefer } = {}) {
@@ -75,13 +75,13 @@ const Sync = (() => {
     return r.status === 204 ? null : r.json().catch(() => null);
   }
   async function pullAll(table, since, select) {
-    const out = [];
-    let cursor = since || '1970-01-01T00:00:00Z';
+    // Le righe caricate insieme hanno lo stesso synced_at: si va avanti per posizione, non per data,
+    // altrimenti a cavallo di due pagine se ne perde qualcuna
+    const out = [], key = select.split(',')[0], from = encodeURIComponent(since || '1970-01-01T00:00:00Z');
     for (;;) {
-      const rows = await rest(`${table}?select=${select}&synced_at=gt.${encodeURIComponent(cursor)}&order=synced_at.asc&limit=200`);
+      const rows = await rest(`${table}?select=${select}&synced_at=gt.${from}&order=synced_at.asc,${key}.asc&limit=200&offset=${out.length}`);
       out.push(...rows);
       if (rows.length < 200) break;
-      cursor = rows[rows.length - 1].synced_at;
     }
     return out;
   }
@@ -99,7 +99,7 @@ const Sync = (() => {
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 
   /* ---------- Sincronizzazione ---------- */
-  async function run() {
+  async function run(full = false) {
     const startedAt = Date.now();
     let pulled = 0, pushed = 0;
 
@@ -124,6 +124,31 @@ const Sync = (() => {
       if (pulled) items = await DB.all();
     }
 
+    // Controllo completo (con "Sync now" e una volta al giorno): confronta l'elenco del server con le carte di qui
+    // e recupera quelle rimaste indietro, in un senso o nell'altro
+    const missed = [];
+    if (full || Date.now() - LS.get('checkedAt', 0) > 864e5) {
+      const list = [];
+      for (;;) {
+        const l = await rest(`items?select=id,updated_at,deleted&order=id.asc&limit=1000&offset=${list.length}`);
+        list.push(...l);
+        if (l.length < 1000) break;
+      }
+      const remote = new Map(list.map(r => [r.id, r])), local = new Map(items.map(i => [i.id, i])), tombs = new Set(LS.get('deleted', []).map(t => t.id));
+      const want = list.filter(r => !r.deleted && !tombs.has(r.id) && (!local.has(r.id) || r.updated_at > (local.get(r.id).updatedAt || 0))).map(r => r.id);
+      let got = 0;
+      for (let k = 0; k < want.length; k += 50) {
+        const l = await rest(`items?select=id,data&id=in.(${want.slice(k, k + 50).map(x => encodeURIComponent(`"${x}"`)).join(',')})`);
+        const put = l.filter(r => r.data).map(r => r.data);
+        if (put.length) { await DB.putMany(put); got += put.length; }
+      }
+      const gone = items.filter(i => { const r = remote.get(i.id); return r?.deleted && r.updated_at >= (i.updatedAt || 0); });
+      for (const i of gone) await DB.delete(i.id);
+      if (got || gone.length) { pulled += got + gone.length; items = await DB.all(); }
+      for (const i of items) { const r = remote.get(i.id); if (!r || (i.updatedAt || 0) > r.updated_at) missed.push(i.id); }
+      LS.set('checkedAt', Date.now());
+    }
+
     // storico: unisce i giorni. Per ogni giorno valgono i prezzi aggiornati più di recente (p); a parità quelli
     // già sul server, così i dispositivi mostrano la stessa curva. Le carte che mancano da una parte si aggiungono.
     if (!LS.get('histRepull1')) { LS.del('histPulledAt'); LS.set('histRepull1', true); }   // una volta: allinea i giorni passati
@@ -146,7 +171,7 @@ const Sync = (() => {
         const put = [];
         for (const i of items) {
           const v = best.data.v[i.id]?.[0];
-          if (v == null || i.type !== 'carte' || i.valueManual || (i.updatedAt || 0) > best.data.p || Number(i.value) === v) continue;
+          if (v == null || i.type !== 'carte' || i.valueManual || (i.updatedAt || 0) > (best.data.t || best.data.p) || Number(i.value) === v) continue;
           i.value = v; put.push(i);
         }
         if (put.length) { await DB.putMany(put); pulled += put.length; }
@@ -183,7 +208,7 @@ const Sync = (() => {
 
     // 2) carica le modifiche di questo dispositivo
     const pushedAt = LS.get('pushedAt', 0);
-    const mine = items.filter(i => (i.updatedAt || 0) > pushedAt || !pushedAt);
+    const mine = items.filter(i => (i.updatedAt || 0) > pushedAt || !pushedAt || missed.includes(i.id));
     for (let k = 0; k < mine.length; k += 40) {
       await upsert('items', mine.slice(k, k + 40).map(i => ({ id: i.id, data: i, deleted: false, updated_at: i.updatedAt || Date.now() })), 'user_id,id');
     }
@@ -202,7 +227,7 @@ const Sync = (() => {
     const dirty = LS.get('histDirty', []);
     const days = history.filter(e => e.day >= from || dirty.includes(e.day));
     for (let k = 0; k < days.length; k += 30) {
-      await upsert('history', days.slice(k, k + 30).map(e => ({ day: e.day, data: { v: e.v, est: e.est || undefined, p: e.p || undefined } })), 'user_id,day');
+      await upsert('history', days.slice(k, k + 30).map(e => ({ day: e.day, data: { v: e.v, est: e.est || undefined, p: e.p || undefined, t: e.t || undefined } })), 'user_id,day');
     }
     LS.set('histPushed', true);
     if (dirty.length) LS.set('histDirty', LS.get('histDirty', []).filter(d => !dirty.includes(d)));
@@ -215,11 +240,11 @@ const Sync = (() => {
   async function syncNow(manual = false) {
     if (!user()) { if (manual) toast('Sign in to sync'); return; }
     if (navigator.onLine === false) { if (manual) toast('Offline: changes will sync later'); return; }
-    if (running) { again = true; return running; }
+    if (running) { again = true; if (!manual) return running; await running; clearTimeout(timer); }
     renderSync('busy');
     running = (async () => {
       try {
-        const r = await run();
+        const r = await run(manual);
         if (r.pulled) render();
         if (typeof Backup !== 'undefined') Backup.maybeWeekly();   // backup settimanale, dopo una sincronizzazione riuscita
         if (manual || r.pulled) toast(r.pulled ? `Synced: ${r.pulled} changes from your other devices` : 'Everything is in sync');

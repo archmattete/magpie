@@ -36,7 +36,7 @@ async function loadHistory() {
 
 // Quando sono stati aggiornati i prezzi che si vedono qui (anche se arrivati da un altro dispositivo):
 // con la sincronizzazione valgono ovunque quelli più recenti (sync.js)
-const valuesAt = () => Number(localStorage.getItem('valuesAt')) || 0;
+const valuesAt = () => Number(localStorage.getItem('valuesAt')) || Number(localStorage.getItem('pricesAt')) || 0;
 // Giorni passati cambiati qui, da mandare agli altri dispositivi
 function histDirty(days) {
   let l = []; try { l = JSON.parse(localStorage.getItem('sync:histDirty') || '[]'); } catch { }
@@ -56,7 +56,7 @@ async function fillHoles() {
 function snapshotNow() {
   const v = {};
   for (const i of items) if (counted(i)) v[i.id] = [Math.round(Number(i.value) * 100) / 100, Number(i.quantity) || 1];
-  const e = { day: today(), v, p: valuesAt() || undefined };
+  const e = { day: today(), v, p: valuesAt() || undefined, t: Date.now() };   // t: ora della fotografia
   if (history.length && history[history.length - 1].day === e.day) history[history.length - 1] = e;
   else history.push(e);
   return e;
