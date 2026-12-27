@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · MAGPIE · v169 — storico dei prezzi per tutti i set Magic, Pokémon inglesi e Yu-Gi-Oh! (prima solo quelli in hist/sets.json); le carte già aggiunte ricevono i giorni passati, quelle importate subito; stato notturno compatto (tools/build_history.py, hist/sets.json, charts.js, wish.js, import.js, sets.js, sw.js)
 - 2026-12-27 · MAGPIE · v168 — Import list: il prezzo già nel file si vede in corsivo dentro il campo «Price paid each»; se ne scrivi uno, vale il tuo per tutte (import.js, style.css, sw.js)
 - 2026-12-27 · MAGPIE · v167 — menu: «📥 Import list» al posto di «Import from Collectr»; formati testo incollato, Collectr, ManaBox, Moxfield, foglio MAGPIE, altro CSV (riconosciuti dalle colonne); anteprima con portfolio, Collection/Wishlist, prezzo pagato e carte già presenti; Magic risolto su Scryfall; niente più etichetta «collectr» (nuovo import.js, tolto importCollectr da app.js; index.html, style.css, sw.js)
 - 2026-12-27 · MAGPIE · v166 — ricerca di una lista: tolta la scritta «filtered out» sbagliata su carte che non hai ma simili a un'altra (app.js, sw.js)
