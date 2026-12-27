@@ -2,7 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
-- 2026-12-27 · MAGPIE · ramo claude/import-lingue — Import list: lingue ed edizioni diverse restano voci separate; le carte importate nella collezione che erano in wishlist si spostano (riga ⭐ nell'anteprima); giapponesi: immagine per numero e nome quando coincidono (import.js, cardimages.js)
+- 2026-12-27 · MAGPIE · ramo claude/import-lingue — Import list: lingue ed edizioni diverse restano voci separate; le carte importate nella collezione che erano in wishlist si spostano (riga ⭐ nell'anteprima); giapponesi: immagine per numero e nome quando coincidono; «Other CSV» legge anche la colonna Image (import.js, cardimages.js)
 - 2026-12-27 · MAGPIE · v171 — sincronizzazione: lo scaricamento a blocchi non perde più carte; «Sync now» (e una volta al giorno) confronta l'elenco completo e recupera quelle mancanti; i prezzi si allineano subito, senza aspettare l'aggiornamento giornaliero (sync.js, charts.js, sw.js)
 - 2026-12-27 · MAGPIE · v170 — sincronizzazione: prezzi e curva del valore uguali su tutti i dispositivi (valgono quelli aggiornati per ultimi, campo p nei giorni dello storico; i valori messi a mano restano); i giorni in cui mancava una carta prendono il valore del giorno prima, niente crolli finti (sync.js, charts.js, app.js, sw.js)
 - 2026-12-27 · MAGPIE · v169 — storico dei prezzi per tutti i set Magic, Pokémon inglesi e Yu-Gi-Oh! (prima solo quelli in hist/sets.json); le carte già aggiunte ricevono i giorni passati, quelle importate subito; stato notturno compatto (tools/build_history.py, hist/sets.json, charts.js, wish.js, import.js, sets.js, sw.js)

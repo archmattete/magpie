@@ -36,7 +36,7 @@ const ImportList = (() => {
     if (rows.length < 2) throw new Error('The file is empty.');
     const head = rows[0].map(norm), src = detect(head);
     if (src === 'magpie') return { src, rows: rows.slice(1).map(r => ownRow(head, r)).filter(Boolean) };
-    const cols = { ...COLLECTR_COLUMNS, setCode: ['set code', 'edition code'], sid: ['scryfall id'], quantity: [...COLLECTR_COLUMNS.quantity, 'qta'], paid: [...COLLECTR_COLUMNS.paid, 'paid_each', 'prezzo di acquisto'] };
+    const cols = { ...COLLECTR_COLUMNS, setCode: ['set code', 'edition code'], sid: ['scryfall id'], img: ['image', 'image url'], quantity: [...COLLECTR_COLUMNS.quantity, 'qta'], paid: [...COLLECTR_COLUMNS.paid, 'paid_each', 'prezzo di acquisto'] };
     if (src === 'moxfield') { cols.setCode = ['edition']; cols.set = []; cols.edition = []; }
     if (src === 'manabox' || src === 'moxfield') { cols.portfolio = []; cols.value = []; cols.product = []; }
     const col = {};
@@ -49,7 +49,7 @@ const ImportList = (() => {
       const magic = src === 'manabox' || src === 'moxfield', raw = g('game');
       const fields = { game: magic ? 'Magic' : mapGame(raw), product: mapProduct(g('product'), title), set: g('set'), number: g('number'), rarity: g('rarity'),
         finish: finish(g('finish')) || (magic ? 'Normal' : ''), edition: g('edition'), language: g('language') && lang(g('language')), grade: g('grade') };
-      out.push({ type: 'carte', title, fields, setCode: g('setCode').toLowerCase(), sid: g('sid'), quantity: parseNumber(g('quantity')) ?? 1, value: parseNumber(g('value')), paid: parseNumber(g('paid')),
+      out.push({ type: 'carte', title, fields, setCode: g('setCode').toLowerCase(), sid: g('sid'), img: /^https:\/\//i.test(g('img')) ? g('img') : '', exact: true, quantity: parseNumber(g('quantity')) ?? 1, value: parseNumber(g('value')), paid: parseNumber(g('paid')),
         condition: mapCondition(g('condition').replace(/_/g, ' ')), notes: [g('notes'), fields.game === 'Other' && raw ? `Collectr category: ${raw}` : ''].filter(Boolean).join('\n'), pfName: g('portfolio') });
     }
     return { src, rows: out };
