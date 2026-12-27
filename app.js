@@ -1750,58 +1750,7 @@ function parseNumber(raw) {
   return Number.isFinite(n) ? n : null;
 }
 
-async function importCollectr(file) {
-  const rows = parseCSV(await file.text());
-  if (rows.length < 2) throw new Error('The file is empty');
-  const head = rows[0].map(h => norm(h));
-  const col = {};
-  for (const [key, names] of Object.entries(COLLECTR_COLUMNS)) {
-    const idx = names.map(n => head.indexOf(n)).find(i => i >= 0);
-    if (idx !== undefined) col[key] = idx;
-  }
-  if (col.title === undefined) throw new Error('Could not find the card name column. Columns found: ' + rows[0].join(', '));
-  const get = (r, k) => (col[k] !== undefined ? String(r[col[k]] ?? '').trim() : '');
-
-  const now = Date.now();
-  let added = 0, updated = 0;
-  const toSave = [];
-  for (const r of rows.slice(1)) {
-    const title = get(r, 'title');
-    if (!title) continue;
-    const rawGame = get(r, 'game');
-    const fields = {
-      game: mapGame(rawGame), product: mapProduct(get(r, 'product'), title), set: get(r, 'set'), number: get(r, 'number'), rarity: get(r, 'rarity'),
-      finish: mapFinish(get(r, 'finish')), edition: get(r, 'edition'), language: get(r, 'language'), grade: get(r, 'grade'),
-    };
-    Object.keys(fields).forEach(k => { if (!fields[k]) delete fields[k]; });
-    const data = {
-      type: 'carte', title, fields,
-      condition: mapCondition(get(r, 'condition')),
-      quantity: parseNumber(get(r, 'quantity')) ?? 1,
-      value: parseNumber(get(r, 'value')),
-      paid: parseNumber(get(r, 'paid')),
-      notes: [get(r, 'notes'), fields.game === 'Other' && rawGame ? `Collectr category: ${rawGame}` : ''].filter(Boolean).join('\n'),
-      tags: ['collectr'],
-      portfolio: ensurePortfolio(get(r, 'portfolio')) || (currentPortfolio !== 'tutti' ? currentPortfolio : portfolios[0].id),
-    };
-    // Se la stessa carta c'è già (stesso nome, set, numero, finitura), aggiorno quantità e valore
-    const same = items.concat(toSave).find(i => i.type === 'carte' && norm(i.title) === norm(title) &&
-      pf(i) === data.portfolio && ['set', 'number', 'finish', 'game', 'product'].every(k => norm(i.fields?.[k]) === norm(fields[k])));
-    if (same) {
-      Object.assign(same, { quantity: data.quantity, value: data.value ?? same.value, updatedAt: now });
-      if (!toSave.includes(same)) { toSave.push(same); updated++; }
-    } else {
-      toSave.push({ id: uid(), createdAt: now, updatedAt: now, location: '', wishlist: false, loanedTo: '', loanedDate: '', sold: false, ...data });
-      added++;
-    }
-  }
-  await DB.putMany(toSave);
-  items = await DB.all();
-  currentTab = 'carte';
-  renderPortfolioSelect();
-  render();
-  toast(`Imported ${added} new cards, ${updated} updated. Check that prices are in the right currency.`, 6000);
-}
+// L'importazione vera e propria (anteprima, formati) è in import.js
 
 /* ===================== Modalità privacy: valori nascosti ===================== */
 
@@ -2129,7 +2078,7 @@ function bindEvents() {
     catch (err) { alert('Import failed: ' + err.message); }
   };
   $('#import-json').addEventListener('change', fileHandler(importJSON));
-  $('#import-csv').addEventListener('change', fileHandler(importCollectr));
+  ImportList.bind();
 }
 
 // La splash resta almeno 1,8 s (per vedere il logo e il riflesso), poi si dissolve

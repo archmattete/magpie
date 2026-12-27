@@ -237,7 +237,7 @@
           <button type="button" class="mrow" data-mgo="account"><span class="ic c-blue">☁️</span><span class="tx"><b>Account & backup</b><small id="ms-account"></small></span><span class="go">›</span></button>
           <button type="button" class="mrow" data-mgo="notify"><span class="ic c-yellow">🔔</span><span class="tx"><b>Notifications & sound</b><small id="ms-notify"></small></span><span class="go">›</span></button>
           <button type="button" class="mrow" data-mgo="prices"><span class="ic c-green">💶</span><span class="tx"><b>Prices & card data</b><small id="ms-prices"></small></span><span class="go">›</span></button>
-          <button type="button" class="mrow" data-mgo="data"><span class="ic c-violet">💾</span><span class="tx"><b>Import, export & storage</b><small id="ms-data">Backup file, Collectr, spreadsheet · storage</small></span><span class="go">›</span></button>
+          <button type="button" class="mrow" data-mgo="data"><span class="ic c-violet">💾</span><span class="tx"><b>Import, export & storage</b><small id="ms-data">Backup file, lists, spreadsheet · storage</small></span><span class="go">›</span></button>
         </div>
         <div class="mgrp">
           <div class="mrow"><span class="ic c-pink">🙈</span><span class="tx"><b>Privacy mode</b><small>Blur prices to show your collection · tap 🙈 at the top to peek for 60 s</small></span><label class="switch"><input type="checkbox" id="privacy-toggle" aria-label="Privacy mode"><i></i></label></div>
@@ -315,13 +315,12 @@
           </div>
           <p class="hint">A copy of everything on this device. Keep one on Google Drive now and then.</p>
         </div>
-        <div class="msec"><h4>Other apps</h4>
+        <div class="msec"><h4>Lists & spreadsheets</h4>
           <div class="menu-actions">
-            <label class="btn">🃏 Import from Collectr (CSV)
-              <input type="file" id="import-csv" accept=".csv,text/csv" hidden>
-            </label>
+            <button class="btn" id="btn-import-list">📥 Import list</button>
             <button class="btn" id="btn-export-csv">📄 Export spreadsheet (CSV)</button>
           </div>
+          <p class="hint">Import from a pasted list, Collectr, ManaBox, Moxfield or any CSV.</p>
         </div>
         <div class="msec"><h4>Storage on this device</h4>
           <div id="space-box" class="space"><p class="hint">Measuring…</p></div>
@@ -330,6 +329,12 @@
         </div>
       </section>
     </div>
+  </dialog>
+
+  <!-- Importa una lista (import.js) -->
+  <dialog id="dlg-import">
+    <div class="dlg-head"><button type="button" class="icon-btn" id="imp-back" aria-label="Back" hidden>‹</button><h2 id="imp-title">📥 Import list</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="imp-body"></div>
   </dialog>
 
   <!-- Portfolio manager -->
@@ -525,6 +530,7 @@
   <script src="lookup.js"></script>
   <script src="cardattrs.js"></script>
   <script src="explore.js"></script>
+  <script src="import.js"></script>
   <script src="app.js"></script>
   <script src="magpie.js"></script>
 </body>
