@@ -34,10 +34,29 @@ async function loadHistory() {
   history = (await DB.allHistory()).sort((a, b) => a.day.localeCompare(b.day));
 }
 
+// Quando sono stati aggiornati i prezzi che si vedono qui (anche se arrivati da un altro dispositivo):
+// con la sincronizzazione valgono ovunque quelli più recenti (sync.js)
+const valuesAt = () => Number(localStorage.getItem('valuesAt')) || 0;
+// Giorni passati cambiati qui, da mandare agli altri dispositivi
+function histDirty(days) {
+  let l = []; try { l = JSON.parse(localStorage.getItem('sync:histDirty') || '[]'); } catch { }
+  localStorage.setItem('sync:histDirty', JSON.stringify([...new Set([...l, ...days])]));
+}
+// Una carta presente prima e dopo ma non in un giorno in mezzo: quel giorno prende il valore del giorno prima,
+// altrimenti la curva mostra un crollo finto
+async function fillHoles() {
+  const first = new Map(), last = new Map(), ch = new Set();
+  history.forEach((e, k) => { for (const id in e.v) { if (!first.has(id)) first.set(id, k); last.set(id, k); } });
+  for (const [id, a] of first) for (let k = a + 1; k < last.get(id); k++) if (!history[k].v[id]) { history[k].v[id] = [...history[k - 1].v[id]]; ch.add(history[k]); }
+  if (!ch.size) return 0;
+  await DB.putDays([...ch]); histDirty([...ch].map(e => e.day)); render();
+  return ch.size;
+}
+
 function snapshotNow() {
   const v = {};
   for (const i of items) if (counted(i)) v[i.id] = [Math.round(Number(i.value) * 100) / 100, Number(i.quantity) || 1];
-  const e = { day: today(), v };
+  const e = { day: today(), v, p: valuesAt() || undefined };
   if (history.length && history[history.length - 1].day === e.day) history[history.length - 1] = e;
   else history.push(e);
   return e;
@@ -474,8 +493,8 @@ function applyMarket(it, m) {
 
 function rescaleHistory(id, k, only = () => true) {
   const ch = [];
-  for (const e of history) if (e.v[id] && only(e.v[id][0])) { e.v[id] = [Math.round(e.v[id][0] * k * 100) / 100, e.v[id][1]]; ch.push(e); }
-  if (ch.length) DB.putDays(ch).catch(() => {});
+  for (const e of history) if (e.v[id] && only(e.v[id][0])) { e.v[id] = [Math.round(e.v[id][0] * k * 100) / 100, e.v[id][1]]; e.p = Date.now(); ch.push(e); }
+  if (ch.length) { DB.putDays(ch).catch(() => {}); histDirty(ch.map(e => e.day)); }
   if (typeof Wish !== 'undefined') Wish.rescale(id, k, only);   // carte in wishlist: il loro registro prezzi
 }
 // Una volta: le carte già passate a TCGplayer (prezzo Cardmarket inaffidabile) prima che lo storico
@@ -510,6 +529,7 @@ async function refreshPrices(manual = false) {
     }
     if (touched.length) await DB.putMany(touched);
     localStorage.setItem('pricesAt', String(Date.now()));
+    if (touched.length) { localStorage.setItem('valuesAt', String(Date.now())); syncSoon(); }
     render();
     if (manual || changed) toast(`Prices updated: ${touched.length} cards${changed ? `, ${changed} values changed` : ''}`);
   } catch {
@@ -676,6 +696,6 @@ async function backfillRun() {
   localStorage.setItem('histTried', JSON.stringify(tried));
   localStorage.setItem('histGap', stamp);
   if (redo && (packs.size || !refs.size)) localStorage.setItem('histRedo', '2');
-  if (changed.size) { await DB.putDays([...changed]); await loadHistory(); render(); }
+  if (changed.size) { await DB.putDays([...changed]); histDirty([...changed].map(e => e.day)); await loadHistory(); render(); syncSoon(); }
   return n;
 }

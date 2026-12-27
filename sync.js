@@ -124,17 +124,34 @@ const Sync = (() => {
       if (pulled) items = await DB.all();
     }
 
-    // storico: unisce i giorni (per ogni carta tiene il valore già presente qui)
+    // storico: unisce i giorni. Per ogni giorno valgono i prezzi aggiornati più di recente (p); a parità quelli
+    // già sul server, così i dispositivi mostrano la stessa curva. Le carte che mancano da una parte si aggiungono.
+    if (!LS.get('histRepull1')) { LS.del('histPulledAt'); LS.set('histRepull1', true); }   // una volta: allinea i giorni passati
     const hrows = await pullAll('history', LS.get('histPulledAt'), 'day,data,synced_at');
     if (hrows.length) {
-      const have = new Map(history.map(e => [e.day, e]));
-      const merged = [];
+      const have = new Map(history.map(e => [e.day, e])), td = today();
+      const merged = [], back = [];
       for (const r of hrows) {
-        const mine = have.get(r.day);
-        const e = mine ? { ...mine, v: { ...r.data.v, ...mine.v } } : { day: r.day, v: r.data.v, est: r.data.est };
-        if (!mine || Object.keys(e.v).length !== Object.keys(mine.v).length) merged.push(e);
+        const mine = have.get(r.day), rv = r.data.v || {}, rp = r.data.p || 0;
+        const theirs = !mine || (r.day !== td && rp >= (mine.p || 0));
+        const e = { day: r.day, v: !mine ? rv : theirs ? { ...mine.v, ...rv } : { ...rv, ...mine.v }, est: mine ? mine.est : r.data.est, p: (theirs ? rp : mine.p) || undefined };
+        if (!mine || stable(e.v) !== stable(mine.v)) merged.push(e);
+        if (mine && r.day !== td && stable(e.v) !== stable(rv)) back.push(r.day);
       }
-      if (merged.length) { await DB.putDays(merged); await loadHistory(); }
+      if (merged.length) { await DB.putDays(merged); await loadHistory(); pulled ||= 1; }
+      if (back.length) histDirty(back);
+      // prezzi di oggi: se un altro dispositivo li ha aggiornati dopo di questo, si usano i suoi
+      const best = hrows.reduce((a, r) => (r.data.p || 0) > (a?.data.p || 0) ? r : a, null);
+      if (best && best.data.p > valuesAt()) {
+        const put = [];
+        for (const i of items) {
+          const v = best.data.v[i.id]?.[0];
+          if (v == null || i.type !== 'carte' || i.valueManual || (i.updatedAt || 0) > best.data.p || Number(i.value) === v) continue;
+          i.value = v; put.push(i);
+        }
+        if (put.length) { await DB.putMany(put); pulled += put.length; }
+        localStorage.setItem('valuesAt', String(best.data.p));
+      }
       LS.set('histPulledAt', hrows[hrows.length - 1].synced_at);
     }
 
@@ -182,11 +199,13 @@ const Sync = (() => {
     // storico: tutti i giorni la prima volta, poi solo da ieri in avanti
     const histPushed = LS.get('histPushed');
     const from = histPushed ? new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) : '';
-    const days = history.filter(e => e.day >= from);
+    const dirty = LS.get('histDirty', []);
+    const days = history.filter(e => e.day >= from || dirty.includes(e.day));
     for (let k = 0; k < days.length; k += 30) {
-      await upsert('history', days.slice(k, k + 30).map(e => ({ day: e.day, data: { v: e.v, est: e.est || undefined } })), 'user_id,day');
+      await upsert('history', days.slice(k, k + 30).map(e => ({ day: e.day, data: { v: e.v, est: e.est || undefined, p: e.p || undefined } })), 'user_id,day');
     }
     LS.set('histPushed', true);
+    if (dirty.length) LS.set('histDirty', LS.get('histDirty', []).filter(d => !dirty.includes(d)));
 
     LS.set('lastSync', Date.now());
     LS.del('lastError');
