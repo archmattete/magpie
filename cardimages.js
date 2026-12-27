@@ -121,7 +121,8 @@ const CardImages = (() => {
       const official = full?.cardCount?.official || 0;
       const isJP = /jp|ja/i.test(f.language || '') || /^[A-Za-z0-9-]+:/.test(f.set || '');
       let card;
-      if (!isJP && num) card = cards.find(c => baseNumber(c.localId) === num && nrm(c.name) === nrm(name)) || cards.find(c => baseNumber(c.localId) === num);
+      if (num) card = cards.find(c => baseNumber(c.localId) === num && nrm(c.name) === nrm(name));   // numero e nome uguali: è lei, anche giapponese
+      if (!card && !isJP && num) card = cards.find(c => baseNumber(c.localId) === num);
       if (!card) {
         const same = cards.filter(c => nrm(c.name) === nrm(name));
         // Giapponese: i numeri sono diversi dall'inglese; se il numero JP supera i "normali" è una rara speciale

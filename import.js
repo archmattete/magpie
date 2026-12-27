@@ -145,8 +145,26 @@ const ImportList = (() => {
     $('#imp-text').focus();
   }
   const keyOf = (r, id) => [r.type, r.title, id, ...['set', 'number', 'finish', 'game', 'product'].map(k => k === 'finish' ? (/foil|holo/i.test(r.fields?.finish || '') ? 'f' : /reverse/i.test(r.fields?.finish || '') ? 'r' : 'n') : k === 'number' ? String(r.fields?.number || '').replace(/^0+(?=\d)/, '') : r.fields?.[k] || (k === 'product' && r.type === 'carte' ? 'Single card' : ''))].map(norm).join('|');
+  /* Stessa carta in lingue o edizioni diverse = voci separate. Un campo vuoto va bene con tutto (non si sa). */
+  const langOf = r => { const v = r.fields?.language; return v ? lang(v) : ''; }, edOf = r => { const v = r.fields?.edition; return !v ? '' : r.type !== 'carte' ? norm(v) : /1st|first|prima/i.test(v) ? '1st' : norm(v); };
+  const fits = (r, i) => { let n = 1; for (const f of [langOf, edOf]) { const a = f(r), b = f(i); if (a === b) n++; else if (a && b) return 0; } return n; };   // 0 = altra stampa; più alto = più uguale
+  const best = (r, l) => (l || []).map(i => [fits(r, i), i]).filter(x => x[0]).sort((a, b) => b[0] - a[0])[0]?.[1] || null;
+  /* Carta importata nella collezione che era in wishlist: si sposta, come con "I own it" nei set.
+     La lingua non conta, tranne il giapponese (è un'altra stampa); la finitura solo se in wishlist è scritta. */
+  const cardKey = r => [r.title, r.fields?.game, r.fields?.set, String(r.fields?.number || '').split('/')[0].replace(/^0+(?=\d)/, '')].map(norm).join('|');
+  const fin = r => /foil|holo/i.test(r.fields?.finish || '') && !/reverse/i.test(r.fields.finish) ? 'f' : /reverse/i.test(r.fields?.finish || '') ? 'r' : 'n';
+  function wishes() {
+    const m = new Map(), used = new Set();
+    for (const i of items) if (i.type === 'carte' && i.wishlist && !gone(i)) { const k = cardKey(i); if (!m.has(k)) m.set(k, []); m.get(k).push(i); }
+    for (const r of S.rows) {
+      r.wished = null;
+      if (S.dest !== 'own' || r.own || r.off || r.type !== 'carte' || !r.fields.set || !r.fields.number || (r.same && S.dup === 'skip')) continue;
+      const w = (m.get(cardKey(r)) || []).find(i => !used.has(i) && (langOf(r) === 'JP') === (langOf(i) === 'JP') && (!i.fields?.finish || fin(i) === fin(r)));
+      if (w) { used.add(w); r.wished = w; }
+    }
+  }
   const pfOf = r => portfolios.find(p => norm(p.name) === norm(r.pfName))?.id || (r.pfName ? 'new:' + r.pfName : S.pf);
-  function dups() { const m = new Map(items.filter(i => !gone(i) && !!i.wishlist === (S.dest === 'wish')).map(i => [keyOf(i, pf(i)), i])); for (const r of S.rows) { if (!r.fields.game && r.type === 'carte') r.fields.game = S.game; r.same = r.extra?.sold || r.extra?.gifted ? null : m.get(keyOf(r, pfOf(r))) || null; } }
+  function dups() { const m = new Map(); for (const i of items) if (!gone(i) && !!i.wishlist === (S.dest === 'wish')) { const k = keyOf(i, pf(i)); if (!m.has(k)) m.set(k, []); m.get(k).push(i); } for (const r of S.rows) { if (!r.fields.game && r.type === 'carte') r.fields.game = S.game; r.same = r.extra?.sold || r.extra?.gifted ? null : best(r, m.get(keyOf(r, pfOf(r)))); } wishes(); }
   async function load(data, text) {
     const my = ++tok;
     S = { ...data, text, dest: 'own', pf: currentPortfolio !== 'tutti' ? currentPortfolio : portfolios[0].id, game: 'Magic', dup: data.src === 'collectr' ? 'set' : 'skip', paid: '' };
@@ -169,7 +187,7 @@ const ImportList = (() => {
   const eur = v => '€' + Number(v).toFixed(2);
   function preview() {
     dups();
-    const on = S.rows.filter(r => !r.off), qty = on.reduce((s, r) => s + r.quantity, 0), same = on.filter(r => r.same).length, add = S.dup === 'skip' ? on.length - same : on.length;
+    const on = S.rows.filter(r => !r.off), qty = on.reduce((s, r) => s + r.quantity, 0), same = on.filter(r => r.same).length, wished = on.filter(r => r.wished).length, add = S.dup === 'skip' ? on.length - same : on.length;
     const unk = r => r.type === 'carte' && (r.fields.game === 'Magic') && !r.own && !r.found && (r.fields.product || 'Single card') === 'Single card';
     const chk = on.filter(r => r.found && !r.exact).length, no = S.rows.filter(unk).length;
     const seg = (attr, cur, l) => `<div class="seg sm">${l.map(([k, t]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-${attr}="${k}">${t}</button>`).join('')}</div>`;
@@ -182,26 +200,33 @@ const ImportList = (() => {
       ${noPf || !own ? `<div class="imp-two">${noPf ? `<label>Portfolio<select id="imp-pf">${portfolios.map(p => `<option value="${esc(p.id)}"${p.id === S.pf ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
         ${S.dest === 'own' && !own ? `<label>Price paid each (€)<input id="imp-paid" inputmode="decimal" autocomplete="off" placeholder="${esc(fromFile(on))}" value="${esc(S.paid)}"></label>` : ''}</div>` : ''}
       ${same ? `<div><p class="hint">${same} already in MAGPIE:</p>${seg('idup', S.dup, [['skip', 'Skip'], ['add', 'Add copies'], ['set', 'Update quantity']])}</div>` : ''}
+      ${wished ? `<p class="hint">⭐ ${wished} in your wishlist: ${wished === 1 ? 'it moves' : 'they move'} to the collection.</p>` : ''}
       <p class="hint">Tap a row to leave it out.</p>
       <div class="imp-list">${S.rows.map((r, k) => `<button type="button" class="imp-row${r.off ? ' off' : ''}" data-ir="${k}">${r.small ? `<img src="${esc(r.small)}" alt="" loading="lazy">` : `<span class="ph0">${TYPES[r.type]?.icon || '🃏'}</span>`}
-        <span class="t"><b>${r.quantity > 1 ? `${r.quantity}× ` : ''}${esc(r.title)}</b><small>${esc([r.fields.set, r.fields.number && '#' + r.fields.number, /foil|holo|reverse/i.test(r.fields.finish || '') ? '✦ Foil' : '', r.fields.language].filter(Boolean).join(' · '))}</small></span>
-        <span class="s">${r.off ? (unk(r) ? '<i>?</i>' : 'left out') : r.same ? 'already here' : unk(r) ? '<i>?</i>' : r.found && !r.exact ? '<i>≈</i>' : ''}</span></button>`).join('')}</div>
+        <span class="t"><b>${r.quantity > 1 ? `${r.quantity}× ` : ''}${esc(r.title)}</b><small>${esc([r.fields.set, r.fields.number && '#' + r.fields.number, /foil|holo|reverse/i.test(r.fields.finish || '') ? '✦ Foil' : '', r.fields.language, edOf(r) === '1st' ? '1st edition' : ''].filter(Boolean).join(' · '))}</small></span>
+        <span class="s">${r.off ? (unk(r) ? '<i>?</i>' : 'left out') : r.same ? 'already here' : r.wished ? '⭐' : unk(r) ? '<i>?</i>' : r.found && !r.exact ? '<i>≈</i>' : ''}</span></button>`).join('')}</div>
       <div class="imp-go"><button type="button" class="btn primary" data-igo ${add ? '' : 'disabled'}>${add ? `Import ${add} ${add === 1 ? 'entry' : 'entries'}` : 'Nothing new to import'}</button></div>`;
   }
   async function run() {
     dups();
-    const now = Date.now(), t = S.paid.replace(',', '.').replace('€', '').trim(), paid0 = /^\d+(\.\d+)?$/.test(t) ? Number(t) : null, put = new Map(), fresh = new Map(); let added = 0, updated = 0, skipped = 0;
+    const now = Date.now(), t = S.paid.replace(',', '.').replace('€', '').trim(), paid0 = /^\d+(\.\d+)?$/.test(t) ? Number(t) : null, put = new Map(), fresh = new Map(); let added = 0, updated = 0, skipped = 0, moved = 0;
     for (const r of S.rows) {
       if (r.off) continue;
+      const w = r.wished;
       if (r.same) {
+        if (w) { await DB.delete(w.id); if (typeof Sync !== 'undefined') Sync.markDeleted(w.id); moved++; }   // ce l'hai già: via dalla wishlist
         if (S.dup === 'skip') { skipped++; continue; }
         r.same.quantity = S.dup === 'add' ? (Number(r.same.quantity) || 1) + r.quantity : r.quantity;
         if (S.src === 'collectr' && r.value != null && !r.same.valueManual) r.same.value = r.value;
         r.same.updatedAt = now; put.set(r.same.id, r.same); updated++; continue;
       }
-      const id = (r.pfName && ensurePortfolio(r.pfName)) || S.pf, k = keyOf(r, id), wish = r.own ? r.wish : S.dest === 'wish';
+      const id = (r.pfName && ensurePortfolio(r.pfName)) || S.pf, k = [keyOf(r, id), langOf(r), edOf(r)].join('|'), wish = r.own ? r.wish : S.dest === 'wish';
       if (!r.own && fresh.has(k)) { fresh.get(k).quantity += r.quantity; continue; }   // stessa carta su due righe
       const fields = { ...r.fields }; Object.keys(fields).forEach(x => { if (fields[x] === '' || fields[x] == null) delete fields[x]; });
+      if (w) {   // stessa voce, ora posseduta: restano immagine, avvisi e storico dei prezzi
+        Object.assign(w, { wishlist: false, updatedAt: now, portfolio: id, quantity: r.quantity, paid: paid0 ?? r.paid ?? w.paid ?? null, condition: r.condition || w.condition || '', notes: [w.notes, r.notes].filter(Boolean).join('\n'), fields: { ...w.fields, ...fields } });
+        fresh.set(k, w); put.set(w.id, w); added++; moved++; continue;
+      }
       const it = { id: uid(), createdAt: now, updatedAt: now, type: r.type, title: r.title, fields, condition: r.condition || '', quantity: r.quantity, value: r.value ?? r.price ?? null, paid: r.own ? r.paid : wish ? r.paid ?? null : paid0 ?? r.paid ?? null,
         notes: r.notes || '', tags: [], location: '', loanedTo: '', loanedDate: '', sold: false, wishlist: wish, portfolio: id, ...(r.extra || {}), ...(r.img ? { imageUrl: r.img, imageExact: r.exact } : {}), ...(r.sref ? { sref: r.sref } : {}) };
       fresh.set(k, it); put.set(it.id, it); added++;
@@ -211,7 +236,7 @@ const ImportList = (() => {
     if (!S.rows.some(r => r.own)) { currentTab = 'carte'; showWish = S.dest === 'wish'; }
     renderPortfolioSelect(); render();
     $('#dlg-import').close(); $('#dlg-menu').close();
-    toast([`${added} added`, updated ? `${updated} updated` : '', skipped ? `${skipped} already here` : ''].filter(Boolean).join(' · '), 5000);
+    toast([`${added} added`, moved ? `${moved} off the wishlist` : '', updated ? `${updated} updated` : '', skipped ? `${skipped} already here` : ''].filter(Boolean).join(' · '), 5000);
     // immagini degli altri giochi, una alla volta
     (async () => {
       for (const it of fresh.values()) if (needsImage(it)) await autoImage(it);
