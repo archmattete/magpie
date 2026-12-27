@@ -149,7 +149,7 @@ const Sync = (() => {
       if (Array.isArray(srows[0].data?.decks) && typeof Decks !== 'undefined') Decks.setAll(srows[0].data.decks);
       if (srows[0].data?.magTrack && typeof srows[0].data.magTrack === 'object') localStorage.setItem('magTrack', JSON.stringify(srows[0].data.magTrack));   // riviste: numeri mancanti seguiti
     } else if (!srows?.[0] || localPfAt > srows[0].updated_at) {
-      await upsert('settings', [{ data: { ...(srows?.[0]?.data || {}), portfolios, decks: typeof Decks !== 'undefined' ? Decks.all() : JSON.parse(localStorage.getItem('decks') || '[]'), magTrack: JSON.parse(localStorage.getItem('magTrack') || '{}') }, updated_at: localPfAt || Date.now() }], 'user_id');
+      await upsert('settings', [{ data: { ...(srows?.[0]?.data || {}), portfolios, decks: typeof Decks !== 'undefined' ? Decks.all() : JSON.parse(localStorage.getItem('decks') || '[]'), magTrack: typeof magTrack === 'function' ? magTrack() : {} }, updated_at: localPfAt || Date.now() }], 'user_id');
     }
 
     // nido di Maggie (tesori e piume): i conteggi dei dispositivi si uniscono, vedi share/absorb in magpie.js.
