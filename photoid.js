@@ -13,7 +13,7 @@ const PhotoID = (() => {
   const T = 'vendor/tesseract/';
   const abs = p => new URL(p, location.href).href;
   // proporzioni della cornice (larghezza / altezza)
-  const RATIO = { card: 63 / 88, cover: 2 / 3, box: 1 };   // box: scatola di un gioco da tavolo (quasi quadrata)
+  const RATIO = { card: 63 / 88, check: 63 / 88, cover: 2 / 3, box: 1 };   // box: scatola di un gioco da tavolo (quasi quadrata)
   // fasce da leggere, in frazioni della carta: [x0, y0, x1, y1]
   const BANDS = {
     magic: { name: [0.05, 0.03, 0.80, 0.105], info: [0.0, 0.88, 0.62, 1.0] },
@@ -258,7 +258,7 @@ const PhotoID = (() => {
     f.className = `ph-frame ${mode}`;
     const vw = Math.min(window.innerWidth, 560), vh = window.innerHeight - 190;
     const ratio = RATIO[mode === 'cover' && shape === 'box' ? 'box' : mode];
-    let w = vw * (mode === 'card' ? 0.74 : ratio === 1 ? 0.86 : 0.78), h = w / ratio;
+    let w = vw * (mode === 'card' || mode === 'check' ? 0.74 : ratio === 1 ? 0.86 : 0.78), h = w / ratio;
     if (h > vh * 0.86) { h = vh * 0.86; w = h * ratio; }
     f.style.width = `${w}px`; f.style.height = `${h}px`;
     const B = BANDS[game] || BANDS.magic;
@@ -266,18 +266,21 @@ const PhotoID = (() => {
     put(f.querySelector('.n'), B.name); put(f.querySelector('.i'), B.info);
     f.querySelector('.i span').textContent = game === 'yugioh' || game === 'onepiece' ? 'CARD CODE' : 'NUMBER · SET';
     $('#ph-msg').textContent = mode === 'card' ? 'Fit the card in the frame and tap the button, or pick a photo from the gallery' : (shape === 'box' ? 'Fit the box lid in the frame' : shape === 'case' ? 'Fit the front of the case in the frame' : 'Fit the front cover in the frame') + ' and tap the button, or pick a photo from the gallery';
+    $('#ph-mode').hidden = mode === 'check';
+    if (mode === 'check') $('#ph-msg').textContent = `${shape === 'back' ? 'Back' : 'Front'}: out of the sleeve, on a plain dark surface, no flash`;
     $('#ph-mode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.phm === mode));
   }
   // la parte del video dentro la cornice (il video riempie lo schermo con object-fit: cover)
-  function grabFrame(video) {
+  // pad: margine in più intorno alla cornice (per vedere il fondo)
+  function grabFrame(video, pad = 0) {
     const vw = video.videoWidth, vh = video.videoHeight;
     const vr = video.getBoundingClientRect(), fr = $('#ph-frame').getBoundingClientRect();
     const k = Math.max(vr.width / vw, vr.height / vh);
     const ox = (vr.width - vw * k) / 2, oy = (vr.height - vh * k) / 2;
-    const sx = (fr.left - vr.left - ox) / k, sy = (fr.top - vr.top - oy) / k, sw = fr.width / k, sh = fr.height / k;
+    const sx = (fr.left - vr.left - ox) / k, sy = (fr.top - vr.top - oy) / k, sw = fr.width / k, sh = fr.height / k, px = sw * pad, py = sh * pad;
     const c = document.createElement('canvas');
-    c.width = Math.round(sw); c.height = Math.round(sh);
-    c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    c.width = Math.round(sw + px * 2); c.height = Math.round(sh + py * 2);
+    c.getContext('2d').drawImage(video, sx - px, sy - py, sw + px * 2, sh + py * 2, 0, 0, c.width, c.height);
     return c;
   }
   async function fileCanvas(file) {
@@ -303,7 +306,10 @@ const PhotoID = (() => {
       };
       drawFrame(mode, game, shape);
       $('#ph-mode').onclick = e => { const b = e.target.closest('[data-phm]'); if (b) { mode = b.dataset.phm; drawFrame(mode, game, shape); } };
-      $('#ph-cancel').onclick = () => finish(null);
+      // controllo della condizione: il retro si può saltare
+      const skip = mode === 'check' && shape === 'back';
+      $('#ph-cancel').textContent = skip ? 'Skip' : 'Cancel';
+      $('#ph-cancel').onclick = () => finish(skip ? { skip: true } : null);
       d.oncancel = e => { e.preventDefault(); finish(null); };
       const inp = $('#ph-gal input');
       inp.value = '';
@@ -311,7 +317,7 @@ const PhotoID = (() => {
       $('#ph-shut').onclick = () => {
         if (!video.videoWidth) return;
         navigator.vibrate?.(40);
-        finish({ canvas: grabFrame(video), mode, framed: true });
+        finish({ canvas: grabFrame(video, mode === 'check' ? 0.12 : 0), mode, framed: true });
       };
       d.showModal();
       try {
@@ -325,7 +331,7 @@ const PhotoID = (() => {
       await video.play().catch(() => {});
       const track = stream.getVideoTracks()[0];
       if (track?.getCapabilities?.().focusMode?.includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-      worker(mode === 'card' ? 'eng' : 'ita+eng').catch(() => {});   // intanto prepara la lettura del testo
+      if (mode !== 'check') worker(mode === 'card' ? 'eng' : 'ita+eng').catch(() => {});   // intanto prepara la lettura del testo
     });
   }
 

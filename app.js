@@ -1041,6 +1041,7 @@ function openItem(item) {
   // carta senza prezzi di mercato (es. aggiunta da un set) o con prezzi vecchi: li prende adesso
   if (item?.type === 'carte' && CardImages.refOf(item) && !gone(item) && (!item.market || Date.now() - (item.market.at || 0) > 20 * 3600e3)) priceOne(item);
   Wish.renderSheet(item);
+  Grade.renderSheet(item);
   CardAttrs.render(item);
   Where.render(item);
   Lookup.show(!item);
@@ -1222,6 +1223,9 @@ async function saveItem(e) {
     }
   }
   const item = { ...(editing || { id: uid(), createdAt: now }), ...data, updatedAt: now };
+  // controllo della condizione appena fatto; se poi la condizione cambia a mano, la stima non vale più
+  const chk = Grade.take(editing?.id);
+  if (chk) item.check = chk.check; else if (editing?.check && editing.condition !== data.condition) item.check = undefined;
   if (split) { item.id = uid(); item.createdAt = now; item.quantity = 1; item.scanfp = undefined; }
   // dati trovati con la ricerca online (immagine, riferimento della carta…)
   // in modifica c'è solo se hai usato "Change cover"
@@ -1251,6 +1255,7 @@ async function saveItem(e) {
   await DB.put(item);
   const idx = items.findIndex(i => i.id === item.id);
   if (idx >= 0) items[idx] = item; else items.push(item);
+  if (chk?.scale && !split) rescaleHistory(item.id, chk.scale);   // la carta era così anche prima: niente perdita finta nel grafico
   $('#dlg-item').close();
   render();
   if (!editing) playTreasure(false, item.want ? 'soft' : item.wishlist ? 'star' : 'treasure');

@@ -152,6 +152,30 @@ const CardTrader = (() => {
       low: good[0]?.c.v ?? null, zero: zero[0]?.c.v ?? null, nm: nm[0]?.c.v ?? null };
   }
 
+  // Copie in vendita divise per condizione (nomi dell'app), prezzi in euro dal più basso; nella lingua della carta, o in tutte se non ce ne sono
+  const COND = { 'mint': 'Near mint', 'near mint': 'Near mint', 'slightly played': 'Excellent', 'moderately played': 'Good', 'played': 'Played', 'heavily played': 'Played', 'poor': 'Damaged' };
+  async function offersByCondition(item) {
+    const ct = item.ct?.bp ? item.ct : await findBlueprint(item);
+    if (!ct?.bp) return { by: {} };
+    const j = await call('marketplace/products', { blueprint_id: ct.bp }), prods = list(j[ct.bp] || j[String(ct.bp)] || j);
+    const want = LANG[String(item.fields?.language || 'EN').toUpperCase().slice(0, 2)] || 'en', first = /1st/i.test(item.fields?.edition || '');
+    const prop = (p, rx) => Object.entries(p.properties_hash || {}).find(([k]) => rx.test(k))?.[1];
+    const pick = anyLang => {
+      const by = {};
+      for (const p of prods) {
+        const c = cents(p), k = COND[String(prop(p, /^condition$/) || '').toLowerCase()], l = prop(p, /language$/), f = prop(p, /foil$/), e = prop(p, /first_edition$/);
+        if (!k || !c || c.cur !== 'EUR' || p.graded || (!anyLang && l && String(l).toLowerCase() !== want)) continue;
+        if (colorKey(item) === 'magic' && f != null && Boolean(f) !== isFoilItem(item)) continue;
+        if (e != null && Boolean(e) !== first) continue;
+        (by[k] || (by[k] = [])).push(c.v);
+      }
+      Object.values(by).forEach(a => a.sort((x, y) => x - y));
+      return by;
+    };
+    const by = pick(false);
+    return Object.keys(by).length ? { by } : { by: pick(true), anyLang: true };
+  }
+
   // Scheda carta: carica i prezzi CardTrader in sottofondo e aggiorna le righe
   const pending = new Set();
   async function loadFor(item, onDone) {
@@ -275,7 +299,7 @@ const CardTrader = (() => {
   }
   const list_ = list;
 
-  return { isJa, sendWishlist, call, test, market, diagnose, loadFor, fresh, link, search, purchases, findBlueprint, clean };
+  return { isJa, sendWishlist, call, test, market, offersByCondition, diagnose, loadFor, fresh, link, search, purchases, findBlueprint, clean };
 })();
 
 /* ---------- Interfaccia ---------- */

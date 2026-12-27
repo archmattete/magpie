@@ -1219,3 +1219,20 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 #btn-eye .ico { width: 27px; height: 27px; margin: 0; }
 .ico.ln { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .top h1 + #btn-eye { margin-right: -6px; }
+
+/* controllo della condizione (grade.js) */
+.item-check { display: flex; } .item-check[hidden] { display: none; }
+.gr-row { flex: 1; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: var(--ink); background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; cursor: pointer; }
+.gr-row span { flex: 1; display: flex; flex-direction: column; } .gr-row small { color: var(--muted); } .gr-row > i { font-style: normal; color: var(--muted); }
+.gr-i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .gr-i .f { fill: var(--bg2); }
+.gr-stage { display: flex; justify-content: center; } .gr-stage canvas { max-width: 100%; max-height: 56dvh; border-radius: 12px; touch-action: none; }
+.gr-warn { margin: 0; font-size: .85rem; color: var(--accent); }
+.gr-acts { display: flex; gap: 10px; } .gr-acts .btn { flex: 1; text-align: center; justify-content: center; }
+.gr-box { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; } .gr-box small { color: var(--muted); font-weight: 400; }
+.gr-top { flex-direction: row; align-items: center; gap: 14px; } .gr-top > div:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .gr-top strong, .gr-pr strong { font-size: 1.45rem; line-height: 1.15; }
+.gr-pics { display: flex; gap: 6px; flex: none; } .gr-pics img { width: 74px; border-radius: 5px; display: block; }
+.gr-sub { display: grid; grid-template-columns: 78px 1fr 28px; gap: 10px; align-items: center; font-size: .88rem; } .gr-sub > b { text-align: right; }
+.gr-bar { height: 5px; border-radius: 5px; background: var(--card2); overflow: hidden; } .gr-bar b { display: block; height: 100%; border-radius: 5px; }
+.gr-h { font-size: .92rem; } .gr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gr-chips button { font: inherit; font-size: .82rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 7px 12px; cursor: pointer; } .gr-chips .on { color: #fff; background: rgba(42,127,166,.28); border-color: var(--brand); }
+.gr-pr { display: flex; justify-content: space-between; gap: 12px; } .gr-pr > div { display: flex; flex-direction: column; } .gr-pr p { margin: 2px 0 0; } .gr-now { text-align: right; flex: none; }
