@@ -7,7 +7,7 @@
    - Altre categorie: le stesse ricerche della nuova scheda (lookup.js); il tocco apre la scheda già compilata, in wishlist.
    🎤 La voce usa il riconoscimento del browser (Chrome): se non c'è, il microfono resta nascosto. */
 const Explore = (() => {
-  const GAME = { pokemon: ['⚡', 'Pokémon'], magic: ['🔮', 'Magic'], yugioh: ['👁️', 'Yu-Gi-Oh!'], onepiece: ['🏴‍☠️', 'One Piece'] };
+  const GAME = { pokemon: [ico('pokemon'), 'Pokémon'], magic: [ico('magic'), 'Magic'], yugioh: [ico('yugioh'), 'Yu-Gi-Oh!'], onepiece: [ico('onepiece'), 'One Piece'] };
   const PAGE = 24, enc = encodeURIComponent, cj = u => SetsView.cj(u);
   const none = e => { if (/HTTP 40[04]/.test(e.message)) return null; throw e; };   // "nessun risultato", non un guasto
   let cat = localStorage.getItem('explore:cat') || 'carte', q = '', key = '', tok = 0, timer = 0, state = '', cards = [], rows = [], failed = [], note = '', game = '', shown = PAGE, alts = [];

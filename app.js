@@ -8,7 +8,7 @@ const CARD_PRODUCTS = ['Single card', 'Booster pack', 'Booster box / display', '
 // Per ogni collezione: icona, campi specifici, campo "autore" (per ordinare) e riga di sottotitolo.
 const TYPES = {
   libri: {
-    label: 'Books', icon: '📚', creator: 'author',
+    label: 'Books', icon: ico('libri'), creator: 'author',
     fields: [
       { key: 'author', label: 'Author', wide: true },
       { key: 'publisher', label: 'Publisher' },
@@ -21,7 +21,7 @@ const TYPES = {
     sub: f => [f.author, f.year],
   },
   film: {
-    label: 'Films', icon: '🎬', creator: 'director',
+    label: 'Films', icon: ico('film'), creator: 'director',
     fields: [
       { key: 'director', label: 'Director', wide: true },
       { key: 'year', label: 'Year', type: 'number' },
@@ -33,7 +33,7 @@ const TYPES = {
     sub: f => [f.format, f.director, f.year],
   },
   musica: {
-    label: 'Music', icon: '🎵', creator: 'artist',
+    label: 'Music', icon: ico('musica'), creator: 'artist',
     fields: [
       { key: 'artist', label: 'Artist', wide: true },
       { key: 'year', label: 'Year', type: 'number' },
@@ -46,7 +46,7 @@ const TYPES = {
     sub: f => [f.artist, f.format, f.year],
   },
   fumetti: {
-    label: 'Comics', icon: '💬', creator: 'author',
+    label: 'Comics', icon: ico('fumetti'), creator: 'author',
     fields: [
       { key: 'series', label: 'Series', wide: true },
       { key: 'issue', label: 'Issue / volume' },
@@ -58,7 +58,7 @@ const TYPES = {
     sub: f => [f.series && f.issue ? `${f.series} #${f.issue}` : f.series, f.publisher],
   },
   manga: {
-    label: 'Manga', icon: '🎌', creator: 'author',
+    label: 'Manga', icon: ico('manga'), creator: 'author',
     fields: [
       { key: 'series', label: 'Series', wide: true },
       { key: 'issue', label: 'Volume' },
@@ -72,7 +72,7 @@ const TYPES = {
     sub: f => [f.series && f.issue ? `${f.series} vol. ${f.issue}` : f.series, f.publisher],
   },
   riviste: {
-    label: 'Magazines', icon: '📰', creator: 'magazine',
+    label: 'Magazines', icon: ico('riviste'), creator: 'magazine',
     fields: [
       { key: 'magazine', label: 'Magazine', wide: true },
       { key: 'issue', label: 'Issue no.' },
@@ -88,7 +88,7 @@ const TYPES = {
     sub: f => [f.date, f.cover || f.featured, f.publisher],
   },
   carte: {
-    label: 'Cards', icon: '🃏', creator: 'game',
+    label: 'Cards', icon: ico('carte'), creator: 'game',
     fields: [
       { key: 'game', label: 'Game', options: CARD_GAMES },
       { key: 'product', label: 'Product', options: CARD_PRODUCTS },
@@ -104,7 +104,7 @@ const TYPES = {
     sub: f => [f.product && f.product !== 'Single card' && f.product, f.game, f.set, f.number && '#' + f.number],
   },
   giochi: {
-    label: 'Board games', icon: '🎲', creator: 'designer',
+    label: 'Board games', icon: ico('giochi'), creator: 'designer',
     fields: [
       { key: 'publisher', label: 'Publisher' },
       { key: 'designer', label: 'Designer' },
@@ -128,7 +128,7 @@ const TYPES = {
     sub: f => [f.publisher, f.players && f.players + ' players', f.year],
   },
   videogiochi: {
-    label: 'Video games', icon: '🎮', creator: 'developer',
+    label: 'Video games', icon: ico('videogiochi'), creator: 'developer',
     fields: [
       { key: 'platform', label: 'Platform', options: ['PlayStation 5', 'PlayStation 4', 'PlayStation 3', 'PlayStation 2', 'PlayStation', 'PSP', 'PS Vita',
         'Nintendo Switch 2', 'Nintendo Switch', 'Wii U', 'Wii', 'GameCube', 'Nintendo 64', 'SNES', 'NES', 'Game Boy', 'Game Boy Color', 'Game Boy Advance', 'Nintendo DS', 'Nintendo 3DS',
@@ -155,11 +155,11 @@ const TYPES = {
 };
 
 const SPECIAL_TABS = {
-  all: { label: 'All', icon: '🗂️' },
-  wishlist: { label: 'Wishlist', icon: '⭐' },
-  loans: { label: 'Loaned', icon: '🤝' },
-  sold: { label: 'Sold', icon: '💰' },
-  gifts: { label: 'Gifts', icon: '🎁' },
+  all: { label: 'All', icon: ico('all') },
+  wishlist: { label: 'Wishlist', icon: ico('wish') },
+  loans: { label: 'Loaned', icon: ico('loans') },
+  sold: { label: 'Sold', icon: ico('sold') },
+  gifts: { label: 'Gifts', icon: ico('gifts') },
 };
 
 /* ===================== Conversione dati salvati in italiano → inglese ===================== */
@@ -257,14 +257,14 @@ let showWish = false;    // dentro ogni categoria: collezione oppure wishlist
 const wishView = () => showWish && !['loans', 'sold', 'gifts'].includes(currentTab);
 // Liste "da vedere / leggere / giocare": non sono possedute, con lo storico di quelle già fatte
 const WANT = {
-  film: { icon: '👀', label: 'Want to watch', done: 'Watched', verb: 'watch', noun: ['film', 'films'] },
-  libri: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['book', 'books'] },
-  fumetti: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['comic', 'comics'] },
-  manga: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['manga', 'manga'] },
-  riviste: { icon: '📖', label: 'Want to read', done: 'Read', verb: 'read', noun: ['magazine', 'magazines'] },
-  giochi: { icon: '🎲', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
-  musica: { icon: '🎧', label: 'Want to listen', done: 'Listened', verb: 'listen to', noun: ['album', 'albums'] },
-  videogiochi: { icon: '🕹️', label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
+  film: { icon: ico('eye'), label: 'Want to watch', done: 'Watched', verb: 'watch', noun: ['film', 'films'] },
+  libri: { icon: ico('read'), label: 'Want to read', done: 'Read', verb: 'read', noun: ['book', 'books'] },
+  fumetti: { icon: ico('read'), label: 'Want to read', done: 'Read', verb: 'read', noun: ['comic', 'comics'] },
+  manga: { icon: ico('read'), label: 'Want to read', done: 'Read', verb: 'read', noun: ['manga', 'manga'] },
+  riviste: { icon: ico('read'), label: 'Want to read', done: 'Read', verb: 'read', noun: ['magazine', 'magazines'] },
+  giochi: { icon: ico('giochi'), label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
+  musica: { icon: ico('listen'), label: 'Want to listen', done: 'Listened', verb: 'listen to', noun: ['album', 'albums'] },
+  videogiochi: { icon: ico('play'), label: 'Want to play', done: 'Played', verb: 'play', noun: ['game', 'games'] },
 };
 let showWant = false;
 const wantView = () => showWant && !!WANT[currentTab];
@@ -412,16 +412,16 @@ function renderTabs() {
   seg.hidden = ['loans', 'sold'].includes(currentTab);
   if (currentTab === 'gifts') {
     const given = scope.filter(i => i.gifted).length, got = scope.filter(received).length;
-    seg.innerHTML = `<button class="${giftView === 'given' ? 'on' : ''}" data-gift="given">🎁 Given<small>${given}</small></button><button class="${giftView === 'received' ? 'on' : ''}" data-gift="received">🎀 Received<small>${got}</small></button>`;
+    seg.innerHTML = `<button class="${giftView === 'given' ? 'on' : ''}" data-gift="given">${ico('gifts')} Given<small>${given}</small></button><button class="${giftView === 'received' ? 'on' : ''}" data-gift="received">${ico('gifts')} Received<small>${got}</small></button>`;
   } else if (!seg.hidden) {
     const inCat = i => !gone(i) && (currentTab === 'all' || i.type === currentTab);
     const own = scope.filter(i => inCat(i) && !i.wishlist).length, wish = scope.filter(i => inCat(i) && i.wishlist).length;
     const W = WANT[currentTab], wv = wantView();
     const wantN = W ? scope.filter(i => i.type === currentTab && i.want && !i.sold && !i.gifted && !i.doneAt).length : 0;
     seg.classList.toggle('three', !!W);
-    seg.innerHTML = `<button class="${!showWish && !wv ? 'on' : ''}" data-wish="0">📦 Collection<small>${own}</small></button>` +
+    seg.innerHTML = `<button class="${!showWish && !wv ? 'on' : ''}" data-wish="0">${ico('own')} Collection<small>${own}</small></button>` +
       (W ? `<button class="want${wv ? ' on' : ''}" data-want="1">${W.icon} ${W.label}<small>${wantN}</small></button>` : '') +
-      `<button class="${showWish && !wv ? 'on' : ''}" data-wish="1">⭐ Wishlist<small>${wish}</small></button>`;
+      `<button class="${showWish && !wv ? 'on' : ''}" data-wish="1">${ico('wish')} Wishlist<small>${wish}</small></button>`;
   }
 }
 
@@ -431,21 +431,21 @@ const gameName = i => (i.type === 'carte' ? (i.fields?.game || 'Other') : '');
 
 // Musica e film: filtri rapidi per supporto (vinile, CD, DVD, digitale…)
 const FMT_GROUPS = {
-  musica: [['Vinyl', '💿', /vinyl|^lp|^ep$|7"|12"|10"|78/i], ['CD', '📀', /^cd/i], ['Cassette', '📼', /cassette/i], ['Digital', '🎧', /digital/i], ['Box set', '📦', /box/i]],
-  videogiochi: [['PlayStation', '🟦', /playstation|^ps/i], ['Nintendo', '🟥', /nintendo|wii|gamecube|nes|game boy/i], ['Xbox', '🟩', /xbox/i], ['PC', '💻', /^pc|^mac/i]],
-  film: [['DVD', '📀', /^dvd/i], ['Blu-ray', '💿', /blu/i], ['4K UHD', '🎞️', /4k|uhd/i], ['VHS', '📼', /vhs/i], ['Digital', '☁️', /digital/i]],
+  musica: [['Vinyl', /vinyl|^lp|^ep$|7"|12"|10"|78/i], ['CD', /^cd/i], ['Cassette', /cassette/i], ['Digital', /digital/i], ['Box set', /box/i]],
+  videogiochi: [['PlayStation', /playstation|^ps/i], ['Nintendo', /nintendo|wii|gamecube|nes|game boy/i], ['Xbox', /xbox/i], ['PC', /^pc|^mac/i]],
+  film: [['DVD', /^dvd/i], ['Blu-ray', /blu/i], ['4K UHD', /4k|uhd/i], ['VHS', /vhs/i], ['Digital', /digital/i]],
 };
 let currentFmt = '';
-const fmtGroup = i => (FMT_GROUPS[i.type] || []).find(g => g[2].test((i.type === 'videogiochi' ? i.fields?.platform : i.fields?.format) || ''))?.[0] || 'Other';
+const fmtGroup = i => (FMT_GROUPS[i.type] || []).find(g => g[1].test((i.type === 'videogiochi' ? i.fields?.platform : i.fields?.format) || ''))?.[0] || 'Other';
 function renderFormats(list) {
   const groups = FMT_GROUPS[currentTab];
   const counts = {};
   list.forEach(i => { const g = fmtGroup(i); counts[g] = (counts[g] || 0) + 1; });
-  const shown = [...groups, ['Other', '•']].filter(g => counts[g[0]]);
+  const shown = [...groups, ['Other']].filter(g => counts[g[0]]);
   if (currentFmt && !counts[currentFmt]) currentFmt = '';
   $('#games').hidden = shown.length < 2;
   $('#games').innerHTML = `<button class="tab${!currentFmt ? ' active' : ''}" data-fmt="">${currentTab === 'videogiochi' ? 'All platforms' : 'All formats'}<small>${list.length}</small></button>` +
-    shown.map(([g, ic]) => `<button class="tab${g === currentFmt ? ' active' : ''}" data-fmt="${esc(g)}">${ic} ${esc(g)}<small>${counts[g]}</small></button>`).join('');
+    shown.map(([g]) => `<button class="tab${g === currentFmt ? ' active' : ''}" data-fmt="${esc(g)}">${esc(g)}<small>${counts[g]}</small></button>`).join('');
 }
 
 /* ---------- Riviste: filtro per testata e numeri mancanti (solo se li attivi per quella testata) ---------- */
@@ -522,11 +522,11 @@ function renderGames(list) {
   if (currentGame && !counts[currentGame]) currentGame = '';
   $('#games').hidden = !games.length || (games.length < 2 && !games.some(g => ['Magic', 'Pokémon', 'Yu-Gi-Oh!'].includes(g)));
   $('#games').innerHTML = `<button class="tab${!currentGame ? ' active' : ''}" data-game="">All games<small>${list.length}</small></button>` +
-    `<button class="tab sets-btn" data-sets>📚 Sets</button>` +
-    (counts.Magic ? `<button class="tab sets-btn" data-decks>🃏 Decks</button>` : '') +
+    `<button class="tab sets-btn" data-sets>${ico('sets')} Sets</button>` +
+    (counts.Magic ? `<button class="tab sets-btn" data-decks>${ico('decks')} Decks</button>` : '') +
     games.map(g => {
       const key = colorKey({ type: 'carte', fields: { game: g } });
-      return `<button class="tab game${g === currentGame ? ' active' : ''}" data-game="${esc(g)}" data-g="${key}">${GAME_ICONS[key] || '🃏'} ${esc(g)}<small>${counts[g]}</small></button>`;
+      return `<button class="tab game${g === currentGame ? ' active' : ''}" data-game="${esc(g)}" data-g="${key}">${GAME_ICONS[key] || ico('carte')} ${esc(g)}<small>${counts[g]}</small></button>`;
     }).join('');
 }
 
@@ -673,13 +673,13 @@ function renderAll() {
 
     const badges = [];
     if (!TYPES[currentTab] && i.type !== 'carte') badges.push(`<span class="badge">${def.icon} ${esc(def.label)}</span>`);
-    if (i.wishlist && !wishView()) badges.push('<span class="badge wish">⭐ Wanted</span>');
+    if (i.wishlist && !wishView()) badges.push(`<span class="badge wish">${ico('wish')} Wanted</span>`);
     if (WANT[i.type] && (i.doneAt || i.rating)) badges.push(`<span class="badge seen">✓ ${i.rating ? '★'.repeat(i.rating) : esc(WANT[i.type].done)}</span>`);
-    if (i.loanedTo) badges.push(`<span class="badge loan">🤝 ${esc(i.loanedTo)}</span>`);
-    if (i.gifted) badges.push(`<span class="badge gift">🎁 ${esc(i.giftTo || 'Gifted')}</span>`);
-    else if (received(i)) badges.push(`<span class="badge got">🎀 ${esc(i.giftFrom || 'Gift')}</span>`);
+    if (i.loanedTo) badges.push(`<span class="badge loan">${ico('loans')} ${esc(i.loanedTo)}</span>`);
+    if (i.gifted) badges.push(`<span class="badge gift">${ico('gifts')} ${esc(i.giftTo || 'Gifted')}</span>`);
+    else if (received(i)) badges.push(`<span class="badge got">${ico('gifts')} ${esc(i.giftFrom || 'Gift')}</span>`);
     if (currentPortfolio === 'tutti' && portfolios.length > 1) badges.push(`<span class="badge pf">${esc(pfName(pf(i)))}</span>`);
-    if (i.sold) badges.push(`<span class="badge sold">💰 Sold</span>`);
+    if (i.sold) badges.push(`<span class="badge sold">${ico('sold')} Sold</span>`);
     if (/TO CHECK|incomplete|DA VERIFICARE|incomplet/i.test(i.notes || '')) badges.push('<span class="badge check">⚠ To check</span>');
 
     let price;
@@ -816,7 +816,7 @@ function renderGifts(list) {
   }).join('');
 }
 
-const GAME_ICONS = { magic: '🔮', pokemon: '⚡', yugioh: '👁️', onepiece: '🏴‍☠️', digimon: '🦖', hp: '🪄' };
+const GAME_ICONS = { magic: ico('magic'), pokemon: ico('pokemon'), yugioh: ico('yugioh'), onepiece: ico('onepiece'), digimon: ico('digimon'), hp: ico('hp') };
 
 function colorKey(i) {
   if (i.type !== 'carte') return i.type;
@@ -878,7 +878,7 @@ const HERO_ICONS = {
   libri: '<path d="M3 5.5c3-1.3 6-1.1 9 .8v13c-3-1.9-6-2.1-9-.8z"/><path d="M21 5.5c-3-1.3-6-1.1-9 .8v13c3-1.9 6-2.1 9-.8z"/><path d="M5.5 9c1.6-.4 3.2-.2 4.7.5M5.5 12c1.6-.4 3.2-.2 4.7.5M13.8 9.5c1.5-.7 3.1-.9 4.7-.5"/>',
   film: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="6.6" r="2.1"/><circle cx="12" cy="17.4" r="2.1"/><circle cx="6.6" cy="12" r="2.1"/><circle cx="17.4" cy="12" r="2.1"/><path d="M12 21h9"/>',
   musica: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r=".7"/><path d="M5.05 9.47A7.4 7.4 0 0 1 10.08 4.85 M7.15 9.20A5.6 5.6 0 0 1 9.63 6.92 M18.95 14.53A7.4 7.4 0 0 1 13.92 19.15 M16.85 14.80A5.6 5.6 0 0 1 14.37 17.08"/>',
-  fumetti: '<path d="M4.5 4.5h15a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 4v-4h-2A1.5 1.5 0 0 1 3 14.5V6a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M7 8.5h10M7 11.5h7"/>',
+  fumetti: '<path d="M7.51 16.02A9.19 6.75 0 1 1 12.08 16.87L6.3 19.4z"/>',
   manga: '<path d="M2.8 12.2h18.4c0 4.4-4.1 7.8-9.2 7.8s-9.2-3.4-9.2-7.8z"/><path d="M9 20l.5 1.5h5l.5-1.5"/><path d="M4.6 12.2c.6-2.9 3.7-4.7 7.4-4.7s6.8 1.8 7.4 4.7"/><path d="M8 10.2l.8-.4M10.8 9.2l.9-.1M7.2 15.2c2.8 1 6.8 1 9.6 0"/><path d="M12.6 10.4L21.8 3.2M14.8 11.4l7.9-6.4"/>',
   carte: '<defs><rect id="hc-c" x="7.6" y="3.5" width="8.8" height="13" rx="1.3"/><mask id="hc-a"><rect x="-5" y="-5" width="34" height="34" fill="#fff"/><use href="#hc-c" fill="#000"/><use href="#hc-c" fill="#000" transform="rotate(26 12 21)"/></mask><mask id="hc-b"><rect x="-5" y="-5" width="34" height="34" fill="#fff"/><use href="#hc-c" fill="#000" transform="rotate(26 12 21)"/></mask></defs><use href="#hc-c" transform="rotate(-26 12 21)" mask="url(#hc-a)"/><use href="#hc-c" mask="url(#hc-b)"/><g transform="rotate(26 12 21)"><use href="#hc-c"/><path d="M12 7.6l1.7 2.4-1.7 2.4-1.7-2.4z"/></g>',
   giochi: '<g transform="translate(-.6 3.6) scale(.72)" stroke-width="1.53"><path d="M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4z"/><path d="M3.8 7.4L12 12l8.2-4.6M12 12v9.2"/><ellipse cx="12" cy="7.4" rx="1.3" ry=".75"/><circle cx="6.3" cy="11.2" r=".8"/><circle cx="9.5" cy="17.2" r=".8"/><circle cx="18" cy="10.9" r=".8"/><circle cx="16" cy="14.3" r=".8"/><circle cx="14" cy="17.6" r=".8"/></g><circle cx="18.6" cy="6.6" r="2.3"/><path d="M17 9.3h3.2M17.4 9.6c-.1 3.4-1.1 6-2.6 8h7.6c-1.5-2-2.5-4.6-2.6-8"/><path d="M14.2 17.6h8.8a.5.5 0 0 1 .5.5v1.4a.5.5 0 0 1-.5.5h-8.8a.5.5 0 0 1-.5-.5v-1.4a.5.5 0 0 1 .5-.5z"/>',
@@ -915,8 +915,8 @@ function renderHero(list) {
     $('#hero').hidden = !items.length; $('#hero').classList.remove('clickable');
     $('#hero').innerHTML = `${heroIcon()}<div class="hero-label">${esc(heroWhere())}</div>
       <div class="hero-value">${list.length} <span class="hero-unit">${NO_VALUE[currentTab][list.length === 1 ? 0 : 1]}</span></div>
-      <div class="hero-row">${(FMT_GROUPS[currentTab].concat([['Other', '•']])).filter(g => fam[g[0]] && g[0] !== 'Digital').map(([g, ic]) => `<span class="chip">${ic} <b>${fam[g]}</b> ${esc(g)}</span>`).join('')}
-        <span class="chip">💿 <b>${list.length - dig}</b> physical · ☁️ <b>${dig}</b> digital</span></div>`;
+      <div class="hero-row">${(FMT_GROUPS[currentTab].concat([['Other']])).filter(g => fam[g[0]] && g[0] !== 'Digital').map(([g]) => `<span class="chip"><b>${fam[g]}</b> ${esc(g)}</span>`).join('')}
+        <span class="chip"><b>${list.length - dig}</b> physical · <b>${dig}</b> digital</span></div>`;
     return;
   }
   const trend = isSold ? { svg: '', delta: '' } : wishView() ? wishHeroTrend(list) : heroTrend(list);
@@ -1082,7 +1082,7 @@ function listUI() {
   $('#seen-fs').hidden = !W;
   if (!W) return;
   if (!['own', 'want', 'wish'].includes(listVal)) listVal = 'own';
-  $('#list-want').textContent = `${W.icon} ${W.label}`;
+  $('#list-want').innerHTML = `${W.icon} ${W.label}`;
   document.querySelectorAll('#list-seg [data-list]').forEach(b => b.classList.toggle('on', b.dataset.list === listVal));
   f.wishlist.checked = listVal === 'wish';
   $('#want-why').hidden = listVal !== 'want';
@@ -1324,13 +1324,13 @@ function renderStats() {
     <div class="stat"><b>${money(value)}</b><span>Current estimated value</span></div>
     <div class="stat"><b>${money(spent)}</b><span>Total spent</span></div>
     <div class="stat">${signed(potential)}<span>Potential profit (on items with a purchase price)</span></div>
-    <div class="stat"><b>${money(cashed)}</b><span>💰 Earned from ${sold.length} ${sold.length === 1 ? 'sale' : 'sales'}</span></div>
+    <div class="stat"><b>${money(cashed)}</b><span>${ico('sold')} Earned from ${sold.length} ${sold.length === 1 ? 'sale' : 'sales'}</span></div>
     <div class="stat">${signed(realized)}<span>Realized profit on sales</span></div>
     ${per}
-    <div class="stat"><b>${scope.filter(i => i.wishlist && !gone(i)).length}</b><span>⭐ Wishlist</span></div>
-    <div class="stat"><b>${scope.filter(i => i.loanedTo && !gone(i)).length}</b><span>🤝 Loaned out</span></div>
-    <div class="stat"><b>${scope.filter(i => i.gifted).length}</b><span>🎁 Given as gifts</span></div>
-    <div class="stat"><b>${scope.filter(received).length}</b><span>🎀 Received as gifts</span></div>
+    <div class="stat"><b>${scope.filter(i => i.wishlist && !gone(i)).length}</b><span>${ico('wish')} Wishlist</span></div>
+    <div class="stat"><b>${scope.filter(i => i.loanedTo && !gone(i)).length}</b><span>${ico('loans')} Loaned out</span></div>
+    <div class="stat"><b>${scope.filter(i => i.gifted).length}</b><span>${ico('gifts')} Given as gifts</span></div>
+    <div class="stat"><b>${scope.filter(received).length}</b><span>${ico('gifts')} Received as gifts</span></div>
   </div>`;
   $('#mh-sum').innerHTML = `<span class="k">${currentPortfolio === 'tutti' ? 'YOUR COLLECTION' : esc(pfName(currentPortfolio)).toUpperCase()}</span>
     <span class="v">${money(value)}</span>
@@ -2152,7 +2152,7 @@ async function init() {
       location.reload();
     });
   }
-  $('#type-select').innerHTML = Object.entries(TYPES).map(([k, d]) => `<option value="${k}">${d.icon} ${esc(d.label)}</option>`).join('');
+  $('#type-select').innerHTML = Object.entries(TYPES).map(([k, d]) => `<option value="${k}">${esc(d.label)}</option>`).join('');
   loadSort();
   savePortfolios();
   renderPortfolioSelect();

@@ -268,12 +268,12 @@ function valueGroups(scope) {
       .sort((a, b) => gameRank(scope.find(i => colorKey(i) === a)) - gameRank(scope.find(i => colorKey(i) === b)));
     return keys.map(k => {
       const any = scope.find(i => colorKey(i) === k);
-      const icon = typeof GAME_ICONS !== 'undefined' && GAME_ICONS[k] ? GAME_ICONS[k] + ' ' : '🃏 ';
-      return { k, name: icon + (k === 'carte' ? 'Other cards' : gameName(any)), short: gameName(any), color: GAME_COLORS[k] || GAME_COLORS.carte, pred: i => i.type === 'carte' && colorKey(i) === k };
+      const icon = typeof GAME_ICONS !== 'undefined' && GAME_ICONS[k] ? GAME_ICONS[k] : ico('carte');
+      return { k, icon, name: (k === 'carte' ? 'Other cards' : gameName(any)), short: gameName(any), color: GAME_COLORS[k] || GAME_COLORS.carte, pred: i => i.type === 'carte' && colorKey(i) === k };
     });
   }
   return CATS.filter(c => scope.some(i => i.type === c.k)).map(c => ({
-    k: c.k, name: `${TYPES[c.k].icon} ${c.k === 'carte' ? 'Trading cards' : TYPES[c.k].label}`,
+    k: c.k, icon: TYPES[c.k].icon, name: c.k === 'carte' ? 'Trading cards' : TYPES[c.k].label,
     short: c.k === 'carte' ? 'Cards' : TYPES[c.k].label.replace(' & music', ''), color: c.color, pred: i => i.type === c.k, drill: c.k === 'carte',
   }));
 }
@@ -313,7 +313,7 @@ function renderValue() {
     <div class="val-list">${gs.map(g => {
       const a = g.vals[0], b = g.vals[g.vals.length - 1], d = a ? (b / a - 1) * 100 : 0;
       return `<div class="vrow${valSolo === g.k ? ' on' : ''}" data-k="${g.k}" role="button" tabindex="0">
-        <span class="vn">${esc(g.name)}</span>
+        <span class="vn">${g.icon || ''} ${esc(g.name)}</span>
         ${g.drill ? `<button type="button" class="drill" data-drill="${g.k}" aria-label="Open trading cards">›</button>` : ''}
         ${sparkSVG(g.vals, g.color, 40)}
         <span class="vp money">${moneyText(b || 0)}</span>
