@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · MAGPIE · v164 — selezione multipla nella collezione: «💶 Purchase price» imposta il prezzo d'acquisto a tutti (prezzo a pezzo o totale da dividere per le copie); chi ha già un prezzo resta com'è salvo spunta (openPaid in wish.js, index.html, style.css, sw.js)
 - 2026-12-27 · Libri, giochi, film e musica · v163 — riviste: filtri per testata (#games, currentMag), riquadro #magpanel con «Track missing issues» per testata (spento di default), From/To, buchi compatti, tocco = wishlist; impostazione magTrack in localStorage e nella riga settings sincronizzata (data.magTrack, stesso pfAt dei portfolio) (app.js, index.html, style.css, sync.js)
 - 2026-12-27 · MAGPIE · v162 — scansione binder: confronto sui contorni del disegno e non sui colori (regge luce gialla e riflessi); Magic: stampe con lo stesso disegno distinte da cornice e numero in basso (versions/readNumber), «#n · k versions», arancione con ? se incerta; vecchie impronte scanfp a colori ignorate e sostituite alla prossima scansione; surge foil e simili fuori dal completamento del set (scan.js, sets.js, style.css, sw.js)
 - 2026-12-27 · Libri, giochi, film e musica · v161 — nuova categoria Magazines (type 'riviste'): campi magazine/issue/date/cover/featured/extras/issn, lista Want to read, icona HERO_ICONS.riviste; ricerca: ISSN dal codice 977, testate già inserite con numero «ultimo + 1», ISBN via Google Books/Open Library (app.js, lookup.js)
