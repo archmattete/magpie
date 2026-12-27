@@ -20,6 +20,7 @@
  "sounds/magpie-star.mp3": "1fd393db88693f16",
  "sounds/magpie-tin.mp3": "3bd4961dee7984f2",
  "sounds/magpie-treasure.mp3": "7169171225d915b4",
+ "tools/library/img/icona-libreria.png": "18da41d394e541e9",
  "tools/library/img/simboli-magic-yugioh.png": "1ee3a577e111a0d3",
  "tools/library/img/tipo-Colorless.png": "006dae0fbac7f5ca",
  "tools/library/img/tipo-Darkness.png": "9875c7c40c7e8b85",
@@ -32,5 +33,5 @@
  "tools/library/img/tipo-Metal.png": "d96889b3e6ab4d62",
  "tools/library/img/tipo-Psychic.png": "5aded6944f23228a",
  "tools/library/img/tipo-Water.png": "fd09be8411715c85",
- "tools/library/index.html": "753d4da783ec2f3d"
+ "tools/library/index.html": "23c59b43198d9bd8"
 }

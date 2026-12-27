@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · Grafica, avvio e animazioni · main, senza nuova versione — nuova icona di Maggie's Library: un libro verde acqua in isometria con Maggie in copertina, anche nella pagina della Libreria (tools/library)
 - 2026-12-27 · MAGPIE · v172 — Import list: lingue ed edizioni diverse restano voci separate; le carte importate nella collezione che erano in wishlist si spostano (riga ⭐ nell'anteprima); giapponesi: immagine per numero e nome quando coincidono; «Other CSV» legge anche la colonna Image (import.js, cardimages.js)
 - 2026-12-27 · MAGPIE · v171 — sincronizzazione: lo scaricamento a blocchi non perde più carte; «Sync now» (e una volta al giorno) confronta l'elenco completo e recupera quelle mancanti; i prezzi si allineano subito, senza aspettare l'aggiornamento giornaliero (sync.js, charts.js, sw.js)
 - 2026-12-27 · MAGPIE · v170 — sincronizzazione: prezzi e curva del valore uguali su tutti i dispositivi (valgono quelli aggiornati per ultimi, campo p nei giorni dello storico; i valori messi a mano restano); i giorni in cui mancava una carta prendono il valore del giorno prima, niente crolli finti (sync.js, charts.js, app.js, sw.js)
