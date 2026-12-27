@@ -358,7 +358,7 @@ const ListQ = (() => {
     }
     const todo = miss.filter(t => !names.has(norm(t)));
     const rest = miss.length ? pool(items.filter(i => !gone(i))) : [];
-    const where = t => { const i = find(t, rest)[0] || (names.has(norm(t)) && near(t, rest)[0]); return !i ? '' : i.wishlist && !showWish ? '⭐ Wishlist' : !i.wishlist && showWish ? '📦 Collection' : !inPortfolio(i) ? `📁 ${pfName(pf(i))}` : i.type !== currentTab && TYPES[currentTab] ? TYPES[i.type]?.label || '' : 'filtered out'; };
+    const where = t => { const i = find(t, rest)[0] || (names.has(norm(t)) && !names.get(norm(t)).length && near(t, rest)[0]); return !i ? '' : i.wishlist && !showWish ? '⭐ Wishlist' : !i.wishlist && showWish ? '📦 Collection' : !inPortfolio(i) ? `📁 ${pfName(pf(i))}` : i.type !== currentTab && TYPES[currentTab] ? TYPES[i.type]?.label || '' : 'filtered out'; };
     el.hidden = false;
     el.innerHTML = `<div class="lq-top">📋 <b>${terms.length - miss.length} of ${terms.length}</b> found${todo.length ? '<span class="lq-wait"> · checking other languages…</span>' : ''}</div>${like.length ? `<div class="lq-like">≈ Similar, check: ${like.map(esc).join(' · ')}</div>` : ''}${miss.length ? `<div class="lq-miss"><span>Not here:</span>${miss.map(t => { const w = where(t); return `<button type="button" class="fchip" data-lq="${esc(t)}">${esc(t)}${w ? ` · ${esc(w)}` : ''}</button>`; }).join('')}</div>` : ''}`;
     if (todo.length && !busy) timer = setTimeout(() => online(todo), 600);
