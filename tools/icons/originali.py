@@ -21,7 +21,7 @@ m = rr(86, 48, 84, 128, 11); L = rotate(m, -24, origin=(128, 236)); R = rotate(m
 I = {
  'comics': {
   'Pagina a vignette': unary_union([edge(rr(44, 32, 168, 192, 12)), line((44, 112), (212, 112)), line((140, 32), (116, 112)), line((104, 112), (128, 224))]),
-  'Fumetto con «!»': unary_union([edge(oval.union(tail)), line((128, 72), (128, 114)), Point(128, 142).buffer(12)]),
+  'Fumetto': edge(oval.union(tail)),   # scelto dall'utente, senza «!»
   'Esplosione POW': unary_union([edge(B), line((128, 88), (128, 128)), Point(128, 156).buffer(12)]),
   'Vignetta con fumetto': unary_union([edge(rr(36, 40, 184, 176, 12)), edge(rr(92, 72, 100, 56, 24).union(Polygon([(112, 120), (100, 156), (146, 122)]))), line((36, 186), (96, 172), (150, 190), (220, 172))]),
  },
@@ -31,5 +31,7 @@ I = {
   'Carta con rombo': unary_union([edge(rr(58, 28, 140, 200, 14)), dia(128, 128, 26, 36).exterior.buffer(W)]),
   'Carta da collezione': unary_union([edge(rr(54, 24, 148, 208, 14)), edge(rr(82, 52, 92, 78, 6)), line((86, 164), (170, 164)), line((86, 194), (138, 194))]),
  }}
-json.dump({k: {n: d(g) for n, g in v.items()} for k, v in I.items()}, open('alt.json', 'w'), ensure_ascii=False)
-print({n: len(d(g)) for v in I.values() for n, g in v.items()})
+# Scelte dall'utente: finiscono in icons.js. Uso, dalla radice: python3 tools/icons/originali.py
+js = open('icons.js').read()
+for k, g in (('fumetti', I['comics']['Fumetto']), ('carte', I['cards']['Due carte a ventaglio'])): js, n = re.subn(rf"(\n  {k}: )'[^']+'", lambda m: f"{m[1]}'{d(g)}'", js); assert n == 1
+open('icons.js', 'w').write(js)
