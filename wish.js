@@ -213,8 +213,9 @@ const Wish = (() => {
         <button class="btn" data-dk="alert" ${sel.size ? '' : 'disabled'}>🔔 Set price alert</button>
         <button class="btn" data-dk="pf" ${sel.size ? '' : 'disabled'}>📁 Move to portfolio</button>
         ${sub === 'buy' ? `<button class="btn primary" data-dk="send" ${sel.size ? '' : 'disabled'}>🛒 Send to CardTrader</button>` : ''}
-      </div>` : `<div class="dock-btns one">
-        <button class="btn primary" data-dk="pf" ${sel.size ? '' : 'disabled'}>📁 Move to portfolio</button>
+      </div>` : `<div class="dock-btns two">
+        <button class="btn" data-dk="paid" ${sel.size ? '' : 'disabled'}>💶 Purchase price</button>
+        <button class="btn" data-dk="pf" ${sel.size ? '' : 'disabled'}>📁 Move to portfolio</button>
       </div>`}`;
   }
   async function bulk(fn) {
@@ -233,6 +234,7 @@ const Wish = (() => {
     if (!sel.size) return;
     if (act === 'send') { openSend(items.filter(i => sel.has(i.id))); return; }
     if (act === 'pf') { openMovePf(); return; }
+    if (act === 'paid') { openPaid(); return; }
     if (act === 'buy' || act === 'wait') {
       const n = (await bulk(i => { i.buy = act === 'buy' ? 'yes' : 'no'; })).length;
       toast(`${n} ${n === 1 ? 'card' : 'cards'} moved to ${act === 'buy' ? 'To buy' : 'Waiting'}`);
@@ -277,6 +279,43 @@ const Wish = (() => {
     $('#dlg-movepf').close();
     toast(`${n} ${n === 1 ? 'item' : 'items'} moved to ${pfName(id)}`);
     stopSelect(); render();
+  }
+
+  /* ---------- Prezzo d'acquisto per tutti ---------- */
+  // "each" = stesso prezzo per ogni pezzo; "lot" = totale pagato, diviso per il numero di pezzi
+  function openPaid() {
+    const list = items.filter(i => sel.has(i.id)), qtyOf = l => l.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+    const had = list.filter(i => i.paid != null).length, copies = qtyOf(list), body = $('#paid-body');
+    let mode = 'each';
+    body.innerHTML = `<p class="hint">${list.length} ${list.length === 1 ? 'item' : 'items'} selected${copies !== list.length ? ` · ${copies} copies` : ''}</p>
+      <div class="seg sm" id="paid-mode"><button type="button" class="on" data-pm="each">Price each</button><button type="button" data-pm="lot">Total to split</button></div>
+      <label><span id="paid-lab">Price each (€)</span><input id="paid-val" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      ${had ? `<label class="paid-over"><input type="checkbox" id="paid-over"> Replace the price of ${had} ${had === 1 ? 'item that already has' : 'items that already have'} one</label>` : ''}
+      <p class="hint" id="paid-sum"></p>
+      <button type="button" class="btn primary" id="paid-ok" disabled>Save</button>`;
+    const plan = () => {
+      const t = $('#paid-val').value.trim().replace('€', '').replace(',', '.').trim(), v = /^\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+      const todo = list.filter(i => i.paid == null || $('#paid-over')?.checked), n = qtyOf(todo);
+      return { todo, n, each: v == null || !n ? null : Math.round((mode === 'lot' ? v / n : v) * 100) / 100 };
+    };
+    const upd = () => {
+      const { todo, n, each } = plan();
+      $('#paid-ok').disabled = each == null;
+      $('#paid-sum').textContent = !todo.length ? 'All the selected items already have a price.' : each == null ? '' : `${eur(each)} each × ${n} = ${eur(each * n)}${had && !$('#paid-over').checked ? ` · ${had} left as ${had === 1 ? 'it is' : 'they are'}` : ''}`;
+    };
+    body.oninput = upd;
+    body.onclick = async e => {
+      const m = e.target.closest('[data-pm]')?.dataset.pm;
+      if (m) { mode = m; body.querySelectorAll('[data-pm]').forEach(b => b.classList.toggle('on', b.dataset.pm === m)); $('#paid-lab').textContent = m === 'lot' ? 'Total paid (€)' : 'Price each (€)'; upd(); return; }
+      if (e.target.id !== 'paid-ok') return;
+      const { todo, each } = plan(); if (each == null) return;
+      $('#paid-ok').disabled = true;
+      const now = Date.now(); todo.forEach(i => { i.paid = each; i.updatedAt = now; });
+      await DB.putMany(todo);
+      $('#dlg-paid').close(); toast(`Purchase price ${eur(each)} set on ${todo.length} ${todo.length === 1 ? 'item' : 'items'}`);
+      stopSelect(); render();
+    };
+    upd(); $('#dlg-paid').showModal(); $('#paid-val').focus();
   }
 
   /* ---------- Invio a CardTrader ---------- */

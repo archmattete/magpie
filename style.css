@@ -633,6 +633,8 @@ body.selecting .fab { display: none; }
 body.selecting main { padding-bottom: 170px; }
 .dock-btns.one { grid-template-columns: 1fr; }
 .dock-btns.two { grid-template-columns: 1fr 1fr; }
+#paid-body { display: grid; gap: 12px; } #paid-body p { margin: 0; }
+.paid-over { flex-direction: row; align-items: center; gap: 8px; } .paid-over input { width: 18px; height: 18px; flex: none; }
 .wsets { margin: -2px 0 12px; }
 .toolbar #btn-select { margin-left: auto; }
 .mpf-list { display: flex; flex-direction: column; gap: 8px; }
