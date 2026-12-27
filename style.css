@@ -1203,3 +1203,4 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .imp-row .t { flex: 1; min-width: 0; } .imp-row .t b, .imp-row .t small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .imp-row .t b { font-size: .88rem; } .imp-row small, .imp-row .s { color: var(--muted); font-size: .75rem; }
 .imp-row.off { opacity: .4; } .imp-row.off b { text-decoration: line-through; }
 .imp-go { position: sticky; bottom: 0; padding: 8px 0 2px; } .imp-go .btn { width: 100%; }
+#imp-paid::placeholder { font-style: italic; font-size: .88em; }

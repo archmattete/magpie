@@ -160,6 +160,13 @@ const ImportList = (() => {
     try { await resolve(S.rows, (d, n) => { const p = $('#imp-step'); if (p && my === tok) p.textContent = `Looking up the cards… ${d}/${n}`; }); S.net = false; } catch { S.net = true; }
     if (my === tok) preview();
   }
+  // prezzo già scritto nel file: si vede in corsivo dentro il campo; se scrivi un prezzo, vale il tuo per tutte
+  function fromFile(l) {
+    const p = l.map(r => r.paid).filter(v => v != null), one = new Set(p).size === 1;
+    if (!p.length) return 'optional';
+    return p.length < l.length ? `${p.length} of ${l.length} from file` : one ? `${eur(p[0])} from file` : 'mixed, from file';
+  }
+  const eur = v => '€' + Number(v).toFixed(2);
   function preview() {
     dups();
     const on = S.rows.filter(r => !r.off), qty = on.reduce((s, r) => s + r.quantity, 0), same = on.filter(r => r.same).length, add = S.dup === 'skip' ? on.length - same : on.length;
@@ -173,7 +180,7 @@ const ImportList = (() => {
       ${S.noGame ? `<label>Game<select id="imp-game">${TYPES.carte.fields.find(f => f.key === 'game').options.map(o => `<option${o === S.game ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>` : ''}
       ${own ? '' : seg('idest', S.dest, [['own', '📦 Collection'], ['wish', '⭐ Wishlist']])}
       ${noPf || !own ? `<div class="imp-two">${noPf ? `<label>Portfolio<select id="imp-pf">${portfolios.map(p => `<option value="${esc(p.id)}"${p.id === S.pf ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
-        ${S.dest === 'own' && !own ? `<label>Price paid each (€)<input id="imp-paid" inputmode="decimal" autocomplete="off" placeholder="optional" value="${esc(S.paid)}"></label>` : ''}</div>` : ''}
+        ${S.dest === 'own' && !own ? `<label>Price paid each (€)<input id="imp-paid" inputmode="decimal" autocomplete="off" placeholder="${esc(fromFile(on))}" value="${esc(S.paid)}"></label>` : ''}</div>` : ''}
       ${same ? `<div><p class="hint">${same} already in MAGPIE:</p>${seg('idup', S.dup, [['skip', 'Skip'], ['add', 'Add copies'], ['set', 'Update quantity']])}</div>` : ''}
       <p class="hint">Tap a row to leave it out.</p>
       <div class="imp-list">${S.rows.map((r, k) => `<button type="button" class="imp-row${r.off ? ' off' : ''}" data-ir="${k}">${r.small ? `<img src="${esc(r.small)}" alt="" loading="lazy">` : `<span class="ph0">${TYPES[r.type]?.icon || '🃏'}</span>`}
@@ -195,7 +202,7 @@ const ImportList = (() => {
       const id = (r.pfName && ensurePortfolio(r.pfName)) || S.pf, k = keyOf(r, id), wish = r.own ? r.wish : S.dest === 'wish';
       if (!r.own && fresh.has(k)) { fresh.get(k).quantity += r.quantity; continue; }   // stessa carta su due righe
       const fields = { ...r.fields }; Object.keys(fields).forEach(x => { if (fields[x] === '' || fields[x] == null) delete fields[x]; });
-      const it = { id: uid(), createdAt: now, updatedAt: now, type: r.type, title: r.title, fields, condition: r.condition || '', quantity: r.quantity, value: r.value ?? r.price ?? null, paid: r.paid ?? (wish ? null : paid0),
+      const it = { id: uid(), createdAt: now, updatedAt: now, type: r.type, title: r.title, fields, condition: r.condition || '', quantity: r.quantity, value: r.value ?? r.price ?? null, paid: r.own ? r.paid : wish ? r.paid ?? null : paid0 ?? r.paid ?? null,
         notes: r.notes || '', tags: [], location: '', loanedTo: '', loanedDate: '', sold: false, wishlist: wish, portfolio: id, ...(r.extra || {}), ...(r.img ? { imageUrl: r.img, imageExact: r.exact } : {}), ...(r.sref ? { sref: r.sref } : {}) };
       fresh.set(k, it); put.set(it.id, it); added++;
     }
