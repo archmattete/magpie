@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-27 · MAGPIE · v166 — ricerca di una lista: tolta la scritta «filtered out» sbagliata su carte che non hai ma simili a un'altra (app.js, sw.js)
 - 2026-12-27 · MAGPIE · v165 — ricerca di una lista: nomi separati da «;» o incollati uno per riga; riepilogo «n of m found» con i mancanti e dove si trovano; nomi in altre lingue chiesti a Scryfall (ListQ in app.js, index.html, style.css, sw.js)
 - 2026-12-27 · MAGPIE · v164 — selezione multipla nella collezione: «💶 Purchase price» imposta il prezzo d'acquisto a tutti (prezzo a pezzo o totale da dividere per le copie); chi ha già un prezzo resta com'è salvo spunta (openPaid in wish.js, index.html, style.css, sw.js)
 - 2026-12-27 · Libri, giochi, film e musica · v163 — riviste: filtri per testata (#games, currentMag), riquadro #magpanel con «Track missing issues» per testata (spento di default), From/To, buchi compatti, tocco = wishlist; impostazione magTrack in localStorage e nella riga settings sincronizzata (data.magTrack, stesso pfAt dei portfolio) (app.js, index.html, style.css, sync.js)
