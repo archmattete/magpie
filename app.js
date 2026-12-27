@@ -372,7 +372,73 @@ function renderFormats(list) {
     shown.map(([g, ic]) => `<button class="tab${g === currentFmt ? ' active' : ''}" data-fmt="${esc(g)}">${ic} ${esc(g)}<small>${counts[g]}</small></button>`).join('');
 }
 
+/* ---------- Riviste: filtro per testata e numeri mancanti (solo se li attivi per quella testata) ---------- */
+let currentMag = '';
+const magName = i => String(i.fields?.magazine || '').trim();
+const magKey = i => norm(magName(i)) || '~';
+const issueNo = i => Number(String(i.fields?.issue || '').match(/\d+/)?.[0]) || 0;
+const magTrack = () => { try { return JSON.parse(localStorage.getItem('magTrack') || '{}') || {}; } catch { return {}; } };
+// si salva con le impostazioni sincronizzate (come i portfolio): stessa scelta su tutti i dispositivi
+function setMagTrack(k, v) {
+  const all = magTrack();
+  if (v) all[k] = v; else delete all[k];
+  localStorage.setItem('magTrack', JSON.stringify(all));
+  localStorage.setItem('pfAt', String(Date.now()));
+  if (typeof syncSoon === 'function') syncSoon();
+}
+function renderMagChips(list) {
+  const counts = {}, names = {};
+  list.forEach(i => { const k = magKey(i); counts[k] = (counts[k] || 0) + 1; if (!names[k]) names[k] = magName(i) || 'No magazine name'; });
+  const keys = Object.keys(counts).sort((a, b) => (a === '~') - (b === '~') || names[a].localeCompare(names[b]));
+  if (currentMag && !counts[currentMag]) currentMag = '';
+  $('#games').hidden = keys.length < 2 && !currentMag;
+  $('#games').innerHTML = `<button class="tab${!currentMag ? ' active' : ''}" data-mag="">All magazines<small>${list.length}</small></button>` +
+    keys.map(k => `<button class="tab${k === currentMag ? ' active' : ''}" data-mag="${esc(k)}">${esc(names[k])}<small>${counts[k]}</small></button>`).join('');
+}
+// riquadro della testata scelta: quanti numeri, da quale a quale, e i buchi se il controllo è acceso
+function renderMagPanel() {
+  const box = $('#magpanel');
+  const show = currentTab === 'riviste' && currentMag && currentMag !== '~' && !wantView() && !wishView();
+  box.hidden = !show;
+  if (!show) { box.innerHTML = ''; return; }
+  const all = items.filter(inPortfolio).filter(i => i.type === 'riviste' && magKey(i) === currentMag);
+  const owned = all.filter(i => !gone(i) && !i.wishlist && !i.want);
+  const nums = [...new Set(owned.map(issueNo).filter(Boolean))].sort((a, b) => a - b);
+  const wished = new Set(all.filter(i => i.wishlist && !gone(i)).map(issueNo).filter(Boolean));
+  const name = magName(all[0] || {}) || 'Magazine';
+  const tr = magTrack()[currentMag];
+  const head = `<div class="mp-head"><b>${esc(name)}</b><small>${owned.length} issue${owned.length === 1 ? '' : 's'}${nums.length ? ` · #${nums[0]}${nums.length > 1 ? `–${nums[nums.length - 1]}` : ''}` : ''}${owned.length > nums.length ? ` · ${owned.length - nums.length} without number` : ''}</small></div>`;
+  const toggle = `<label class="check mp-on"><input type="checkbox" id="mp-on"${tr ? ' checked' : ''}> Track missing issues</label>`;
+  if (!tr) { box.innerHTML = head + toggle + '<p class="hint">Off: no missing issues are shown for this magazine.</p>'; return; }
+  const from = Number(tr.from) || nums[0] || 1, to = Number(tr.to) || nums[nums.length - 1] || from;
+  const range = `<div class="mp-range"><label>From # <input id="mp-from" inputmode="numeric" value="${tr.from ? esc(tr.from) : ''}" placeholder="${nums[0] || 1}"></label><label>To # <input id="mp-to" inputmode="numeric" value="${tr.to ? esc(tr.to) : ''}" placeholder="${nums[nums.length - 1] ? `latest (${nums[nums.length - 1]})` : ''}"></label></div>`;
+  // buchi tra i numeri posseduti dentro l'intervallo: piccoli → un numero per volta, grandi → una riga sola
+  const have = nums.filter(n => n >= from && n <= to);
+  const gaps = [];
+  let prev = from - 1;
+  for (const n of [...have, to + 1]) { if (n - prev > 1) gaps.push([prev + 1, n - 1]); prev = n; }
+  const missing = gaps.reduce((t, [a, b]) => t + b - a + 1, 0);
+  const one = n => wished.has(n) ? `<span class="mp-x wished" title="In your wishlist">★ #${n}</span>` : `<button type="button" class="mp-x" data-magwish="${n}" title="Add to wishlist">#${n}</button>`;
+  const chips = gaps.map(([a, b]) => b - a < 12 ? Array.from({ length: b - a + 1 }, (_, k) => one(a + k)).join('') : `<span class="mp-x big">#${a}–${b} · ${b - a + 1} issues</span>`).join('');
+  box.innerHTML = head + toggle + range + (from > to ? '<p class="hint">“From” is after “To”.</p>' : missing
+    ? `<div class="lbl">Missing ${missing} of ${to - from + 1} · #${from}–${to}</div><div class="mp-miss">${chips}</div><p class="hint">Tap a number to add it to your wishlist.</p>`
+    : `<p class="hint">🎉 No gaps from #${from} to #${to}.</p>`);
+}
+function magWish(n) {
+  const all = items.filter(i => i.type === 'riviste' && magKey(i) === currentMag);
+  const src = [...all].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+  const f = src?.fields || {};
+  showWish = false; showWant = false;
+  openItem(null);
+  const form = $('#item-form');
+  form.type.value = 'riviste'; renderTypeFields('riviste', { magazine: f.magazine, publisher: f.publisher, language: f.language, issn: f.issn, issue: String(n) });
+  form.title.value = `${f.magazine || ''} #${n}`.trim();
+  form.wishlist.checked = true; listVal = 'wish'; listUI();
+  formAtOpen = '';
+}
+
 function renderGames(list) {
+  if (currentTab === 'riviste') { renderMagChips(list); return; }
   if (FMT_GROUPS[currentTab]) { renderFormats(list); return; }
   const counts = {};
   list.filter(i => i.type === 'carte').forEach(i => { counts[gameName(i)] = (counts[gameName(i)] || 0) + 1; });
@@ -477,12 +543,16 @@ function renderAll() {
   renderGames(list);
   if (currentGame) list = list.filter(i => gameName(i) === currentGame);
   if (currentFmt && FMT_GROUPS[currentTab]) list = list.filter(i => fmtGroup(i) === currentFmt);
+  if (currentMag && currentTab === 'riviste') list = list.filter(i => magKey(i) === currentMag);
+  renderMagPanel();
   Wish.renderBar(list);
   list = Wish.filter(list);
   if (words.length) list = list.filter(i => { const t = searchText(i); return words.every(w => t.includes(w)); });
   sortOptions();
   if ($('#sort').value === 'year') SetsView.loadDates(list, render);
   list = sorted(list);
+  // una sola testata e ordine predefinito: i numeri dal più recente
+  if (currentMag && currentTab === 'riviste' && $('#sort').value === 'game') list = [...list].sort((a, b) => issueNo(b) - issueNo(a));
 
   const qty = list.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
   $('#count').innerHTML = `<span>${list.length} ${list.length === 1 ? 'item' : 'items'} ·</span> <span>${qty} ${qty === 1 ? 'copy' : 'copies'}</span>`;
@@ -1802,7 +1872,7 @@ function bindEvents() {
   Notify.bind();
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]');
-    if (b) { currentTab = b.dataset.tab; currentFmt = ''; render(); }
+    if (b) { currentTab = b.dataset.tab; currentFmt = ''; currentMag = ''; render(); }
   });
   $('#wishseg').addEventListener('click', e => {
     const g = e.target.closest('[data-gift]');
@@ -1816,9 +1886,22 @@ function bindEvents() {
     if (e.target.closest('[data-sets]')) { SetsView.open(colorKey({ type: 'carte', fields: { game: currentGame } })); return; }
     const f = e.target.closest('[data-fmt]');
     if (f) { currentFmt = f.dataset.fmt; render(); return; }
+    const m = e.target.closest('[data-mag]');
+    if (m) { currentMag = m.dataset.mag; render(); return; }
     const b = e.target.closest('[data-game]');
     if (b) { currentGame = b.dataset.game; render(); }
   });
+  // riviste: interruttore dei numeri mancanti, intervallo e aggiunta alla wishlist
+  $('#magpanel').addEventListener('change', e => {
+    const tr = magTrack()[currentMag];
+    if (e.target.id === 'mp-on') { setMagTrack(currentMag, e.target.checked ? (tr || { on: true }) : null); render(); return; }
+    if (e.target.id === 'mp-from' || e.target.id === 'mp-to') {
+      const v = e.target.value.replace(/\D/g, '');
+      setMagTrack(currentMag, { ...(tr || { on: true }), [e.target.id === 'mp-from' ? 'from' : 'to']: v || undefined });
+      render();
+    }
+  });
+  $('#magpanel').addEventListener('click', e => { const b = e.target.closest('[data-magwish]'); if (b) magWish(Number(b.dataset.magwish)); });
   $('#search').addEventListener('input', render);
   Explore.bind();
   $('#sort').addEventListener('change', () => { localStorage.setItem('sort', $('#sort').value); render(); });
