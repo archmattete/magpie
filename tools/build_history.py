@@ -207,6 +207,14 @@ if cfg.get('magic'):
 # ---------------- TCGplayer products to follow ----------------
 st_path = f'{OUT}/state/tcg.json.gz'
 state = json.load(gzip.open(st_path)) if os.path.exists(st_path) else {'maps': {}, 'days': {}, 'pids': []}
+if 'series' in state:                        # compact form: product → price of each day
+    dl, ser_ = state.pop('daylist'), state.pop('series')
+    state['days'] = {d: {} for d in dl}
+    for k, vals in ser_.items():
+        for d, v in zip(dl, vals):
+            if v is not None:
+                state['days'][d][k] = v
+    del ser_
 maps = state['maps']          # "pokemon:<set>" / "yugioh:<abbr>" / "jp:<group>" → {card: [[productId, rarity]]}
 num = lambda s: str(int(s)) if str(s).isdigit() else str(s).upper()
 
@@ -254,6 +262,7 @@ if cfg.get('yugioh'):
     except Exception as e:
         print('  Yu-Gi-Oh! groups:', e, flush=True)
         groups = []
+    own = {}                                 # card number → printings of its own set already in the list
     for g in groups:
         if g['groupId'] in state['ygroups']:
             continue
@@ -272,7 +281,9 @@ if cfg.get('yugioh'):
             lst = maps.setdefault(f'yugioh:{m[1]}', {}).setdefault(n, [])
             if all(x[0] != p['productId'] for x in lst):
                 # the set's own printing first, then the reprints sold in other groups
-                lst.insert(0 if (g.get('abbreviation') or '').upper() == m[1] else len(lst), [p['productId'], ext.get('Rarity', '')])
+                mine = (g.get('abbreviation') or '').upper() == m[1]
+                lst.insert(own.get(n, 0) if mine else len(lst), [p['productId'], ext.get('Rarity', '')])
+                own[n] = own.get(n, 0) + mine
         if prods:
             state['ygroups'].append(g['groupId'])
     print('Yu-Gi-Oh! sets', sum(k.startswith('yugioh:') for k in maps), flush=True)
@@ -338,8 +349,11 @@ for d in reversed(days):                     # prima i giorni più recenti
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 state['days'] = {d: v for d, v in state['days'].items() if d in days}
+dl = sorted(state['days'])
+keys_ = sorted({k for v in state['days'].values() for k in v})
 with gzip.open(st_path, 'wt') as f:
-    json.dump(state, f, separators=(',', ':'))
+    json.dump({**{k: v for k, v in state.items() if k != 'days'}, 'daylist': dl,
+               'series': {k: [state['days'][d].get(k) for d in dl] for k in keys_}}, f, separators=(',', ':'))
 
 tdays = sorted(state['days'])
 by_key = {}
@@ -377,6 +391,6 @@ if tdays:
         alias['pokemon|' + re.sub(r'[^a-z0-9]+', ' ', jp['set'].lower()).strip()] = f"tcg-85-{jp['group']}"
 
 alldays = sorted(set(tdays) | set(mdays if cfg.get('magic') else []))
-write('index', {'built': datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z', 'lastDay': alldays[-1] if alldays else None,
+write('index', {'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'lastDay': alldays[-1] if alldays else None,
                 'packs': sorted(packs), 'alias': alias, 'where': where_index})
 print('done', len(packs), 'packs')
