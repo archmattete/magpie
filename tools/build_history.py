@@ -388,6 +388,8 @@ def entry(pid):
     return {sub: s for sub in subs_of.get(pid, []) if (s := series(by_key[f'{pid}|{sub}'], tdays))}
 
 
+last = {}                                    # Pokémon sets: cheapest version of each card today (cost to complete a set)
+jpkey = {str(jp['group']): 'ja:' + jp['set'].split(':')[0] for jp in cfg.get('pokemon_jp', [])}
 if tdays:
     for key, m in maps.items():
         kind, sid = key.split(':', 1)
@@ -403,10 +405,15 @@ if tdays:
                 cards[card] = e
         name = {'pokemon': f'pokemon-{sid}', 'yugioh': f'yugioh-{sid.lower()}', 'jp': f'tcg-85-{sid}', 'jpid': f'jp-{sid}'}[kind]
         write(name, {'cur': '$', 'days': tdays, 'cards': cards})
+        if kind in ('pokemon', 'jp'):
+            last[sid if kind == 'pokemon' else jpkey.get(sid, 'ja:' + sid)] = {
+                c: min(v) for c, e in cards.items() if (v := [s[-1] for s in e.values() if s[-1]])}
         packs.append(name)
         print(' ', name, len(cards), flush=True)
     for jp in cfg.get('pokemon_jp', []):
         alias['pokemon|' + re.sub(r'[^a-z0-9]+', ' ', jp['set'].lower()).strip()] = f"tcg-85-{jp['group']}"
+
+write('pokemon-prices', {'cur': '$', 'sets': last})
 
 alldays = sorted(set(tdays) | set(mdays if cfg.get('magic') else []))
 write('index', {'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'lastDay': alldays[-1] if alldays else None,

@@ -249,14 +249,30 @@ const SetsView = (() => {
   const allOf = s => (s.toks?.length ? [...s.cards, ...s.toks] : s.cards);
   // carte su cui lavorano "Wishlist missing" e "Print missing"
   const baseOf = s => (st.filter === 'tok' && st.view === 'grid' ? s.toks || [] : s.cards.filter(c => st.variants || c.main));
+  /* Pokémon: gli elenchi non hanno i prezzi. Un solo file, rifatto ogni notte (tools/build_history.py), dà la versione meno cara
+     di ogni carta di ogni set, in dollari TCGplayer. Se la carta è in wishlist con il prezzo di mercato, vale quello (europeo). */
+  let PK = null, pkBusy = null;
+  function loadPk() {
+    if (PK && Date.now() - PK.at < 12 * 36e5) return Promise.resolve(false);
+    return pkBusy ||= fetch(HIST_URL + 'pokemon-prices.json').then(r => (r.ok ? r.json() : null)).then(j => { if (j) PK = { at: Date.now(), sets: j.sets }; return !!j; })
+      .catch(() => false).finally(() => { pkBusy = null; });
+  }
+  function priceOf(s, grp, c) {
+    if (c.price != null || s.g !== 'pokemon') return c.price ?? null;
+    const w = (ownedIn(s, grp, c, 'wish') || []).find(i => i.market?.auto > 0 && Number(i.value) > 0);
+    if (w) return Number(w.value);
+    const usd = PK?.sets[s.key]?.[histNum(c.cn)];
+    return usd > 0 ? Math.round(usd * CardImages.USD_EUR * 100) / 100 : null;
+  }
   function stats(s, grp) {
     const main = s.cards.filter(c => c.main);
     const have = main.filter(c => ownedIn(s, grp, c)).length;
     const extra = s.cards.filter(c => !c.main && ownedIn(s, grp, c)).length;
-    const missVals = main.filter(c => !ownedIn(s, grp, c)).map(c => c.price);
+    const missVals = main.filter(c => !ownedIn(s, grp, c)).map(c => priceOf(s, grp, c));
     const missValue = missVals.some(v => v != null) ? missVals.reduce((t, v) => t + (v || 0), 0) : null;
-    return { total: main.length, have, extra, variants: s.cards.length - main.length, missValue, pct: main.length ? have / main.length : 0 };
+    return { total: main.length, have, extra, noPrice: missVals.filter(v => v == null).length, variants: s.cards.length - main.length, missValue, pct: main.length ? have / main.length : 0 };
   }
+  const missText = (s, t) => (s.g === 'pokemon' ? '≈ ' + (t.missValue >= 100 ? moneyText(Math.round(t.missValue)).replace(/\.00$/, '') : moneyText(t.missValue)) : priceText(t.missValue, s.cards[0]?.cur));
   const priceText = (v, cur) => (v == null ? '—' : cur === '$' ? `$${v.toFixed(2)}` : moneyText(v));
 
   /* ---------- Elenco dei set ---------- */
@@ -271,6 +287,7 @@ const SetsView = (() => {
       try { await ensureMagicRefs(); } catch { /* offline: Magic senza set */ }
       G_CACHE = await groups().catch(() => new Map());
     }
+    if (st.g === 'pokemon' || !st.g) loadPk().then(ok => { if (ok) renderListSoon(); });
     const all = [...G_CACHE.values()];
     const games = Object.keys(G).filter(g => all.some(x => x.g === g));
     if (!st.g || !games.includes(st.g)) st.g = games[0];
@@ -293,14 +310,14 @@ const SetsView = (() => {
     const chip = (k, l) => `<button class="fchip${st.listSort === k ? ' on' : ''}" data-ls="${k}">${l}${st.listSort === k ? ` ${arrowSVG((k === 'done' || k === 'date') === st.listRev)}` : ''}</button>`;
     body.innerHTML = `
       <div class="seg">${games.map(g => `<button class="${g === st.g ? 'on' : ''}" data-gg="${g}" data-g="${g}">${G[g].icon} ${G[g].label}</button>`).join('')}</div>
-      <div class="fchips">${chip('done', 'Completion')}${chip('date', 'Release date')}${chip('name', 'Name')}${st.g !== 'pokemon' ? chip('miss', 'Cost to complete') : ''}</div>
+      <div class="fchips">${chip('done', 'Completion')}${chip('date', 'Release date')}${chip('name', 'Name')}${chip('miss', 'Cost to complete')}</div>
       ${rows.map(({ grp, s, t }) => `
         <button class="setrow" data-set="${esc(grp.key)}" data-g="${grp.g}">
           ${s?.icon ? `<img class="seticon${s.iconSvg ? ' svg' : ''}" src="${esc(s.icon)}" alt="${esc(initials(s?.name || grp.label))}" loading="lazy" ${s.iconAlt ? ` data-alt="${esc(s.iconAlt)}"` : ''} onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt');this.classList.add('logo')}else this.replaceWith(Object.assign(document.createElement('span'),{className:'seticon ini',textContent:this.alt}))">` : `<span class="seticon ini">${esc(initials(s?.name || grp.label))}</span>`}
           <span class="tx">
             <span class="nm">${esc(s?.name || grp.label)}</span>
             <span class="bar"><i style="width:${t ? Math.max(1.5, t.pct * 100) : 0}%"></i></span>
-            <span class="sub"><span>${t ? `${t.have} / ${t.total} cards · ${Math.round(t.pct * 100)}%${t.extra ? ` · +${t.extra} variants` : ''}` : 'loading…'}</span><span>${esc(String(s?.date || '').slice(0, 4))}</span></span>
+            <span class="sub"><span>${t ? `${t.have} / ${t.total} cards · ${Math.round(t.pct * 100)}%${t.extra ? ` · +${t.extra} variants` : ''}` : 'loading…'}</span>${st.listSort === 'miss' && t?.missValue != null ? `<span class="money cost">${missText(s, t)}</span>` : `<span>${esc(String(s?.date || '').slice(0, 4))}</span>`}</span>
           </span><span class="chev">›</span>
         </button>`).join('')}
       <p class="hint">Only cards with an automatic image are counted. Set lists come from ${st.g === 'magic' ? 'Scryfall' : st.g === 'pokemon' ? 'TCGdex (English sets)' : 'YGOPRODeck'}.</p>`;
@@ -326,7 +343,7 @@ const SetsView = (() => {
       if (st.filter === 'own') cards = cards.filter(c => ownedIn(s, grp, c));
       if (st.filter === 'miss') cards = cards.filter(c => !ownedIn(s, grp, c));
       if (st.sort === 'name') cards = [...cards].sort((a, b) => a.name.localeCompare(b.name));
-      if (st.sort === 'value') cards = [...cards].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+      if (st.sort === 'value') cards = [...cards].sort((a, b) => (priceOf(s, grp, b) ?? -1) - (priceOf(s, grp, a) ?? -1));
     }
     return cards;
   }
@@ -352,6 +369,7 @@ const SetsView = (() => {
       if (st.screen !== 'set') return;
     }
     $('#sets-title').textContent = s.name;
+    if (s.g === 'pokemon') loadPk().then(ok => { if (ok && st.screen === 'set' && st.key === s.key) renderSet(); });
     const t = stats(s, grp);
     const cards = visibleCards(s, grp);
     const pos = slots(s, grp);
@@ -378,7 +396,7 @@ const SetsView = (() => {
     body.innerHTML = `
       <div class="sethead" data-g="${s.g}">
         <div class="sh-top"><div><div class="hint">Completed</div><div class="big">${t.have} <small>/ ${t.total}</small></div></div>
-          ${t.missValue != null ? `<div class="r"><div class="hint">To complete</div><b class="money">${priceText(t.missValue, s.cards[0]?.cur)}</b></div>` : ''}</div>
+          ${t.missValue != null ? `<div class="r"><div class="hint">To complete</div><b class="money">${missText(s, t)}</b>${t.noPrice && s.g === 'pokemon' ? `<div class="hint">${t.noPrice} without a price</div>` : ''}</div>` : ''}</div>
         <div class="bar"><i style="width:${Math.max(1, t.pct * 100)}%"></i></div>
         <div class="sh-sub"><span>${Math.round(t.pct * 100)}% · main set${t.extra ? ` · you also own ${t.extra} special rare${t.extra === 1 ? '' : 's'}` : ''}</span>
           ${t.variants ? `<label class="vtog"><input type="checkbox" id="sets-var" ${st.variants ? 'checked' : ''}> Show the ${t.variants} special rares</label>` : ''}</div>
@@ -386,7 +404,7 @@ const SetsView = (() => {
       ${s.g !== 'yugioh' ? '<button class="btn scanbtn" id="sets-scan">📷 Scan a binder page</button>' : ''}
       <div class="seg">${['grid', 'binder'].map(v => `<button class="${st.view === v ? 'on' : ''}" data-view="${v}">${v === 'grid' ? 'Grid' : 'Binder pages'}</button>`).join('')}</div>
       ${st.view === 'grid' ? `<div class="fchips">${chip('filter', 'all', 'All')}${chip('filter', 'own', `Owned ${t.have + (st.variants ? t.extra : 0)}`)}${chip('filter', 'miss', `Missing ${missing.length}`)}${s.toks?.length ? chip('filter', 'tok', `Tokens ${s.toks.filter(c => ownedIn(s, grp, c)).length}/${s.toks.length}`) : ''}
-        ${chip('sort', 'num', '№ ↑')}${chip('sort', 'name', 'Name')}${s.cards.some(c => c.price != null) ? chip('sort', 'value', 'Value') : ''}</div>` : ''}
+        ${chip('sort', 'num', '№ ↑')}${chip('sort', 'name', 'Name')}${s.cards.some(c => priceOf(s, grp, c) != null) ? chip('sort', 'value', 'Value') : ''}</div>` : ''}
       ${grid}
       <div class="sets-actions"><button class="btn" id="sets-wishall">♡ Wishlist missing</button><button class="btn primary" id="sets-print">🖨 Print missing</button></div>`;
     // lo storico del set si scarica in anticipo: serve all'andamento del prezzo nella carta aperta
