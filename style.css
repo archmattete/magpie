@@ -294,7 +294,6 @@ h3 { font-size: .8rem; margin: 6px 0 0; text-transform: uppercase; letter-spacin
 .privacy .money.pos, .privacy .money.neg, .privacy .money .pos, .privacy .money .neg { color: var(--muted); }
 .privacy .money-in { color: transparent; text-shadow: 0 0 9px rgba(238,240,246,.85); pointer-events: none; }
 .privacy .hero-value { cursor: pointer; }
-.privacy .hero-label::after { content: " · tap to show"; text-transform: none; letter-spacing: 0; opacity: .7; }
 #btn-eye { font-size: 1.1rem; }
 dialog.small { width: min(360px, 100vw - 32px); }
 .reveal-body { align-items: center; text-align: center; gap: 6px; padding-top: 22px; }
@@ -1215,3 +1214,8 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .sc.miss.jp img { filter: none; }
 .sc .jpb { position: absolute; right: 4px; top: 4px; z-index: 1; border: 0; font: inherit; font-size: .66rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: #fff; color: #c4122f; cursor: pointer; }
 .sc .jpb.low { top: auto; bottom: 4px; }
+
+.top #btn-eye { background: none; border-color: transparent; display: grid; place-items: center; }
+#btn-eye .ico { width: 25px; height: 25px; margin: 0; }
+.ico.ln { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.top h1 + #btn-eye { margin-right: -6px; }

@@ -1758,14 +1758,18 @@ let privacyOn = localStorage.getItem('privacy') === '1';
 let revealedUntil = 0;
 let revealTimer = null;
 const REVEAL_SECONDS = 60;
-const valuesHidden = () => privacyOn && Date.now() >= revealedUntil;
+// Occhio in alto: nasconde e mostra i valori con un tocco. Con la Privacy mode del menu accesa resta la conferma, e si mostrano per 60 s
+let quickHide = localStorage.getItem('quickHide') === '1';
+const setQuickHide = on => { quickHide = on; localStorage.setItem('quickHide', on ? '1' : '0'); };
+const valuesHidden = () => (privacyOn ? Date.now() >= revealedUntil : quickHide);
+// Scimmia che si copre gli occhi: disegno originale
+const MONKEY = '<svg class="ico ln" viewBox="0 0 24 24" aria-hidden="true"><mask id="mk-m"><rect width="24" height="24" fill="#fff" stroke="none"/><path d="M9 10.2 6 13.4 4.8 20.4M15 10.2 18 13.4 19.2 20.4" stroke="#000" stroke-width="6.2"/></mask><g mask="url(#mk-m)"><circle cx="12" cy="11.4" r="7.7"/><path d="M4.5 8.6a2.7 2.7 0 1 0 0 5.4M19.5 8.6a2.7 2.7 0 1 1 0 5.4M9.8 15.2q2.2 1.7 4.4 0"/></g><path d="M9 10.2 6 13.4 4.8 20.4M15 10.2 18 13.4 19.2 20.4" stroke-width="3.8"/></svg>';
 
 function applyPrivacy() {
   const hidden = valuesHidden();
   document.body.classList.toggle('privacy', hidden);
   const eye = $('#btn-eye');
-  eye.hidden = !privacyOn;
-  eye.textContent = hidden ? '🙈' : '👁️';
+  eye.innerHTML = hidden ? MONKEY : ico('eye');
   eye.setAttribute('aria-label', hidden ? 'Show values' : 'Hide values');
   sortOptions();
   $('#privacy-toggle').checked = privacyOn;
@@ -1796,13 +1800,17 @@ function revealForAWhile() {
 }
 
 function bindPrivacy() {
-  $('#btn-eye').addEventListener('click', () => (valuesHidden() ? askReveal(revealForAWhile) : hideValues()));
+  const toggle = () => {
+    if (privacyOn) return valuesHidden() ? askReveal(revealForAWhile) : hideValues();
+    setQuickHide(!quickHide); render(); if ($('#dlg-menu').open) renderStats();
+  };
+  $('#btn-eye').addEventListener('click', toggle);
   document.addEventListener('click', e => {
-    if (valuesHidden() && e.target.closest('[data-reveal]')) { e.stopPropagation(); e.preventDefault(); askReveal(revealForAWhile); }
+    if (valuesHidden() && e.target.closest('[data-reveal]')) { e.stopPropagation(); e.preventDefault(); toggle(); }
   }, true);
   $('#privacy-toggle').addEventListener('change', e => {
     if (e.target.checked) {
-      privacyOn = true; localStorage.setItem('privacy', '1'); hideValues(); renderStats();
+      setQuickHide(false); privacyOn = true; localStorage.setItem('privacy', '1'); hideValues(); renderStats();
       toast('Privacy mode on: values are hidden');
     } else {
       e.target.checked = true;   // per spegnerla serve la conferma
