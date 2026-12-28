@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-28 · MAGPIE · v185 — Accanto al menu, occhio / scimmia bianchi senza bordo per nascondere e mostrare i valori con un tocco (app.js, index.html, style.css)
 - 2026-12-28 · MAGPIE · v184 — Le carte giapponesi vecchie (da Base a Neo Destiny) compaiono nel set occidentale corrispondente con il bollino JP, senza contare come possedute; «Want to…»: simbolo della categoria nel riquadro in alto; ricerca online: icona al posto delle copertine che non esistono (sets.js, app.js, explore.js, style.css)
 - 2026-12-28 · MAGPIE · v183 — Sincronizzazione: i valori di un giorno passato corretto dopo non finiscono più sulle carte di oggi; app aperta per giorni: i prezzi si riscaricano davvero; una volta: riprezzo di tutte le carte e via lo scalino finto del 27/12 nello storico Pokémon (charts.js, sync.js, cardimages.js, app.js)
 - 2026-12-28 · MAGPIE · v182 — Tolto il finto crollo del valore della collezione: lo storico delle holo corrette era stato riportato in scala più volte; ora si ricalcola una volta dai prezzi veri e non può ripetersi (charts.js, app.js)

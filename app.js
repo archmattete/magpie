@@ -1758,14 +1758,18 @@ let privacyOn = localStorage.getItem('privacy') === '1';
 let revealedUntil = 0;
 let revealTimer = null;
 const REVEAL_SECONDS = 60;
-const valuesHidden = () => privacyOn && Date.now() >= revealedUntil;
+// Occhio in alto: nasconde e mostra i valori con un tocco. Con la Privacy mode del menu accesa resta la conferma, e si mostrano per 60 s
+let quickHide = localStorage.getItem('quickHide') === '1';
+const setQuickHide = on => { quickHide = on; localStorage.setItem('quickHide', on ? '1' : '0'); };
+const valuesHidden = () => (privacyOn ? Date.now() >= revealedUntil : quickHide);
+// Scimmia che si copre gli occhi: disegno originale
+const MONKEY = '<svg class="ico ln" viewBox="0 0 24 24" aria-hidden="true"><mask id="mk-m"><g fill="#fff" stroke="none"><circle cx="12" cy="11" r="8.4"/><circle cx="3.6" cy="11" r="3"/><circle cx="20.4" cy="11" r="3"/></g><path fill="#000" stroke="none" d="M12 8.2C10.9 6.5 9.3 5.9 7.8 6.3 5.6 7 5 9.6 6.4 11.9 6.8 15 9 17.7 12 17.7s5.2-2.7 5.6-5.8C19 9.6 18.4 7 16.2 6.3 14.7 5.9 13.1 6.5 12 8.2z"/><path d="M10.5 15.5q1.5 1.1 3 0" stroke="#fff" stroke-width="1.2"/><path d="M9.2 10.6C6.8 11.9 5 14.8 4.6 20.4M14.8 10.6C17.2 11.9 19 14.8 19.4 20.4" stroke="#000" stroke-width="5.3"/><path d="M6.5 12.6C5.9 11.7 5.6 10.6 5.7 9.4M17.5 12.6C18.1 11.7 18.4 10.6 18.3 9.4" stroke="#000" stroke-width="3.2"/></mask><rect width="24" height="24" fill="currentColor" stroke="none" mask="url(#mk-m)"/><path d="M9.2 10.6C6.8 11.9 5 14.8 4.6 20.4M14.8 10.6C17.2 11.9 19 14.8 19.4 20.4" stroke-width="3.8"/><path d="M6.5 12.6C5.9 11.7 5.6 10.6 5.7 9.4M17.5 12.6C18.1 11.7 18.4 10.6 18.3 9.4" stroke-width="1.9"/></svg>';
 
 function applyPrivacy() {
   const hidden = valuesHidden();
   document.body.classList.toggle('privacy', hidden);
   const eye = $('#btn-eye');
-  eye.hidden = !privacyOn;
-  eye.textContent = hidden ? '🙈' : '👁️';
+  eye.innerHTML = hidden ? MONKEY : ico('eye');
   eye.setAttribute('aria-label', hidden ? 'Show values' : 'Hide values');
   sortOptions();
   $('#privacy-toggle').checked = privacyOn;
@@ -1796,13 +1800,17 @@ function revealForAWhile() {
 }
 
 function bindPrivacy() {
-  $('#btn-eye').addEventListener('click', () => (valuesHidden() ? askReveal(revealForAWhile) : hideValues()));
+  const toggle = () => {
+    if (privacyOn) return valuesHidden() ? askReveal(revealForAWhile) : hideValues();
+    setQuickHide(!quickHide); render(); if ($('#dlg-menu').open) renderStats();
+  };
+  $('#btn-eye').addEventListener('click', toggle);
   document.addEventListener('click', e => {
-    if (valuesHidden() && e.target.closest('[data-reveal]')) { e.stopPropagation(); e.preventDefault(); askReveal(revealForAWhile); }
+    if (valuesHidden() && e.target.closest('[data-reveal]')) { e.stopPropagation(); e.preventDefault(); toggle(); }
   }, true);
   $('#privacy-toggle').addEventListener('change', e => {
     if (e.target.checked) {
-      privacyOn = true; localStorage.setItem('privacy', '1'); hideValues(); renderStats();
+      setQuickHide(false); privacyOn = true; localStorage.setItem('privacy', '1'); hideValues(); renderStats();
       toast('Privacy mode on: values are hidden');
     } else {
       e.target.checked = true;   // per spegnerla serve la conferma
