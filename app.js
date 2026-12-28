@@ -1763,7 +1763,7 @@ let quickHide = localStorage.getItem('quickHide') === '1';
 const setQuickHide = on => { quickHide = on; localStorage.setItem('quickHide', on ? '1' : '0'); };
 const valuesHidden = () => (privacyOn ? Date.now() >= revealedUntil : quickHide);
 // Scimmia che si copre gli occhi: disegno originale
-const MONKEY = '<svg class="ico ln" viewBox="0 0 24 24" aria-hidden="true"><mask id="mk-m"><rect width="24" height="24" fill="#fff" stroke="none"/><path d="M9 10.2 6 13.4 4.8 20.4M15 10.2 18 13.4 19.2 20.4" stroke="#000" stroke-width="6.2"/></mask><g mask="url(#mk-m)"><circle cx="12" cy="11.4" r="7.7"/><path d="M4.5 8.6a2.7 2.7 0 1 0 0 5.4M19.5 8.6a2.7 2.7 0 1 1 0 5.4M9.8 15.2q2.2 1.7 4.4 0"/></g><path d="M9 10.2 6 13.4 4.8 20.4M15 10.2 18 13.4 19.2 20.4" stroke-width="3.8"/></svg>';
+const MONKEY = '<svg class="ico ln" viewBox="0 0 24 24" aria-hidden="true"><mask id="mk-m"><g fill="#fff" stroke="none"><circle cx="12" cy="11" r="8.2"/><circle cx="3.7" cy="11" r="3"/><circle cx="20.3" cy="11" r="3"/></g><path fill="#000" stroke="none" d="M12 8.4C10.9 6.9 9.4 6.4 8 6.8 5.9 7.4 5.3 9.8 6.6 11.9 7 14.9 9 17.6 12 17.6s5-2.7 5.4-5.7C18.7 9.8 18.1 7.4 16 6.8 14.6 6.4 13.1 6.9 12 8.4z"/><path d="M10.3 15.3q1.7 1.3 3.4 0" stroke="#fff" stroke-width="1.3"/><path d="M9 10.2C6.8 11.6 5 14.6 4.6 20.4M15 10.2C17.2 11.6 19 14.6 19.4 20.4" stroke="#000" stroke-width="5.5"/></mask><rect width="24" height="24" fill="currentColor" stroke="none" mask="url(#mk-m)"/><path d="M9 10.2C6.8 11.6 5 14.6 4.6 20.4M15 10.2C17.2 11.6 19 14.6 19.4 20.4" stroke-width="4"/></svg>';
 
 function applyPrivacy() {
   const hidden = valuesHidden();
