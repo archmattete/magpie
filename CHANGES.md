@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-28 · MAGPIE · ramo claude/jp-in-sets — Prova: carte giapponesi vecchie dentro il set occidentale corrispondente, con bollino JP; due versioni da scegliere, mostrate ma non contate oppure contate (sets.js, style.css)
 - 2026-12-28 · MAGPIE · v183 — Sincronizzazione: i valori di un giorno passato corretto dopo non finiscono più sulle carte di oggi; app aperta per giorni: i prezzi si riscaricano davvero; una volta: riprezzo di tutte le carte e via lo scalino finto del 27/12 nello storico Pokémon (charts.js, sync.js, cardimages.js, app.js)
 - 2026-12-28 · MAGPIE · v182 — Tolto il finto crollo del valore della collezione: lo storico delle holo corrette era stato riportato in scala più volte; ora si ricalcola una volta dai prezzi veri e non può ripetersi (charts.js, app.js)
 - 2026-12-28 · MAGPIE · v181 — Set Pokémon: «To complete ≈ €…» nella pagina del set, ordinamento «Cost to complete» con il costo nella riga (anche Magic e Yu-Gi-Oh!), ordinamento «Value» delle carte; prezzi da un solo file notturno, pokemon-prices.json (sets.js, style.css, tools/build_history.py)

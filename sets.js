@@ -192,9 +192,11 @@ const SetsView = (() => {
 
   /* ---------- Carte possedute / in wishlist raggruppate per set ---------- */
   async function groups() {
-    const out = new Map();
+    const out = new Map(), jp = [];
     for (const i of items.filter(inPortfolio)) {
       if (gone(i)) continue;
+      const tw = jpTwin(i);
+      if (tw) { jp.push([tw, i]); continue; }
       const r = refFor(i);
       if (!r) continue;
       if (r.g === 'yugioh') r.key = await ygoSetName(r);
@@ -206,10 +208,45 @@ const SetsView = (() => {
       if (!bag.has(r.k)) bag.set(r.k, []);
       bag.get(r.k).push(i);
     }
+    for (const [key, i] of jp) {
+      const id = 'pokemon:' + key;
+      if (!out.has(id) && JP_MODE === 'show') continue;
+      if (!out.has(id)) out.set(id, { g: 'pokemon', key, label: i.fields.set, own: new Map(), wish: new Map() });
+      (out.get(id).jp ||= []).push(i);
+    }
     return out;
   }
   // Una carta è "posseduta" se combacia per id, oppure (Magic) per numero di collezione
+  /* Giapponesi vecchie (fino a Neo): i set corrispondono a quelli occidentali ma la numerazione è un'altra, quindi si abbinano
+     per nome, e holo / non holo dove il set ha le due versioni. Se resta un dubbio (es. i due Feraligatr holo) non si abbinano.
+     PROVA, da scegliere: 'show' = mostrate con il bollino JP ma non contate; 'count' = contate come possedute. */
+  const JP_MODE = localStorage.getItem('jpInSets') === 'count' ? 'count' : 'show';
+  const JP_TWIN = { base1: ['expansion pack', 'expansion pack no rarity', 'base set'], base2: ['pokemon jungle', 'jungle'], base3: ['mystery of the fossils', 'fossil'], base5: ['rocket gang', 'team rocket'],
+    gym1: ['leaders stadium', 'gym heroes'], gym2: ['challenge from the darkness', 'gym challenge'], neo1: ['gold silver to a new world', 'neo genesis'], neo2: ['crossing the ruins', 'neo discovery'],
+    neo3: ['awakening legends', 'neo revelation'], neo4: ['darkness and to light', 'neo destiny'] };
+  const jpTwin = i => {
+    if (i.type !== 'carte' || i.wishlist || i.pref?.set || colorKey(i) !== 'pokemon' || !/^(jp|ja|giapp)/i.test(i.fields?.language || '')) return null;
+    const n = cleanName(String(i.fields?.set || '').replace(/['’]/g, ''));
+    return Object.keys(JP_TWIN).find(k => JP_TWIN[k].includes(n)) || null;
+  };
+  const jpName = t => cleanName(String(t).replace(/\bLv\.?\s*\d+/i, '').replace(/['’]/g, ''));
+  function jpOf(s, grp, c) {
+    if (!grp?.jp?.length || s.g !== 'pokemon' || s.ja) return null;
+    if (!grp.jpMap) {
+      grp.jpMap = new Map();
+      for (const i of grp.jp) {
+        const same = s.cards.filter(x => jpName(x.name) === jpName(i.title)).sort((a, b) => a.n - b.n);
+        const hit = same.length === 1 ? same[0] : same.length === 2 && ['base2', 'base3', 'base5', 'neo2', 'neo3'].includes(s.key) ? same[isFoil(i) ? 0 : 1] : null;
+        if (hit) grp.jpMap.set(hit.k, [...(grp.jpMap.get(hit.k) || []), i]);
+      }
+    }
+    return grp.jpMap.get(c.k) || null;
+  }
   function ownedIn(s, grp, c, bag = 'own') {
+    const w = westIn(s, grp, c, bag), j = bag === 'own' && JP_MODE === 'count' ? jpOf(s, grp, c) : null;
+    return j ? [...(w || []), ...j] : w;
+  }
+  function westIn(s, grp, c, bag = 'own') {
     if (c.tok) grp = G_CACHE?.get(`magic:${c.tok}`);   // i token posseduti stanno nel gruppo del loro set
     const m = grp?.[bag];
     if (!m) return null;
@@ -375,9 +412,10 @@ const SetsView = (() => {
     const pos = slots(s, grp);
     const tile = c => {
       const own = ownedIn(s, grp, c), wish = ownedIn(s, grp, c, 'wish');
-      const p = pos.get(c.k);
-      return `<div class="sc${own ? '' : ' miss'}${own && own.some(isFoil) ? ' foilfx' : ''}" data-k="${esc(c.k)}">
-        ${imgTag(imgOf(s, grp, c), c.name)}
+      const p = pos.get(c.k), jp = jpOf(s, grp, c), west = westIn(s, grp, c), ji = jp && !west && (jp[0].photo || jp[0].imageUrl);
+      return `<div class="sc${own ? '' : ' miss'}${jp ? ' jp' : ''}${own && own.some(isFoil) ? ' foilfx' : ''}" data-k="${esc(c.k)}">
+        ${imgTag(ji || imgOf(s, grp, c), c.name)}
+        ${jp ? `<button class="jpb${own ? ' low' : ''}" data-jp="${esc(c.k)}" aria-label="Your Japanese copy">JP</button>` : ''}
         <span class="n">${esc(s.g === 'yugioh' ? String(c.cn).replace(/^[A-Z0-9]+-[A-Z]*(?=\d)/i, '') : c.cn)}</span>
         ${own ? qtyBadges(own) : `<button class="add" data-own="${esc(c.k)}" aria-label="I own it" title="I own it">＋</button><button class="h${wish ? ' on' : ''}" data-wish="${esc(c.k)}" aria-label="Wishlist">${wish ? '♥' : '♡'}</button>`}
         ${st.view === 'grid' && st.sort !== 'num' && p ? `<span class="ps">p.${p.page}·${p.slot}</span>` : ''}
@@ -398,7 +436,7 @@ const SetsView = (() => {
         <div class="sh-top"><div><div class="hint">Completed</div><div class="big">${t.have} <small>/ ${t.total}</small></div></div>
           ${t.missValue != null ? `<div class="r"><div class="hint">To complete</div><b class="money">${missText(s, t)}</b>${t.noPrice && s.g === 'pokemon' ? `<div class="hint">${t.noPrice} without a price</div>` : ''}</div>` : ''}</div>
         <div class="bar"><i style="width:${Math.max(1, t.pct * 100)}%"></i></div>
-        <div class="sh-sub"><span>${Math.round(t.pct * 100)}% · main set${t.extra ? ` · you also own ${t.extra} special rare${t.extra === 1 ? '' : 's'}` : ''}</span>
+        <div class="sh-sub"><span>${Math.round(t.pct * 100)}% · main set${t.extra ? ` · you also own ${t.extra} special rare${t.extra === 1 ? '' : 's'}` : ''}${grp.jpMap?.size ? ` · ${JP_MODE === 'show' ? '+' : 'incl. '}${grp.jpMap.size} Japanese` : ''}</span>
           ${t.variants ? `<label class="vtog"><input type="checkbox" id="sets-var" ${st.variants ? 'checked' : ''}> Show the ${t.variants} special rares</label>` : ''}</div>
       </div>
       ${s.g !== 'yugioh' ? '<button class="btn scanbtn" id="sets-scan">📷 Scan a binder page</button>' : ''}
@@ -848,6 +886,7 @@ const SetsView = (() => {
       if (b.dataset.filter) { st.filter = b.dataset.filter; renderSet(); return; }
       if (b.dataset.sort) { st.sort = b.dataset.sort; renderSet(); return; }
       if (b.dataset.wish) { toggleWish(b.dataset.wish); return; }
+      if (b.dataset.jp) { const s = sets.get(`${st.g}:${st.key}`), g = G_CACHE.get(`${st.g}:${st.key}`), c = s.cards.find(x => x.k === b.dataset.jp); openCopies(c, jpOf(s, g, c)); return; }
       if (b.dataset.own) { addOwned(b.dataset.own); return; }
       if (b.id === 'sets-wishall') { wishAll(); return; }
       if (b.id === 'sets-print') { askPrint(); return; }

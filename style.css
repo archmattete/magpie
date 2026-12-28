@@ -1211,3 +1211,7 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 
 .setrow .sub { flex-direction: row; gap: 8px; }
 .setrow .sub .cost { display: inline; white-space: nowrap; color: var(--ink); }
+
+.sc.miss.jp img { filter: none; }
+.sc .jpb { position: absolute; right: 4px; top: 4px; z-index: 1; border: 0; font: inherit; font-size: .66rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: #fff; color: #c4122f; cursor: pointer; }
+.sc .jpb.low { top: auto; bottom: 4px; }
