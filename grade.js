@@ -11,6 +11,10 @@
 const Grade = (() => {
   const MM = 12, W = 63 * MM, H = 88 * MM;            // carta raddrizzata: 12 punti per millimetro
   const MARKS = { clean: ['Nothing', 10], light: ['Light scratches', 8], small: ['Small crease', 5], deep: ['Deep scratches', 5], dent: ['Dent', 5], stain: ['Stain', 4], crease: ['Crease', 3], pen: ['Writing', 2] };
+  // errori di stampa: si segnalano ma non abbassano il voto (con un miscut la centratura non conta)
+  const ERRS = { miscut: 'Miscut', crimp: 'Crimped', ink: 'Ink error', foil: 'Foil error', text: 'Wrong text', other: 'Other' };
+  // il retro ha una tolleranza più larga del fronte: 75/25 vale ancora 10
+  const backCenter = w => (w == null ? null : step(w, [[75, 10], [90, 9], [95, 7]]));
   const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
   const step = (v, t) => { const i = t.findIndex(x => v <= x[0]); return i < 0 ? 1 : t[i][1]; };
 
@@ -176,9 +180,10 @@ const Grade = (() => {
   }
 
   /* ---------- Voto ---------- */
-  function verdict(front, back, marks) {
+  function verdict(front, back, marks, errs = []) {
     const w = [front?.wear, back?.wear].filter(Boolean), min = k => (w.length ? Math.min(...w.map(x => x[k])) : null);
-    const sub = { Centering: front?.center?.score ?? null, Corners: min('corners'), Edges: min('edges'), Surface: marks.length ? Math.min(...marks.map(m => MARKS[m][1])) - (marks.filter(m => m !== 'clean').length > 2 ? 1 : 0) : null };
+    const cen = [front?.center?.score, backCenter(back?.center?.worst)].filter(x => x != null);
+    const sub = { Centering: cen.length && !errs.includes('miscut') ? Math.min(...cen) : null, Corners: min('corners'), Edges: min('edges'), Surface: marks.length ? Math.min(...marks.map(m => MARKS[m][1])) - (marks.filter(m => m !== 'clean').length > 2 ? 1 : 0) : null };
     const v = Object.values(sub).filter(x => x != null);
     if (!v.length) return { sub, g: null };
     // conta soprattutto il difetto peggiore; quello che non si è guardato (superficie, retro) non può dare il massimo
@@ -203,10 +208,10 @@ const Grade = (() => {
     const ok = item?.type === 'carte' && !item.wishlist && !gone(item) && (item.fields?.product || 'Single card') === 'Single card';
     box.hidden = !ok; if (!ok) return;
     const c = item.check;
-    box.innerHTML = `<button type="button" class="gr-row">${LENS}<span><b>Check condition</b><small>${c ? `Estimate ${c.from}–${c.to} of 10 · ${esc(new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}` : 'Two photos, front and back'}</small></span><i>›</i></button>`;
+    box.innerHTML = `<button type="button" class="gr-row">${LENS}<span><b>Check condition</b><small>${c ? `Estimate ${c.from}–${c.to} of 10 · ${esc(new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}${c.errs?.length ? ` · ${c.errs.map(k => ERRS[k]).filter(Boolean).join(', ')}` : ''}` : 'Two photos, front and back'}</small></span><i>›</i></button>`;
     box.firstChild.onclick = () => start(item);
   }
-  async function start(item) { S = { item, marks: [], step: 'front' }; await shoot('front'); }
+  async function start(item) { S = { item, marks: [], errs: [], step: 'front' }; await shoot('front'); }
   async function shoot(side) {
     const s = S, r = await PhotoID.capture('check', '', side);
     if (S !== s) return;
@@ -258,15 +263,16 @@ const Grade = (() => {
       const f = S.front && measure(S.front), b = S.back && measure(S.back);
       S.res = { f, b, imgs: [f, b].filter(Boolean).map(m => thumb(m.I, m.wear?.pts)) };
     }
-    const { f, b, imgs } = S.res, v = S.v = verdict(f, b, S.marks);
+    const { f, b, imgs } = S.res, v = S.v = verdict(f, b, S.marks, S.errs);
     $('#gr-title').textContent = 'Condition check';
     const row = (k, n) => `<div class="gr-sub"><span>${k}</span><div class="gr-bar"><b style="width:${(n || 0) * 10}%;background:var(--${n >= 7.5 ? 'good' : n >= 4.5 ? 'accent' : 'danger'})"></b></div><b>${n == null ? '—' : n}</b></div>`;
-    const wc = Math.max(f?.wear?.wc || 0, b?.wear?.wc || 0), we = Math.max(f?.wear?.we || 0, b?.wear?.we || 0), c = f?.center;
-    const facts = [c ? `Centering ${[c.lr, c.tb].filter(x => x != null).map(x => `${x}/${100 - x}`).join(' and ')}` : 'Centering not measurable on this card',
+    const wc = Math.max(f?.wear?.wc || 0, b?.wear?.wc || 0), we = Math.max(f?.wear?.we || 0, b?.wear?.we || 0), c = f?.center, bc = b?.center, ratio = c => [c.lr, c.tb].filter(x => x != null).map(x => `${x}/${100 - x}`).join(' and ');
+    const facts = [S.errs.includes('miscut') ? 'Miscut: centering not counted' : c || bc ? `Centering ${[c && `front ${ratio(c)}`, bc && `back ${ratio(bc)}`].filter(Boolean).join(', ')}` : 'Centering not measurable on this card',
       f?.wear || b?.wear ? (wc || we ? `whitening on ${[wc && `${wc} corner${wc > 1 ? 's' : ''}`, we && `${we} edge${we > 1 ? 's' : ''}`].filter(Boolean).join(' and ')}` : 'no whitening found') : 'whitening not measurable: the border is too light'];
     $('#gr-body').innerHTML = `<div class="gr-box gr-top"><div class="gr-pics">${imgs.map(s => `<img src="${s}" alt="">`).join('')}</div><div><small>Estimated condition</small><strong>${v.cond || '—'}</strong>${v.g ? `<span>Grade <b>${v.from}–${v.to}</b> <small>of 10</small></span>` : ''}<small>An estimate, not a real grading</small></div></div>
       <div class="gr-box">${Object.entries(v.sub).map(([k, n]) => row(k, n)).join('')}<small>${facts.join(' · ')}${S.back ? '' : ' · no photo of the back'}</small></div>
-      <div class="gr-box"><b class="gr-h">Surface: tap what you see</b><div class="gr-chips">${Object.entries(MARKS).map(([k, [t]]) => `<button type="button" data-grm="${k}" class="${S.marks.includes(k) ? 'on' : ''}">${t}</button>`).join('')}</div>${S.marks.length ? '' : '<small>Tilt the card under a light. Without this the estimate can be too high.</small>'}</div>
+      <div class="gr-box"><b class="gr-h">Surface: tap what you see</b><div class="gr-chips">${Object.entries(MARKS).map(([k, [t]]) => `<button type="button" data-grm="${k}" class="${S.marks.includes(k) ? 'on' : ''}">${t}</button>`).join('')}</div>${S.marks.length ? '' : '<small>Turn off the ceiling light, hold a lamp low at one side and tilt the card slowly: scratches light up. Without this the estimate can be too high.</small>'}</div>
+      <div class="gr-box"><b class="gr-h">Print error?</b><div class="gr-chips">${Object.entries(ERRS).map(([k, t]) => `<button type="button" data-gre="${k}" class="${S.errs.includes(k) ? 'on' : ''}">${t}</button>`).join('')}</div><small>Noted on the card, it does not lower the grade.</small></div>
       <div class="gr-box" id="gr-price"></div>
       <div class="gr-acts"><button type="button" class="btn" data-gr="save" ${v.cond ? '' : 'disabled'}>Save condition</button><button type="button" class="btn primary" data-gr="value" id="gr-use" hidden></button></div>
       <button type="button" class="btn ghost" data-gr="redo">New photos</button>`;
@@ -300,15 +306,17 @@ const Grade = (() => {
       S.marks = has ? S.marks.filter(x => x !== k) : k === 'clean' ? ['clean'] : [...S.marks.filter(x => x !== 'clean'), k];
       const y = $('#gr-body').scrollTop; renderResult(); $('#gr-body').scrollTop = y; return;
     }
+    const er = e.target.closest('[data-gre]');
+    if (er) { const k = er.dataset.gre; S.errs = S.errs.includes(k) ? S.errs.filter(x => x !== k) : [...S.errs, k]; const y = $('#gr-body').scrollTop; renderResult(); $('#gr-body').scrollTop = y; return; }
     if (!b) return;
     const a = b.dataset.gr;
     if (a === 'again') shoot(S.step);
     else if (a === 'next') { if (S.step === 'front') { if (S.back) { S.step = 'back'; show(); } else shoot('back'); } else { S.res = null; S.step = 'result'; show(); } }
-    else if (a === 'redo') { S = { item: S.item, marks: [], offers: S.offers, step: 'front' }; shoot('front'); }
+    else if (a === 'redo') { S = { item: S.item, marks: [], errs: [], offers: S.offers, step: 'front' }; shoot('front'); }
     else if (a === 'save' || a === 'value') {
       // passa dal salvataggio normale della scheda: con più copie chiede se vale per una o per tutte
       const f = $('#item-form'), v = S.v;
-      pendingCheck = { id: S.item.id, scale: a === 'value' && S.use && Number(S.item.value) > 0 ? S.use / Number(S.item.value) : 0, at: Date.now(), from: v.from, to: v.to, sub: v.sub, marks: S.marks };
+      pendingCheck = { id: S.item.id, scale: a === 'value' && S.use && Number(S.item.value) > 0 ? S.use / Number(S.item.value) : 0, at: Date.now(), from: v.from, to: v.to, sub: v.sub, marks: S.marks, ...(S.errs.length ? { errs: S.errs } : {}) };
       f.condition.value = v.cond;
       if (a === 'value' && S.use) f.value.value = S.use;
       $('#dlg-grade').close(); f.requestSubmit();
