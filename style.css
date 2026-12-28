@@ -1216,6 +1216,6 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .sc .jpb.low { top: auto; bottom: 4px; }
 
 .top #btn-eye { background: none; border-color: transparent; display: grid; place-items: center; }
-#btn-eye .ico { width: 25px; height: 25px; margin: 0; }
+#btn-eye .ico { width: 27px; height: 27px; margin: 0; }
 .ico.ln { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .top h1 + #btn-eye { margin-right: -6px; }
