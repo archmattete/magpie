@@ -491,9 +491,10 @@ function applyMarket(it, m) {
     // e lo storico già salvato si riporta in scala, così la curva non fa un salto finto
     // (e viceversa). Si toccano solo i giorni più vicini al prezzo sbagliato, così un secondo passaggio non cambia più niente
     if (!!m.cmOdd !== wasOdd && old && cur > 0 && Math.abs(Math.log(v / cur)) > 0.9) { it.value = v; rescaleHistory(it.id, v / cur, x => Math.abs(Math.log(x / cur)) < Math.abs(Math.log(x / v))); return true; }
-    // Holo che seguivano il prezzo Cardmarket sbagliato: valore giusto, e lo storico si riporta in scala (nessun guadagno finto)
+    // Holo che seguivano il prezzo Cardmarket sbagliato: valore giusto, e lo storico si riporta in scala (nessun guadagno finto).
+    // Solo i giorni ancora vicini al prezzo sbagliato: un altro dispositivo può averlo già fatto
     const off = x => Math.abs(Math.log(cur / x));
-    if (m.wasHolo && old && !old.wasHolo && cur > 0 && off(m.wasHolo) < off(v)) { it.value = v; rescaleHistory(it.id, v / m.wasHolo); return true; }
+    if (m.wasHolo && old && !old.wasHolo && cur > 0 && off(m.wasHolo) < off(v)) { it.value = v; rescaleHistory(it.id, v / m.wasHolo, x => Math.abs(Math.log(x / m.wasHolo)) < Math.abs(Math.log(x / v))); return true; }
     // Un salto enorme di solito vuol dire che il mercato si riferisce a un'altra variante: meglio non toccare
     // (ma se ieri la carta seguiva già questo mercato, è il valore di adesso a essere vecchio)
     if (staleValue(it, v)) { healValue(it, v); return true; }
@@ -571,6 +572,30 @@ async function fixHoloPrices() {
     /foil|holo/i.test(i.fields?.finish || '') && !/reverse/i.test(i.fields.finish));
   if (list.length) await priceMany(list);
   if (list.every(i => { const c = items.find(x => x.id === i.id); return !c || (c.market?.at || 0) >= at; })) localStorage.setItem('fix:holo-1', '1');
+}
+
+// Una volta: lo storico delle carte con il prezzo corretto (holo, prezzi Cardmarket sbagliati) era stato riportato in scala
+// più volte, su telefono e PC. I giorni lontani dall'andamento vero del mercato si ricalcolano da quello (pacchetti hist-data)
+async function fixHistoryScale() {
+  if (localStorage.getItem('fix:histscale-1') || navigator.onLine === false) return 0;
+  const td = today(), list = items.filter(i => counted(i) && i.type === 'carte' && !i.valueManual && (i.market?.wasHolo || i.market?.cmOdd) && Math.abs(Math.log(i.value / i.market.auto)) < 0.2);
+  const index = await (await fetch(HIST_URL + 'index.json', { cache: 'no-cache' })).json(), packs = new Map(), ch = new Set();
+  const refs = list.map(i => [i, histRef(i, index)]).filter(([, r]) => r && index.packs.includes(r.pack)), names = [...new Set(refs.map(([, r]) => r.pack))];
+  await Promise.all(Array.from({ length: 4 }, async () => { while (names.length) { const n = names.shift(); packs.set(n, await (await fetch(HIST_URL + n + '.json')).json()); } }));
+  for (const [i, r] of refs) {
+    const pack = packs.get(r.pack), ser = histSeries(i, pack, pack.cards[r.key]), last = ser?.[ser.length - 1], cur = Number(i.value);
+    if (!(last > 0)) continue;
+    for (const e of history) {
+      const x = e.v[i.id]?.[0];
+      if (e.day >= td || !(x > 0)) continue;
+      const p = histPrice(pack, ser, e.day), want = p > 0 ? Math.round(cur * p / last * 100) / 100 : null;
+      if (want == null || Math.abs(x - want) < 1 || Math.abs(Math.log(x / want)) < 0.4) continue;
+      e.v[i.id] = [want, e.v[i.id][1]]; ch.add(e);
+    }
+  }
+  if (ch.size) { ch.forEach(e => { e.p = Date.now(); }); await DB.putDays([...ch]); histDirty([...ch].map(e => e.day)); render(); syncSoon(); }
+  localStorage.setItem('fix:histscale-1', '1');
+  return ch.size;
 }
 
 // Una volta: tutte le Pokémon occidentali si riprezzano con il controllo dei prezzi Cardmarket sbagliati (checkCm)
