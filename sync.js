@@ -174,7 +174,7 @@ const Sync = (() => {
       if (merged.length) { await DB.putDays(merged); await loadHistory(); pulled ||= 1; }
       if (back.length) histDirty(back);
       // prezzi di oggi: se un altro dispositivo li ha aggiornati dopo di questo, si usano i suoi
-      const best = hrows.reduce((a, r) => (r.data.p || 0) > (a?.data.p || 0) ? r : a, null);
+      const best = newestPrices(hrows);
       if (best && best.data.p > valuesAt()) {
         const put = [];
         for (const i of items) {

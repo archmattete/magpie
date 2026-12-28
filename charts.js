@@ -598,6 +598,47 @@ async function fixHistoryScale() {
   return ch.size;
 }
 
+// Sincronizzazione: la fotografia con i prezzi più recenti. Un giorno passato corretto dopo (rescaleHistory, fixHistoryScale…)
+// ha una data prezzi nuova ma valori vecchi: non conta, altrimenti quei valori finirebbero sulle carte di oggi
+function newestPrices(rows) {
+  const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  return rows.reduce((a, r) => (r.data.p || 0) > (a?.data.p || 0) && r.day >= day(r.data.p) ? r : a, null);
+}
+// Una volta: le carte che avevano preso così un valore vecchio si riprezzano tutte
+async function fixPastValues() {
+  if (localStorage.getItem('fix:pastvalues-1') || navigator.onLine === false || !autoPricesOn() || priceJob) return;
+  const at = Date.now();
+  await refreshPrices(false);
+  if ((Number(localStorage.getItem('pricesAt')) || 0) >= at) localStorage.setItem('fix:pastvalues-1', '1');
+}
+// Una volta: prezzi corretti tra il 24 e il 28 dicembre senza riportare in scala i giorni prima. Se quel giorno la carta
+// salta e il mercato (pacchetti hist-data) è fermo, i giorni prima si portano al livello nuovo
+async function fixHistorySteps() {
+  if (localStorage.getItem('fix:histstep-1') || !localStorage.getItem('fix:pastvalues-1') || navigator.onLine === false) return 0;
+  const index = await (await fetch(HIST_URL + 'index.json', { cache: 'no-cache' })).json(), packs = new Map(), ch = new Set(), todo = [];
+  for (const i of items) {
+    if (!counted(i) || i.type !== 'carte' || i.valueManual || !(i.market?.auto > 0) || colorKey(i) !== 'pokemon') continue;
+    const l = history.filter(e => e.v[i.id]?.[0] > 0);
+    for (let k = 1; k < l.length; k++) {
+      const a = l[k - 1].v[i.id][0], b = l[k].v[i.id][0];
+      if (l[k].day < '2026-12-24' || l[k].day > '2026-12-28' || Math.abs(b - a) < 1 || Math.abs(Math.log(b / a)) < 0.3) continue;
+      const r = histRef(i, index);
+      if (r && index.packs.includes(r.pack)) todo.push({ i, r, l, k, f: b / a });
+    }
+  }
+  const names = [...new Set(todo.map(t => t.r.pack))];
+  await Promise.all(Array.from({ length: 4 }, async () => { while (names.length) { const n = names.shift(); packs.set(n, await (await fetch(HIST_URL + n + '.json')).json()); } }));
+  for (const { i, r, l, k, f } of todo) {
+    const pack = packs.get(r.pack), ser = histSeries(i, pack, pack.cards[r.key]);
+    const p = ser && histPrice(pack, ser, l[k - 1].day), q = ser && histPrice(pack, ser, l[k].day);
+    if (!(p > 0 && q > 0) || Math.abs(Math.log(q / p)) > 0.1) continue;
+    l.slice(0, k).forEach(e => { e.v[i.id] = [Math.round(e.v[i.id][0] * f * 100) / 100, e.v[i.id][1]]; ch.add(e); });
+  }
+  if (ch.size) { ch.forEach(e => { e.p = Date.now(); }); await DB.putDays([...ch]); histDirty([...ch].map(e => e.day)); render(); syncSoon(); }
+  localStorage.setItem('fix:histstep-1', '1');
+  return ch.size;
+}
+
 // Una volta: tutte le Pokémon occidentali si riprezzano con il controllo dei prezzi Cardmarket sbagliati (checkCm)
 async function fixOddPrices() {
   if (localStorage.getItem('fix:cmcheck-1') || navigator.onLine === false) return;

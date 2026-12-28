@@ -2171,7 +2171,7 @@ async function init() {
   setTimeout(() => items.filter(i => i.pref?.lang === 'ja' && needsImage(i)).slice(0, 30).forEach(autoImage), 3000);
   maybeRefreshPrices();
   setTimeout(finishCards, 5000);
-  setTimeout(() => fixStaleValues().then(fixSpikes).then(fixHoloPrices).then(fixOddPrices).then(fixHistoryScale).catch(() => {}), 9000);   // dopo la prima sincronizzazione
+  setTimeout(() => fixStaleValues().then(fixSpikes).then(fixHoloPrices).then(fixOddPrices).then(fixHistoryScale).then(fixPastValues).then(fixHistorySteps).catch(() => {}), 9000);   // dopo la prima sincronizzazione
   Sync.init();
   Notify.listen();
   Notify.deepLink();

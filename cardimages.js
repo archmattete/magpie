@@ -220,7 +220,10 @@ const CardImages = (() => {
     return avg ? { auto: avg, cmOdd: 'avg' } : us ? { auto: us, autoUs: true, cmOdd: true } : {};
   }
 
+  let pricedAt = 0;
   async function prices(list, onProgress = () => {}) {
+    // app lasciata aperta per giorni: le risposte tenute in memoria hanno i prezzi vecchi
+    if (Date.now() - pricedAt > 36e5) { for (const k of [...cache.keys()]) if (/^(pc|op):/.test(k)) cache.delete(k); pricedAt = Date.now(); }
     const out = new Map();
     const withRef = list.map(i => ({ i, r: refOf(i) })).filter(x => x.r);
     let done = 0;
