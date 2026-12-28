@@ -742,7 +742,7 @@ function renderWant(list) {
   const doneYear = done.filter(i => String(i.doneAt).slice(0, 4) === month.slice(0, 4)).length;
   $('#hero').hidden = false;
   $('#hero').classList.remove('clickable');
-  $('#hero').innerHTML = `<div class="hero-label">${W.icon} ${W.label}</div>
+  $('#hero').innerHTML = `${heroIcon()}<div class="hero-label">${W.icon} ${W.label}</div>
     <div class="hero-value">${n(todo.length)}</div>
     <div class="hero-row">${mins ? `<span class="chip">about <b>${Math.floor(mins / 60)} h ${mins % 60} min</b> to watch</span>` : ''}${pages ? `<span class="chip">about <b>${pages.toLocaleString('en-GB')}</b> pages</span>` : ''}${added ? `<span class="chip"><b>${added}</b> added this month</span>` : ''}<span class="chip"><b>${doneYear}</b> ${W.done.toLowerCase()} in ${month.slice(0, 4)}</span></div>`;
   navList = [...todo, ...done].map(i => i.id);
