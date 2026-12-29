@@ -2,6 +2,7 @@
 
 Una riga per modifica, la più recente in cima (vedi CLAUDE.md, "Aggiornamenti").
 
+- 2026-12-29 · MAGPIE · ramo claude/grading — Prova: i punti segnati si ingrandiscono dalla foto originale (striscia sotto i voti o tocco sulla carta), dal più rovinato; «Not wear» toglie un falso allarme e ricalcola il voto (grade.js, style.css)
 - 2026-12-28 · MAGPIE · ramo claude/grading — Prova: errori di stampa segnati senza abbassare il voto (check.errs; con miscut la centratura non conta), centratura anche del retro (tolleranza 75/25), indicazioni per guardare la superficie con luce radente; ramo riallineato alla v185 (grade.js)
 - 2026-12-28 · MAGPIE · v185 — Accanto al menu, occhio / scimmia bianchi senza bordo per nascondere e mostrare i valori con un tocco (app.js, index.html, style.css)
 - 2026-12-28 · MAGPIE · v184 — Le carte giapponesi vecchie (da Base a Neo Destiny) compaiono nel set occidentale corrispondente con il bollino JP, senza contare come possedute; «Want to…»: simbolo della categoria nel riquadro in alto; ricerca online: icona al posto delle copertine che non esistono (sets.js, app.js, explore.js, style.css)

@@ -92,6 +92,27 @@ const Grade = (() => {
     return out;
   }
 
+  // ingrandimenti dalla foto originale: un quadrato di 14 mm attorno a ogni punto (x, y da 0 a 1)
+  function closeUps(canvas, corners, pts) {
+    if (!pts.length) return [];
+    const src = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height), sw = src.width, sh = src.height, S = src.data, N = 520, R = 7 * MM, pad = 1.5 * MM;
+    const h = Scan._test.homography([[0, 0], [W, 0], [W, H], [0, H]], corners.map(([x, y]) => [x * sw, y * sh]));
+    return pts.map(p => {
+      const x0 = Math.max(-pad, Math.min(W + pad - 2 * R, p.x * W - R)), y0 = Math.max(-pad, Math.min(H + pad - 2 * R, p.y * H - R));
+      const c = document.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d'), D = g.createImageData(N, N), O = D.data;
+      for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) {
+        const X = x0 + (x + .5) / N * 2 * R, Y = y0 + (y + .5) / N * 2 * R, q = h[6] * X + h[7] * Y + (h[8] ?? 1);
+        const u = Math.max(0, Math.min(sw - 1.001, (h[0] * X + h[1] * Y + h[2]) / q - .5)), v = Math.max(0, Math.min(sh - 1.001, (h[3] * X + h[4] * Y + h[5]) / q - .5));
+        const i = u | 0, j = v | 0, a = u - i, b = v - j, k0 = (j * sw + i) * 4, r = k0 + sw * 4;
+        for (let k = 0; k < 3; k++) O[o + k] = (S[k0 + k] * (1 - a) + S[k0 + 4 + k] * a) * (1 - b) + (S[r + k] * (1 - a) + S[r + 4 + k] * a) * b;
+        O[o + 3] = 255;
+      }
+      g.putImageData(D, 0, 0);
+      return c.toDataURL('image/jpeg', .88);
+    });
+  }
+
   /* ---------- Misure ---------- */
   const at = (I, x, y) => { const o = (y * W + x) * 3; return [I[o], I[o + 1], I[o + 2]]; };
   const hsv = ([r, g, b]) => { const M = Math.max(r, g, b), m = Math.min(r, g, b); return [M ? (M - m) / M : 0, M / 255]; };
@@ -147,16 +168,21 @@ const Grade = (() => {
           const [x, y] = f(s, d); if (!inside(x, y)) continue;
           const v = Math.min(x, W - 1 - x) < 4 * MM && Math.min(y, H - 1 - y) < 4 * MM, z = v ? (y < H / 2 ? 't' : 'b') + (x < W / 2 ? 'l' : 'r') : k;
           const [ps, pv] = hsv(at(I, x, y)), white = rs >= 0.25 ? ps < rs * 0.55 && pv > Math.max(0.5, rv * 0.8) : pv > rv + 0.28;
-          const Z = zones[z] || (zones[z] = { n: 0, w: 0, x: 0, y: 0 }); Z.n++; if (white) { Z.w++; Z.x += x; Z.y += y; }
+          const Z = zones[z] || (zones[z] = { n: 0, w: 0, x: 0, y: 0, top: { w: 0 } }); Z.n++; if (white) { Z.w++; Z.x += x; Z.y += y; if (Z.b?.blk !== blk) Z.b = { blk, w: 0, x: 0, y: 0 }; Z.b.w++; Z.b.x += x; Z.b.y += y; if (Z.b.w > Z.top.w) Z.top = Z.b; }
         }
       }
     }
     const pc = z => (zones[z]?.n ? zones[z].w / zones[z].n * 100 : 0);
-    for (const [z, Z] of Object.entries(zones)) if (pc(z) > (z.length > 1 ? 6 : 4)) pts.push({ z, x: Z.x / Z.w / W, y: Z.y / Z.w / H });
+    for (const [z, Z] of Object.entries(zones)) if (pc(z) > (z.length > 1 ? 6 : 4)) { const t = z.length > 1 ? Z : Z.top; pts.push({ z, x: t.x / t.w / W, y: t.y / t.w / H }); }   // su un lato: il tratto più rovinato
+    return { ...marksOf(Object.fromEntries(Object.keys(zones).map(z => [z, pc(z)]))), pts };
+  }
+  // voti di angoli e bordi dalle percentuali di sbiancato; off: zone che chi guarda ha tolto
+  function marksOf(P, off = []) {
+    const pc = z => (off.includes(z) ? 0 : P[z] || 0);
     const mark = (keys, T) => { const S = keys.map(z => step(pc(z), T)), lo = Math.min(...S); return Math.round((lo + S.reduce((a, b) => a + b, 0) / S.length) / 2 * 2) / 2; };
     const TC = [[1.5, 10], [4, 9], [8, 8], [14, 7], [22, 6], [32, 5], [45, 4], [60, 3], [80, 2]], TE = [[0.8, 10], [2, 9], [4, 8], [8, 7], [13, 6], [20, 5], [32, 4], [48, 3], [70, 2]];
     const C = ['tl', 'tr', 'bl', 'br'], E = ['l', 'r', 't', 'b'];
-    return { corners: mark(C, TC), edges: mark(E, TE), wc: C.filter(z => pc(z) > 6).length, we: E.filter(z => pc(z) > 4).length, pts, pc: Object.fromEntries(Object.keys(zones).map(z => [z, Math.round(pc(z) * 10) / 10])) };
+    return { corners: mark(C, TC), edges: mark(E, TE), wc: C.filter(z => pc(z) > 6).length, we: E.filter(z => pc(z) > 4).length, pc: P };
   }
   // foto mossa o con un riflesso: meglio rifarla
   function quality(I, side) {
@@ -197,7 +223,8 @@ const Grade = (() => {
   const dlg = () => {
     if (!$('#dlg-grade')) {
       document.body.insertAdjacentHTML('beforeend', '<dialog id="dlg-grade"><div class="dlg-head"><h2 id="gr-title"></h2><button type="button" class="icon-btn" id="gr-x" aria-label="Close">✕</button></div><div class="dlg-body" id="gr-body"></div></dialog>');
-      const d = $('#dlg-grade'); $('#gr-x').onclick = () => d.close();
+      const d = $('#dlg-grade'); $('#gr-x').onclick = () => (S?.zoom != null ? unzoom() : d.close());
+      d.addEventListener('cancel', e => { if (S?.zoom != null) { e.preventDefault(); unzoom(); } });   // indietro: dall'ingrandimento al risultato
       d.addEventListener('click', onClick); d.addEventListener('close', () => { S = null; });
     }
     return $('#dlg-grade');
@@ -258,19 +285,47 @@ const Grade = (() => {
     for (const p of pts || []) { x.beginPath(); x.arc(p.x * W, p.y * H, 52, 0, 7); x.stroke(); }
     return c.toDataURL('image/jpeg', .8);
   }
-  function renderResult() {
-    if (!S.res) {
-      const f = S.front && measure(S.front), b = S.back && measure(S.back);
-      S.res = { f, b, imgs: [f, b].filter(Boolean).map(m => thumb(m.I, m.wear?.pts)) };
+  /* ---------- Ingrandimento dei punti segnati ---------- */
+  const ZONE = { tl: 'top left corner', tr: 'top right corner', bl: 'bottom left corner', br: 'bottom right corner', l: 'left edge', r: 'right edge', t: 'top edge', b: 'bottom edge' };
+  function build() {
+    const s = { front: S.front && measure(S.front), back: S.back && measure(S.back) };
+    S.spots = [];
+    for (const k of ['front', 'back']) {
+      const pts = s[k]?.wear?.pts || [], pics = pts.length ? closeUps(S[k].canvas, S[k].corners, pts) : [];
+      pts.forEach((p, i) => S.spots.push({ side: k, p, pic: pics[i], off: false }));
     }
+    const bad = q => s[q.side].wear.pc[q.p.z];
+    S.spots.sort((a, b) => bad(b) - bad(a));   // prima i più rovinati
+    S.res = { raw: s }; recount();
+  }
+  function recount() {   // dopo aver tolto o rimesso un punto
+    const { raw } = S.res, adj = k => {
+      const m = raw[k]; if (!m?.wear) return m;
+      return { ...m, wear: { ...m.wear, ...marksOf(m.wear.pc, S.spots.filter(q => q.side === k && q.off).map(q => q.p.z)) } };
+    };
+    S.res.f = adj('front'); S.res.b = adj('back');
+    S.res.imgs = ['front', 'back'].filter(k => raw[k]).map(k => [k, thumb(raw[k].I, S.spots.filter(q => q.side === k && !q.off).map(q => q.p))]);
+  }
+  function zoom(i) {
+    if (S.zoom == null) S.top = $('#gr-body').scrollTop;
+    const n = S.spots.length, q = S.spots[S.zoom = (i + n) % n], arrow = (d, t) => (n > 1 ? `<button type="button" class="gr-ar" data-grz="${S.zoom + d}" aria-label="${t}">${d < 0 ? '‹' : '›'}</button>` : '');
+    $('#gr-title').textContent = `${q.side === 'front' ? 'Front' : 'Back'}, ${ZONE[q.p.z]}`;
+    $('#gr-body').innerHTML = `<div class="gr-zoom${q.off ? ' off' : ''}"><img src="${q.pic}" alt="">${arrow(-1, 'Previous')}${arrow(1, 'Next')}</div>
+      <p class="hint">${q.off ? 'Not counted in the grade.' : 'White paper showing is wear. A reflection, dust or the table is not.'}${n > 1 ? ` <span>${S.zoom + 1} of ${n}</span>` : ''}</p>
+      <div class="gr-acts"><button type="button" class="btn" data-gr="off">${q.off ? 'Count it' : 'Not wear'}</button><button type="button" class="btn primary" data-gr="unzoom">Done</button></div>`;
+    $('#gr-body').scrollTop = 0;
+  }
+  function unzoom() { S.zoom = null; renderResult(); $('#gr-body').scrollTop = S.top || 0; }
+  function renderResult() {
+    if (!S.res) build();
     const { f, b, imgs } = S.res, v = S.v = verdict(f, b, S.marks, S.errs);
     $('#gr-title').textContent = 'Condition check';
     const row = (k, n) => `<div class="gr-sub"><span>${k}</span><div class="gr-bar"><b style="width:${(n || 0) * 10}%;background:var(--${n >= 7.5 ? 'good' : n >= 4.5 ? 'accent' : 'danger'})"></b></div><b>${n == null ? '—' : n}</b></div>`;
     const wc = Math.max(f?.wear?.wc || 0, b?.wear?.wc || 0), we = Math.max(f?.wear?.we || 0, b?.wear?.we || 0), c = f?.center, bc = b?.center, ratio = c => [c.lr, c.tb].filter(x => x != null).map(x => `${x}/${100 - x}`).join(' and ');
     const facts = [S.errs.includes('miscut') ? 'Miscut: centering not counted' : c || bc ? `Centering ${[c && `front ${ratio(c)}`, bc && `back ${ratio(bc)}`].filter(Boolean).join(', ')}` : 'Centering not measurable on this card',
       f?.wear || b?.wear ? (wc || we ? `whitening on ${[wc && `${wc} corner${wc > 1 ? 's' : ''}`, we && `${we} edge${we > 1 ? 's' : ''}`].filter(Boolean).join(' and ')}` : 'no whitening found') : 'whitening not measurable: the border is too light'];
-    $('#gr-body').innerHTML = `<div class="gr-box gr-top"><div class="gr-pics">${imgs.map(s => `<img src="${s}" alt="">`).join('')}</div><div><small>Estimated condition</small><strong>${v.cond || '—'}</strong>${v.g ? `<span>Grade <b>${v.from}–${v.to}</b> <small>of 10</small></span>` : ''}<small>An estimate, not a real grading</small></div></div>
-      <div class="gr-box">${Object.entries(v.sub).map(([k, n]) => row(k, n)).join('')}<small>${facts.join(' · ')}${S.back ? '' : ' · no photo of the back'}</small></div>
+    $('#gr-body').innerHTML = `<div class="gr-box gr-top"><div class="gr-pics">${imgs.map(([k, s]) => `<img src="${s}" alt="" data-grp="${k}">`).join('')}</div><div><small>Estimated condition</small><strong>${v.cond || '—'}</strong>${v.g ? `<span>Grade <b>${v.from}–${v.to}</b> <small>of 10</small></span>` : ''}<small>An estimate, not a real grading</small></div></div>
+      <div class="gr-box">${Object.entries(v.sub).map(([k, n]) => row(k, n)).join('')}<small>${facts.join(' · ')}${S.back ? '' : ' · no photo of the back'}</small>${S.spots.length ? `<div class="gr-spots">${S.spots.map((q, i) => `<button type="button" data-grz="${i}" class="${q.off ? 'off' : ''}" aria-label="${q.side} ${ZONE[q.p.z]}"><img src="${q.pic}" alt=""></button>`).join('')}</div>` : ''}</div>
       <div class="gr-box"><b class="gr-h">Surface: tap what you see</b><div class="gr-chips">${Object.entries(MARKS).map(([k, [t]]) => `<button type="button" data-grm="${k}" class="${S.marks.includes(k) ? 'on' : ''}">${t}</button>`).join('')}</div>${S.marks.length ? '' : '<small>Turn off the ceiling light, hold a lamp low at one side and tilt the card slowly: scratches light up. Without this the estimate can be too high.</small>'}</div>
       <div class="gr-box"><b class="gr-h">Print error?</b><div class="gr-chips">${Object.entries(ERRS).map(([k, t]) => `<button type="button" data-gre="${k}" class="${S.errs.includes(k) ? 'on' : ''}">${t}</button>`).join('')}</div><small>Noted on the card, it does not lower the grade.</small></div>
       <div class="gr-box" id="gr-price"></div>
@@ -306,11 +361,20 @@ const Grade = (() => {
       S.marks = has ? S.marks.filter(x => x !== k) : k === 'clean' ? ['clean'] : [...S.marks.filter(x => x !== 'clean'), k];
       const y = $('#gr-body').scrollTop; renderResult(); $('#gr-body').scrollTop = y; return;
     }
+    const z = e.target.closest('[data-grz]'), pic = e.target.closest('[data-grp]');
+    if (z) { zoom(+z.dataset.grz); return; }
+    if (pic) {   // tocco sulla carta: il punto segnato più vicino di quel lato
+      const r = pic.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, d = q => Math.hypot((q.p.x - x) * W, (q.p.y - y) * H);
+      const l = S.spots.map((q, i) => [q, i]).filter(([q]) => q.side === pic.dataset.grp).sort((a, b) => d(a[0]) - d(b[0]));
+      if (l.length) zoom(l[0][1]); return;
+    }
     const er = e.target.closest('[data-gre]');
     if (er) { const k = er.dataset.gre; S.errs = S.errs.includes(k) ? S.errs.filter(x => x !== k) : [...S.errs, k]; const y = $('#gr-body').scrollTop; renderResult(); $('#gr-body').scrollTop = y; return; }
     if (!b) return;
     const a = b.dataset.gr;
-    if (a === 'again') shoot(S.step);
+    if (a === 'unzoom') unzoom();
+    else if (a === 'off') { const q = S.spots[S.zoom]; q.off = !q.off; recount(); zoom(S.zoom); }
+    else if (a === 'again') shoot(S.step);
     else if (a === 'next') { if (S.step === 'front') { if (S.back) { S.step = 'back'; show(); } else shoot('back'); } else { S.res = null; S.step = 'result'; show(); } }
     else if (a === 'redo') { S = { item: S.item, marks: [], errs: [], offers: S.offers, step: 'front' }; shoot('front'); }
     else if (a === 'save' || a === 'value') {

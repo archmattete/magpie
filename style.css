@@ -1231,6 +1231,10 @@ button.mrow:active { background: rgba(255,255,255,.04); }
 .gr-box { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; } .gr-box small { color: var(--muted); font-weight: 400; }
 .gr-top { flex-direction: row; align-items: center; gap: 14px; } .gr-top > div:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .gr-top strong, .gr-pr strong { font-size: 1.45rem; line-height: 1.15; }
 .gr-pics { display: flex; gap: 6px; flex: none; } .gr-pics img { width: 74px; border-radius: 5px; display: block; }
+.gr-pics img[data-grp] { cursor: pointer; }
+.gr-spots { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } .gr-spots button { flex: none; padding: 0; border: 1px solid var(--accent); border-radius: 9px; background: none; overflow: hidden; cursor: pointer; } .gr-spots img { width: 46px; height: 46px; display: block; } .gr-spots .off { border-color: var(--line); opacity: .35; }
+.gr-zoom + .hint { min-height: 2.9em; } .gr-zoom { position: relative; } .gr-zoom img { width: 100%; max-height: 60dvh; aspect-ratio: 1; object-fit: contain; border-radius: 14px; display: block; } .gr-zoom.off img { opacity: .45; }
+.gr-ar { position: absolute; left: 8px; top: calc(50% - 22px); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; } .gr-ar + .gr-ar { left: auto; right: 8px; }
 .gr-sub { display: grid; grid-template-columns: 78px 1fr 28px; gap: 10px; align-items: center; font-size: .88rem; } .gr-sub > b { text-align: right; }
 .gr-bar { height: 5px; border-radius: 5px; background: var(--card2); overflow: hidden; } .gr-bar b { display: block; height: 100%; border-radius: 5px; }
 .gr-h { font-size: .92rem; } .gr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
